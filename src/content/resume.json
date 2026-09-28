@@ -1,0 +1,74 @@
+{
+  "person": {
+    "name": "Nathan Boukobza",
+    "role": { "en": "Software developer", "fr": "Développeur logiciel" },
+    "email": "you@example.com",
+    "links": {
+      "github": "https://github.com/TODO",
+      "linkedin": "https://www.linkedin.com/in/TODO"
+    }
+  },
+  "towns": [
+    { "id": "school-town", "name": "TODO: school town" },
+    { "id": "cenareo-city", "name": "Cenareo City" }
+  ],
+  "career": [
+    {
+      "id": "cenareo",
+      "org": "Cenareo",
+      "role": { "en": "TODO: role", "fr": "TODO : poste" },
+      "start": "2021-01",
+      "end": null,
+      "location": "TODO: city",
+      "fact": {
+        "en": "TODO: one true sentence about your work on the DOOH player.",
+        "fr": "TODO : une phrase vraie sur ton travail sur le player DOOH."
+      },
+      "achievements": [
+        { "en": "TODO: achievement", "fr": "TODO : réalisation" }
+      ],
+      "stack": ["TODO"],
+      "townId": "cenareo-city"
+    }
+  ],
+  "studies": [
+    {
+      "id": "studies",
+      "school": "TODO: school",
+      "degree": { "en": "TODO: degree", "fr": "TODO : diplôme" },
+      "start": "2016-09",
+      "end": "2020-06",
+      "location": "TODO: city",
+      "fact": { "en": "TODO: one true sentence.", "fr": "TODO : une phrase vraie." },
+      "townId": "school-town"
+    }
+  ],
+  "projects": [
+    {
+      "id": "snake-ai",
+      "title": { "en": "Snake that plays itself", "fr": "Un Snake qui joue tout seul" },
+      "fact": { "en": "TODO: pathfinding approach in one sentence.", "fr": "TODO : l'algorithme en une phrase." },
+      "stack": ["JavaScript", "React"]
+    },
+    {
+      "id": "game-of-life",
+      "title": { "en": "Game of Life", "fr": "Jeu de la vie" },
+      "fact": { "en": "TODO: one true sentence.", "fr": "TODO : une phrase vraie." },
+      "stack": ["JavaScript", "React"]
+    },
+    {
+      "id": "sonic-agent",
+      "title": { "en": "Sonic deep-learning agent", "fr": "Agent Sonic en deep learning" },
+      "fact": { "en": "TODO: what the agent learned to do.", "fr": "TODO : ce que l'agent a appris." },
+      "stack": ["TODO"]
+    }
+  ],
+  "hobbies": [
+    {
+      "id": "bouldering",
+      "name": { "en": "Bouldering", "fr": "Escalade de bloc" },
+      "fact": { "en": "TODO: your grade.", "fr": "TODO : ton niveau." },
+      "personalBest": "TODO"
+    }
+  ]
+}
