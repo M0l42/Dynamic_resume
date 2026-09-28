@@ -1,0 +1,62 @@
+import { useEffect, useState } from "react";
+import { isTouchDevice } from "../core/input";
+import { markModeSeen, useGame } from "../core/store";
+import { climbClock, climbSeconds } from "../controllers/Climber";
+import { STRINGS } from "./strings";
+
+const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+
+/**
+ * Just-in-time teaching (D8): a spawn hint that fades after the first move, a context
+ * prompt near things you can use, a one-time controls line per mode, and a Back chip.
+ */
+export function Prompts() {
+  const { mode, nearby, hasMoved, seenModes, lang } = useGame();
+  const t = STRINGS[lang];
+  const touch = isTouchDevice();
+  const firstVisit = !seenModes.has(mode.kind);
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    if (mode.kind !== "climb") return;
+    const id = setInterval(() => tick((n) => n + 1), 100);
+    return () => clearInterval(id);
+  }, [mode.kind]);
+
+  // The controls line stays for this visit to the mode; it is gone next time.
+  useEffect(() => () => markModeSeen(mode.kind), [mode.kind]);
+
+  let context: React.ReactNode = null;
+  if (mode.kind === "walk" && nearby) {
+    const label = nearby === "car" ? t.drive : t.climb;
+    context = touch ? label : <><kbd>E</kbd> {label}</>;
+  }
+
+  return (
+    <>
+      {mode.kind !== "walk" && (
+        <button type="button" className="chip back-chip" onClick={() => useGame.getState().dispatch({ type: "BACK" })}>
+          {touch ? "←" : <kbd>Esc</kbd>}&nbsp;{mode.kind === "drive" ? t.exitCar : mode.kind === "climb" ? t.drop : t.back}
+        </button>
+      )}
+      <div className="prompts" aria-live="polite">
+        {mode.kind === "walk" && (
+          <div className="prompt" style={{ opacity: hasMoved ? 0 : 1 }}>
+            {touch ? t.moveTouch : <><kbd>W/S</kbd> <kbd>A/D</kbd> {t.moveKeys}</>}
+          </div>
+        )}
+        {context && <div className="prompt">{context}</div>}
+        {mode.kind === "drive" && firstVisit && !touch && (
+          <div className="prompt"><kbd>W/S</kbd> <kbd>A/D</kbd> <kbd>R</kbd> {t.driveHelp}</div>
+        )}
+        {mode.kind === "climb" && (
+          <div className="prompt">
+            {climbClock.finishedAt !== null ? `${t.topped} ` : ""}
+            <span className="time">{fmt(climbSeconds(performance.now()))}</span>
+            {firstVisit && <> · {touch ? t.climbHelpTouch : t.climbHelpKeys}</>}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

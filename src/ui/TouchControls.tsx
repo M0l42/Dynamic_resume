@@ -1,0 +1,37 @@
+import { Joystick, VirtualButton } from "ecctrl/input";
+import { isTouchDevice, TOUCH } from "../core/input";
+import { useGame } from "../core/store";
+import { STRINGS } from "./strings";
+
+/**
+ * Touch layout per mode (D13): stick bottom-left, actions bottom-right.
+ * Climbing needs no overlay: holds are tapped directly in the world.
+ */
+export function TouchControls() {
+  const { mode, nearby, lang } = useGame();
+  if (!isTouchDevice()) return null;
+  const t = STRINGS[lang];
+
+  if (mode.kind === "walk") {
+    return (
+      <div className="touch">
+        <div className="touch-left"><Joystick id={TOUCH.move} /></div>
+        <div className="touch-right">
+          {nearby && <VirtualButton id={TOUCH.action} label={nearby === "car" ? t.drive : t.climb} />}
+        </div>
+      </div>
+    );
+  }
+  if (mode.kind === "drive") {
+    return (
+      <div className="touch">
+        <div className="touch-left"><Joystick id={TOUCH.steer} /></div>
+        <div className="touch-right">
+          <VirtualButton id={TOUCH.brake} label={t.brake} />
+          <VirtualButton id={TOUCH.gas} label={t.gas} />
+        </div>
+      </div>
+    );
+  }
+  return null;
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F2B880" />
+    <title>%PERSON_NAME% · %PERSON_ROLE%</title>
+    <meta name="description" content="%PERSON_NAME%, %PERSON_ROLE%. A playable resume: explore a small 3D world, or read the text version." />
+    <!-- No WebGL2 → straight to the text resume, before any 3D code downloads (11A). -->
+    <script>
+      (function () {
+        var c = document.createElement("canvas");
+        if (!(c.getContext && c.getContext("webgl2"))) location.replace("%BASE%resume/");
+      })();
+    </script>
+    <style>
+      /* Boot shell (11A): paints instantly, under 30 KB, before the engine arrives. */
+      #shell { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; gap: 12px; text-align: center;
+        background: linear-gradient(#7fa7c9, #f2b880); color: #2b303a; font: 16px/1.4 "IBM Plex Sans", ui-sans-serif, sans-serif;
+        transition: opacity 500ms ease-out; }
+      #shell h1 { margin: 0; font: 700 2.25rem/1.1 "Bricolage Grotesque", "IBM Plex Sans", sans-serif; }
+      #shell p { margin: 0; }
+      #shell .track { width: min(260px, 70vw); height: 6px; margin: 8px auto 0; border-radius: 6px; background: rgba(43,48,58,0.2); overflow: hidden; }
+      #shell-bar { height: 100%; background: #2b303a; transform: scaleX(0.05); transform-origin: left; transition: transform 200ms; }
+      #shell a { color: #2b303a; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+      #shell .stalled { display: none; }
+      #shell.stalled .stalled { display: block; }
+      #shell.ready { opacity: 0; pointer-events: none; }
+      @media (prefers-reduced-motion: reduce) { #shell, #shell-bar { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="shell" role="status">
+      <h1>%PERSON_NAME%</h1>
+      <p>%PERSON_ROLE%</p>
+      <div class="track" aria-hidden="true"><div id="shell-bar"></div></div>
+      <p class="stalled">Slow network? The text version loads instantly.</p>
+      <a href="%BASE%resume/">View resume</a>
+    </div>
+    <div id="root"></div>
+    <script>
+      // Stalled download (D7 state table): after 8 s, point at the text resume.
+      setTimeout(function () {
+        var s = document.getElementById("shell");
+        if (s && !s.classList.contains("ready")) s.classList.add("stalled");
+      }, 8000);
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
