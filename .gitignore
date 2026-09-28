@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.idea/
+
+# Private material: the repo is public (GitHub Pages). Design docs stay tracked.
+*.pdf
+Docs/*
+!Docs/designs/
+
+# Blender sources are not shipped (see Docs/designs, D22); remove this line if you want them versioned
+*.blend1
+
+# Generated at build time from src/content/resume.json
+public/resume/
+public/fr/
+test-results/
+playwright-report/

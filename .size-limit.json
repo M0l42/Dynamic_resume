@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Core world bundle (engine + spawn + controllers), gzip; budget from eng review 12A",
+    "path": "dist/assets/index-*.js",
+    "limit": "5 MB",
+    "gzip": true
+  },
+  {
+    "name": "Boot shell (index.html), must paint instantly (11A)",
+    "path": "dist/index.html",
+    "limit": "30 kB",
+    "gzip": false
+  }
+]
