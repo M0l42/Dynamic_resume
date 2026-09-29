@@ -134,7 +134,8 @@ export type Town = {
 };
 
 /** Rolling hill: a buried sphere cap (collider + mesh share it). */
-export type Hill = { center: Vec3; radius: number };
+/** exposed: how much of the sphere shows above ground (fraction of its radius, default HILL_EXPOSED). */
+export type Hill = { center: Vec3; radius: number; exposed?: number };
 
 export type WorldPlan = {
   plazaRadius: number;
@@ -146,6 +147,8 @@ export type WorldPlan = {
   workshop: Building[];
   exhibits: ExhibitSpot[];
   hills: Hill[];
+  /** The ring of big, steep hills closing the world: a horizon that stops walkers and cars alike. */
+  rim: Hill[];
   props: Prop[];
   /** True when the career was too long to fit its places; the main buildings still show. */
   placesDropped: boolean;
@@ -166,6 +169,13 @@ export const RING = { radius: 80, width: 8 };
 export const MOUNTAIN = { center: VALLEY_CENTER, radius: 43, height: 44 };
 /** Car resets beyond this distance from the valley center. */
 export const WORLD_RADIUS = RING.radius + 60;
+/**
+ * The world's edge: a ring of steep hills (too steep to walk or drive up) around the
+ * valley. Between WORLD_RADIUS and the rim is open meadow, room to step back and take in
+ * the whole mountain. The car only resets if it somehow ends up past BOUNDARY_RADIUS.
+ */
+export const RIM = { radius: 250, hillRadius: 40, exposed: 0.5, count: 36 } as const;
+export const BOUNDARY_RADIUS = RIM.radius + 60;
 const TRAIL = { width: 4, from: [0, -PLAZA_RADIUS] as [number, number], to: [0, -36] as [number, number] };
 
 const DEG = Math.PI / 180;
@@ -509,6 +519,23 @@ export function worldPlan(resume: Resume): WorldPlan {
     const size = 1 + random() * 1.8;
     if (clear(at, size, 1)) props.push({ kind: "rock", position: at, size, yaw: random() * Math.PI * 2 });
   }
+  // A few trees out in the meadow between the valley and the rim.
+  for (let i = 0; i < 400 && props.filter((p) => p.kind === "tree").length < 145; i++) {
+    const at = ringPoint(random() * Math.PI * 2, WORLD_RADIUS + 5 + random() * (RIM.radius - RIM.hillRadius - WORLD_RADIUS - 15));
+    const size = 1.3 + random() * 1.4;
+    if (clear(at, size, 4)) props.push({ kind: "tree", position: at, size, yaw: random() * Math.PI * 2 });
+  }
+
+  // The rim: overlapping steep hills all the way round, a little irregular.
+  const rim: Hill[] = Array.from({ length: RIM.count }, (_, i) => {
+    const wobble = Math.sin(i * 2.7) * 0.5 + Math.sin(i * 1.3 + 1) * 0.5;
+    return {
+      center: ringPoint((i / RIM.count) * Math.PI * 2, RIM.radius + wobble * 8),
+      radius: RIM.hillRadius * (1 + 0.15 * Math.sin(i * 3.1 + 0.4)),
+      exposed: RIM.exposed + 0.08 * Math.sin(i * 1.9),
+    };
+  });
+
   return {
     plazaRadius: PLAZA_RADIUS,
     ring: { center: VALLEY_CENTER, radius: RING.radius, width: RING.width },
@@ -517,6 +544,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     workshop,
     exhibits,
     hills,
+    rim,
     props,
     placesDropped,
     totems,

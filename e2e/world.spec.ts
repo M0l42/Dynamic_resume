@@ -217,6 +217,22 @@ test("totems and signs are solid: walking into them stops you", async ({ page })
   expect((await focus(page))[2]).toBeGreaterThan(sign[2]);
 });
 
+test("the rim hills stop you at the world's edge, with open meadow before them", async ({ page }) => {
+  await openWorld(page);
+  // 200 m south of the valley center (the valley is centered at z = -80), walking south
+  // (heading π) toward the rim at ~250 m.
+  await page.evaluate(() => window.__game.teleport(0, 1.5, 115));
+  await holdUntil(page, "KeyD", async () => {
+    const yaw = await page.evaluate(() => window.__game.walkYaw());
+    return Math.abs(Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI))) < 0.1;
+  });
+  await holdUntil(page, "KeyW", async () => false, 12_000);
+  const [, y, z] = await focus(page);
+  expect(z + 80).toBeGreaterThan(200); // it walked out into the meadow...
+  expect(z + 80).toBeLessThan(250); // ...and the rim stopped it
+  expect(y).toBeLessThan(15); // without climbing over
+});
+
 test("the mountain can't be walked up: its faces only give way to climbing", async ({ page }) => {
   await openWorld(page);
   // Beside the wall, facing the cliff band (heading 0 = north, into the mountain).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "../content/resume.json" with { type: "json" };
 import { Resume } from "../content/schema";
-import { BILLBOARD, TOTEM_SIZE, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
+import { BILLBOARD, BOUNDARY_RADIUS, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
 
 const resume = Resume.parse(raw);
 const plan = worldPlan(resume);
@@ -144,6 +144,24 @@ describe("worldPlan: ring valley (real resume.json)", () => {
       expect(flat(posts[0]!.center, posts[1]!.center)).toBeGreaterThan(3);
       expect(flat(posts[0]!.center, t.gate.position) - flat(posts[1]!.center, t.gate.position)).toBeCloseTo(0, 5);
     }
+  });
+
+  it("closes the world with a continuous rim of hills too steep to walk or drive up", () => {
+    const footprint = (h: (typeof plan.rim)[number]) => h.radius * Math.sqrt(1 - (1 - h.exposed!) ** 2);
+    plan.rim.forEach((h, i) => {
+      const next = plan.rim[(i + 1) % plan.rim.length]!;
+      // Neighbours' footprints overlap: no gap to slip through.
+      expect(flat(h.center, next.center)).toBeLessThan(footprint(h) + footprint(next) - 4);
+      // Steepest at the foot: the slope where the sphere meets the ground.
+      const depth = h.radius * (1 - h.exposed!);
+      expect(Math.atan2(footprint(h), depth)).toBeGreaterThan(Math.PI / 4 + 0.1);
+      // Beyond the populated valley, with open meadow in between.
+      expect(fromCenter(plan, h.center) - footprint(h)).toBeGreaterThan(WORLD_RADIUS + 40);
+    });
+    // The car's safety reset only triggers past the rim.
+    expect(BOUNDARY_RADIUS).toBeGreaterThan(RIM.radius + RIM.hillRadius);
+    // Meadow trees stay inside the rim.
+    for (const p of plan.props) expect(fromCenter(plan, p.position)).toBeLessThan(RIM.radius - RIM.hillRadius);
   });
 
   it("runs the career clockwise from spawn in date order (a timeline you can drive)", () => {

@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { Color, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { BOULDERS, boulderVertices, type Boulder } from "./boulders";
+import { SHELF_TREES } from "./mountain";
 import { PALETTE } from "./Environment";
 import { PLAN } from "./plan";
 import type { Prop } from "./worldPlan";
@@ -32,7 +33,7 @@ function useInstances(props: Prop[], build: (p: Prop, m: Matrix4) => void) {
 const q = new Quaternion();
 const up = new Vector3(0, 1, 0);
 const compose = (m: Matrix4, p: Prop, y: number, sx: number, sy: number) =>
-  m.compose(new Vector3(p.position[0], y, p.position[2]), q.setFromAxisAngle(up, p.yaw), new Vector3(sx, sy, sx));
+  m.compose(new Vector3(p.position[0], p.position[1] + y, p.position[2]), q.setFromAxisAngle(up, p.yaw), new Vector3(sx, sy, sx));
 
 function Trees({ trees }: { trees: Prop[] }) {
   const trunks = useInstances(trees, (p, m) => compose(m, p, p.size * 0.9, p.size * 0.35, p.size * 1.8));
@@ -111,7 +112,7 @@ function SecretMarker({ position }: { position: [number, number, number] }) {
 }
 
 export function Decor() {
-  const trees = useMemo(() => PLAN.props.filter((p) => p.kind === "tree"), []);
+  const trees = useMemo(() => [...PLAN.props.filter((p) => p.kind === "tree"), ...SHELF_TREES], []);
   const rocks = useMemo(() => PLAN.props.filter((p) => p.kind === "rock"), []);
   const secrets = useMemo(() => PLAN.exhibits.filter((e) => e.kind === "secret"), []);
   return (

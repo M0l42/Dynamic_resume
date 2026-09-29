@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import { CLIMB_DIRECTIONS, grab, initClimb, pickInDirection, reachableStates, solveDirections } from "../games/climb/logic";
 import {
   SHELF_Y,
-  SUMMIT_CRAG,
+  SUMMIT_PEAK,
   SUMMIT_Y,
-  UPPER_CENTER,
+  axisAt,
+  ARENA_SECTOR,
+  SHELF_ROCKS,
+  SHELF_TREES,
+  shelfWidth,
+  baseRadius,
   WALL,
   buildMountainMesh,
   profileRadius,
@@ -13,6 +18,7 @@ import {
 } from "./mountain";
 import { BOULDERS, boulderVertices } from "./boulders";
 import { PITCHES } from "./pitches";
+import { VALLEY_CENTER } from "./worldPlan";
 
 describe.each(PITCHES.map((p) => [p.id, p] as const))("pitch %s", (_id, pitch) => {
   const route = pitch.route;
@@ -106,7 +112,8 @@ describe("the mountain shape", () => {
       const u = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
       const v = { x: c.x - a.x, y: c.y - a.y, z: c.z - a.z };
       const n = { x: u.y * v.z - u.z * v.y, y: u.z * v.x - u.x * v.z, z: u.x * v.y - u.y * v.x };
-      const away = { x: (a.x + b.x + c.x) / 3 - UPPER_CENTER[0], z: (a.z + b.z + c.z) / 3 - UPPER_CENTER[2] };
+      const axis = axisAt((a.y + b.y + c.y) / 3);
+      const away = { x: (a.x + b.x + c.x) / 3 - axis[0], z: (a.z + b.z + c.z) / 3 - axis[2] };
       // Side faces point away from the axis; flat faces (shelf, summit) point up.
       const flat = Math.abs(n.y) > Math.hypot(n.x, n.z) * 3;
       const ok = flat ? n.y > 0 : n.x * away.x + n.z * away.z > 0;
@@ -118,9 +125,61 @@ describe("the mountain shape", () => {
 
   it("ends in a peak that leaves the summit landing clear", () => {
     const top = PITCHES.find((p) => p.id === "mountain")!.top;
-    const fromCrag = Math.hypot(top[0] - SUMMIT_CRAG.center[0], top[2] - SUMMIT_CRAG.center[2]);
-    expect(fromCrag).toBeGreaterThan(SUMMIT_CRAG.radius + 1.5);
-    expect(Math.atan2(SUMMIT_CRAG.height, SUMMIT_CRAG.radius)).toBeGreaterThan(Math.PI / 4); // not walkable
+    const { base, mid, apex } = SUMMIT_PEAK;
+    // The landing stays clear of the horn's foot.
+    for (const v of base) expect(Math.hypot(top[0] - v[0], top[2] - v[2])).toBeGreaterThan(3);
+    // Every line up the horn (foot → shoulder → tip) is steeper than walkable.
+    const steep = (lo: number[], hi: number[]) => Math.atan2(hi[1]! - lo[1]!, Math.hypot(hi[0]! - lo[0]!, hi[2]! - lo[2]!));
+    for (const v of base) expect(steep(v, apex)).toBeGreaterThan(Math.PI / 4);
+    for (const v of mid) expect(steep(v, apex)).toBeGreaterThan(Math.PI / 4);
+    // It stands on the summit: its foot doesn't hang past the rim.
+    const axis = axisAt(SUMMIT_Y);
+    for (const v of base) {
+      const th = Math.atan2(-(v[0] - axis[0]), v[2] - axis[2]);
+      expect(Math.hypot(v[0] - axis[0], v[2] - axis[2])).toBeLessThan(upperRadius(th, SUMMIT_Y));
+    }
+    // It's off to one side: the summit is lopsided, not a centered cone.
+    expect(Math.hypot(apex[0] - axis[0], apex[2] - axis[2])).toBeGreaterThan(6);
+  });
+
+  it("keeps a shelf all the way around: wide on the south (the arena), a ledge on the north", () => {
+    for (let th = 0; th < Math.PI * 2; th += 0.05) expect(shelfWidth(th), `θ=${th.toFixed(2)}`).toBeGreaterThan(1.5);
+    expect(shelfWidth(0)).toBeGreaterThan(10); // the arena side
+    expect(shelfWidth(Math.PI)).toBeLessThan(shelfWidth(0) / 2); // the north wall
+  });
+
+  it("raises spurs and pinnacles from the shelf, clear of the arena, the route and the cliff edge", () => {
+    const kinds = SHELF_ROCKS.map((r) => r.kind);
+    expect(kinds.filter((k) => k === "spur").length).toBeGreaterThanOrEqual(2);
+    expect(kinds.filter((k) => k === "pinnacle").length).toBeGreaterThanOrEqual(2);
+    const mountain = PITCHES.find((p) => p.id === "mountain")!;
+    const holds = mountain.route.holds.map((h) => mountain.surface.point(h.x, h.y, 0.12));
+    for (const r of SHELF_ROCKS) {
+      const wrapped = Math.atan2(Math.sin(r.theta - ARENA_SECTOR.center), Math.cos(r.theta - ARENA_SECTOR.center));
+      expect(Math.abs(wrapped)).toBeGreaterThan(ARENA_SECTOR.halfWidth);
+      const top = Math.max(...r.vertices.map((v) => v[1]));
+      for (const v of r.vertices) {
+        // Stands on the shelf: never hangs past the cliff band's edge.
+        const phi = Math.atan2(-(v[0] - VALLEY_CENTER[0]), v[2] - VALLEY_CENTER[2]);
+        expect(Math.hypot(v[0] - VALLEY_CENTER[0], v[2] - VALLEY_CENTER[2])).toBeLessThan(baseRadius(phi, SHELF_Y));
+        // Doesn't bury or hide a hold.
+        for (const h of holds) if (h[1] < top + 1) expect(Math.hypot(h[0] - v[0], h[2] - v[2])).toBeGreaterThan(2);
+      }
+      // Not in front of the mountain route's start.
+      for (const v of r.vertices) expect(Math.hypot(v[0] - mountain.base[0], v[2] - mountain.base[2])).toBeGreaterThan(4);
+    }
+  });
+
+  it("grows a few trees on the shelf, clear of the arena and the rocks", () => {
+    expect(SHELF_TREES.length).toBeGreaterThanOrEqual(3);
+    for (const t of SHELF_TREES) {
+      expect(t.position[1]).toBe(SHELF_Y);
+      const phi = Math.atan2(-(t.position[0] - VALLEY_CENTER[0]), t.position[2] - VALLEY_CENTER[2]);
+      expect(Math.hypot(t.position[0] - VALLEY_CENTER[0], t.position[2] - VALLEY_CENTER[2])).toBeLessThan(baseRadius(phi, SHELF_Y) - 1);
+      const upper = Math.atan2(-(t.position[0] - axisAt(SHELF_Y)[0]), t.position[2] - axisAt(SHELF_Y)[2]);
+      expect(Math.abs(Math.atan2(Math.sin(upper), Math.cos(upper)))).toBeGreaterThan(ARENA_SECTOR.halfWidth);
+      for (const r of SHELF_ROCKS) for (const v of r.vertices) expect(Math.hypot(t.position[0] - v[0], t.position[2] - v[2])).toBeGreaterThan(1);
+    }
   });
 
   it("keeps the bouldering wall's top flush with the shelf", () => {

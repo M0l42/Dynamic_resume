@@ -2,7 +2,9 @@ import { BallCollider, ConvexHullCollider, CuboidCollider, CylinderCollider, Rig
 import { BOULDERS, boulderVertices } from "./boulders";
 import { MountainColliders } from "./MountainMesh";
 import { PLAN } from "./plan";
-import { SIGNPOST_POSITION, gatePostColliders, signCollider, type Box } from "./worldPlan";
+import { RIM, SIGNPOST_POSITION, VALLEY_CENTER, gatePostColliders, signCollider, type Box } from "./worldPlan";
+
+const GROUND_HALF = RIM.radius + 90;
 import { hillCenter } from "./hills";
 
 /**
@@ -20,7 +22,7 @@ const DRESSING: Box[] = [
 export function CoreColliders() {
   return (
     <RigidBody type="fixed" colliders={false} name="core-colliders">
-      <CuboidCollider args={[240, 0.5, 240]} position={[0, -0.5, 0]} />
+      <CuboidCollider args={[GROUND_HALF, 0.5, GROUND_HALF]} position={[VALLEY_CENTER[0], -0.5, VALLEY_CENTER[2]]} />
       {[...PLAN.colliders, ...DRESSING].map((b, i) => (
         <CuboidCollider
           key={i}
@@ -30,7 +32,7 @@ export function CoreColliders() {
         />
       ))}
       <CylinderCollider args={[1.7, 0.15]} position={[SIGNPOST_POSITION[0], 1.7, SIGNPOST_POSITION[2]]} />
-      {PLAN.hills.map((h, i) => (
+      {[...PLAN.hills, ...PLAN.rim].map((h, i) => (
         <BallCollider key={`hill-${i}`} args={[h.radius]} position={hillCenter(h)} />
       ))}
       {BOULDERS.map((b) => (
@@ -40,7 +42,7 @@ export function CoreColliders() {
       {PLAN.props.map((p, i) =>
         p.kind === "boulder" ? null : p.kind === "tree" ? (
           // Trunk only: the crown is above head height.
-          <CylinderCollider key={`prop-${i}`} args={[p.size * 0.9, p.size * 0.22]} position={[p.position[0], p.size * 0.9, p.position[2]]} />
+          <CylinderCollider key={`prop-${i}`} args={[p.size * 0.9, p.size * 0.22]} position={[p.position[0], p.position[1] + p.size * 0.9, p.position[2]]} />
         ) : (
           <BallCollider key={`prop-${i}`} args={[p.size * 0.8]} position={[p.position[0], p.size * 0.3, p.position[2]]} />
         ),

@@ -8,5 +8,5 @@ import type { Hill, Vec3 } from "./worldPlan";
 export const HILL_EXPOSED = 0.25;
 
 export function hillCenter(h: Hill): Vec3 {
-  return [h.center[0], -h.radius * (1 - HILL_EXPOSED), h.center[2]];
+  return [h.center[0], -h.radius * (1 - (h.exposed ?? HILL_EXPOSED)), h.center[2]];
 }

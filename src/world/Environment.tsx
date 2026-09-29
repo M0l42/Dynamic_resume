@@ -25,7 +25,7 @@ function Sky() {
     [],
   );
   return (
-    <mesh scale={400} renderOrder={-1}>
+    <mesh scale={700} renderOrder={-1}>
       <sphereGeometry args={[1, 32, 16]} />
       <shaderMaterial
         side={BackSide}
@@ -87,7 +87,7 @@ export function Environment() {
   return (
     <>
       <Sky />
-      <fog attach="fog" args={[PALETTE.skyWarm, 40, 170]} />
+      <fog attach="fog" args={[PALETTE.skyWarm, 60, 280]} />
       {/* Cool sky fill keeps shadows blue-slate rather than black (golden hour, D10). */}
       <hemisphereLight args={[PALETTE.skyCool, PALETTE.terrain, 3.4]} />
       <Sun />

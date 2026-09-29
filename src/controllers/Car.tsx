@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from "three";
 import { bodies } from "../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, joystick } from "../core/input";
 import { CAR_PARK } from "../world/layout";
-import { VALLEY_CENTER, WORLD_RADIUS } from "../world/worldPlan";
+import { BOUNDARY_RADIUS, VALLEY_CENTER } from "../world/worldPlan";
 
 const parkQuat = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), CAR_PARK.yaw);
 const FLIP_SECONDS = 1.5;
@@ -134,10 +134,10 @@ export function Car({ driving }: { driving: boolean }) {
       brake: isDown(...KEYS.jump) || buttonDown(TOUCH.brake),
     });
 
-    // Guard rails: flipped for too long, fell out of the world, or drove past the soft boundary.
+    // Guard rails: flipped for too long, fell out of the world, or somehow got past the rim hills.
     flippedFor.current = car.bodyYAxis.y < 0.3 ? flippedFor.current + delta : 0;
     const p = car.currPos;
-    if (flippedFor.current > FLIP_SECONDS || p.y < -10 || Math.hypot(p.x - VALLEY_CENTER[0], p.z - VALLEY_CENTER[2]) > WORLD_RADIUS) {
+    if (flippedFor.current > FLIP_SECONDS || p.y < -10 || Math.hypot(p.x - VALLEY_CENTER[0], p.z - VALLEY_CENTER[2]) > BOUNDARY_RADIUS) {
       flippedFor.current = 0;
       resetCar();
     }

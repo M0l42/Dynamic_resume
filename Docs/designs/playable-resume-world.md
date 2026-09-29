@@ -233,6 +233,18 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
         - keeps holds on the rock
         - has faces steeper than walkable, everywhere between the shelf and the summit
       - E2E climbs wall → shelf → summit by following the solver's hints, and checks that the cliff and the upper faces can't be walked.
+    - **Mountain v3, asymmetric (after "a bit too symmetric"):**
+      - The upper body's axis curves north-west as it rises, so the top hooks over.
+      - The north face has its own profile: one big near-vertical wall, with the shelf shrinking to a ledge there. The route side keeps the banded profile.
+      - A north-west buttress runs down to the ground as a spur, and the north-east swells near the top.
+      - A crooked horn (a convex hull, about 16 m) stands beside the summit shoulder, with the flag on its tip.
+      - Spurs and pinnacles rise from the shelf (`SHELF_ROCKS`), clear of the arena and the route.
+      - Tests guard it all: faces steeper than walkable, a shelf everywhere, rocks on the shelf only and away from holds, and the horn clear of the landing.
+    - **World edge (after "the car resets too early, walking has no limit"):**
+      - A rim of 36 overlapping, steep hills at ~250 m closes the world. They're too steep to walk or drive up, so walkers and cars stop at the same place.
+      - Open meadow with scattered trees lies between the valley (140 m) and the rim, for stepping back to take in the whole mountain.
+      - The car's reset only triggers past the rim (`BOUNDARY_RADIUS`). The ground is recentered and extended, and the fog pushed to 60–280 m.
+      - Plateau trees (`SHELF_TREES`) grow in small clusters on the shelf.
     - **Practice boulders (climbable):** the two boulders by the trail are now pitches (`src/world/boulders.ts`). Each is a convex block with one flat face: a 22° slab facing east, and a 14° overhang facing west. The holds sit on that face, you top out onto a flat top, and the same hull drives the mesh and the collider. Shared climbing code moved to `climbing.ts`, and every pitch is listed in `pitches.ts`. The climbing camera comes in closer on short problems and never dips under the ground.
     - **DOOH, varied and spread out:**
       - Cenareo City's buildings cycle through three screen setups: built into the facade either side of the door, a shop window, or a facade screen with a freestanding totem. Only 1 building in 3 gets a totem.

@@ -15,7 +15,7 @@ import { DistanceCull } from "./DistanceCull";
 /** Signs are unreadable (and fogged) past these distances: don't pay draw calls for them. */
 const SIGN_VISIBLE = 70;
 const TEXT_VISIBLE = 40;
-import { SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./worldPlan";
+import { RIM, SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./worldPlan";
 
 /**
  * M1 blockout visuals: plaza, roads, towns, workshop, mountain, and labeled signs.
@@ -156,14 +156,17 @@ function TownGate({ name, position, yaw }: { name: string; position: [number, nu
   );
 }
 
-/** All hills in one instanced draw call; they receive shadows but cast none (low, gentle caps). */
+const HILLS = [...PLAN.hills, ...PLAN.rim];
+export const GROUND_RADIUS = RIM.radius + 90;
+
+/** All hills (and the rim) in one instanced draw call; they receive shadows but cast none (low, gentle caps). */
 function Hills() {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const m = new Matrix4();
-    PLAN.hills.forEach((h, i) => {
+    HILLS.forEach((h, i) => {
       const [x, y, z] = hillCenter(h);
       mesh.setMatrixAt(i, m.makeScale(h.radius, h.radius, h.radius).setPosition(x, y, z));
     });
@@ -171,7 +174,7 @@ function Hills() {
     mesh.computeBoundingSphere();
   }, []);
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, PLAN.hills.length]} receiveShadow>
+    <instancedMesh ref={ref} args={[undefined, undefined, HILLS.length]} receiveShadow>
       <sphereGeometry args={[1, 18, 12]} />
       <meshStandardMaterial color={PALETTE.terrain} flatShading />
     </instancedMesh>
@@ -181,8 +184,9 @@ function Hills() {
 export function Blockout() {
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} receiveShadow name="ground">
-        <circleGeometry args={[240, 64]} />
+      {/* Out past the rim hills, so the world never shows an edge. */}
+      <mesh rotation-x={-Math.PI / 2} position={[PLAN.ring.center[0], 0, PLAN.ring.center[2]]} receiveShadow name="ground">
+        <circleGeometry args={[GROUND_RADIUS, 96]} />
         <meshStandardMaterial color={PALETTE.terrain} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]} receiveShadow>

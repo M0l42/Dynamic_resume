@@ -1,10 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { ConeCollider, CuboidCollider, TrimeshCollider } from "@react-three/rapier";
+import { ConvexHullCollider, CuboidCollider, CylinderCollider, TrimeshCollider } from "@react-three/rapier";
 import { BufferAttribute, BufferGeometry, Color, Matrix4, Vector3, type InstancedMesh } from "three";
 import { pitchOf } from "../core/modeMachine";
 import { useGame } from "../core/store";
 import { PALETTE } from "./Environment";
-import { SUMMIT_CRAG, SUMMIT_Y, WALL, buildMountainMesh } from "./mountain";
+import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
+import { SHELF_ROCKS, SHELF_TREES, SUMMIT_PEAK, SUMMIT_Y, WALL, buildMountainMesh } from "./mountain";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PITCHES } from "./pitches";
 
 /**
@@ -14,7 +16,7 @@ import { PITCHES } from "./pitches";
 
 const MESH = buildMountainMesh();
 
-const cragCenter: [number, number, number] = [SUMMIT_CRAG.center[0], SUMMIT_CRAG.center[1] + SUMMIT_CRAG.height / 2, SUMMIT_CRAG.center[2]];
+const PEAK_POINTS = new Float32Array(SUMMIT_PEAK.vertices.flat());
 
 const ROCK_WARM = new Color("#7A6A62");
 const ROCK_COOL = new Color("#5B6272");
@@ -73,13 +75,53 @@ function paintedGeometry(): BufferGeometry {
   return g;
 }
 
+/** The crooked summit horn: rock below, snow from mid-height (faces colored like the mountain). */
+function peakGeometryBuild() {
+  const g = new ConvexGeometry(SUMMIT_PEAK.vertices.map((v) => new Vector3(...v)));
+  const pos = g.getAttribute("position");
+  const colors = new Float32Array(pos.count * 3);
+  const color = new Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    const noise = hash(Math.round(pos.getX(i)), Math.round(y));
+    if (y > SUMMIT_PEAK.base[0]![1] + 3 + noise * 4) color.copy(SNOW).offsetHSL(0, 0, -noise * 0.06);
+    else color.copy(ROCK_COOL).lerp(ROCK_WARM, noise * 0.7);
+    for (let k = 0; k < 3; k++) colors.set([color.r, color.g, color.b], (i + k) * 3);
+  }
+  g.setAttribute("color", new BufferAttribute(colors, 3));
+  return g;
+}
+
+/** Spurs and pinnacles on the shelf, merged into one mesh (one draw call), rock-colored. */
+function shelfRocksGeometry() {
+  const parts = SHELF_ROCKS.map((r) => new ConvexGeometry(r.vertices.map((v) => new Vector3(...v))));
+  const g = mergeGeometries(parts)!;
+  const pos = g.getAttribute("position");
+  const colors = new Float32Array(pos.count * 3);
+  const color = new Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    const noise = hash(Math.round(pos.getX(i) * 2), Math.round(pos.getZ(i) * 2));
+    color.copy(ROCK_COOL).lerp(ROCK_WARM, 0.35 + noise * 0.5).offsetHSL(0, 0, (y - 8) * 0.008);
+    for (let k = 0; k < 3; k++) colors.set([color.r, color.g, color.b], (i + k) * 3);
+  }
+  g.setAttribute("color", new BufferAttribute(colors, 3));
+  return g;
+}
+
 /** Collision for the whole mountain (part of the always-loaded core layer, 2A). */
 export function MountainColliders() {
   return (
     <>
       <TrimeshCollider args={[MESH.positions, MESH.indices]} />
       <CuboidCollider args={[WALL.size[0] / 2, WALL.size[1] / 2, WALL.size[2] / 2]} position={WALL.center} />
-      <ConeCollider args={[SUMMIT_CRAG.height / 2, SUMMIT_CRAG.radius]} position={cragCenter} />
+      <ConvexHullCollider args={[PEAK_POINTS]} />
+      {SHELF_TREES.map((t, i) => (
+        <CylinderCollider key={`tree-${i}`} args={[t.size * 0.9, t.size * 0.22]} position={[t.position[0], t.position[1] + t.size * 0.9, t.position[2]]} />
+      ))}
+      {SHELF_ROCKS.map((r, i) => (
+        <ConvexHullCollider key={i} args={[new Float32Array(r.vertices.flat())]} />
+      ))}
     </>
   );
 }
@@ -121,18 +163,22 @@ function StaticHolds({ except }: { except: string | null }) {
 
 export function MountainMesh() {
   const geometry = useMemo(paintedGeometry, []);
+  const peakGeometry = useMemo(peakGeometryBuild, []);
+  const rocksGeometry = useMemo(shelfRocksGeometry, []);
   const climbing = useGame((s) => pitchOf(s.mode));
   return (
     <group name="mountain">
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshStandardMaterial vertexColors flatShading />
       </mesh>
-      <mesh position={cragCenter} rotation-y={0.4} castShadow>
-        <coneGeometry args={[SUMMIT_CRAG.radius, SUMMIT_CRAG.height, 7, 3]} />
-        <meshStandardMaterial color={PALETTE.snow} flatShading />
+      <mesh geometry={rocksGeometry} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors flatShading />
+      </mesh>
+      <mesh geometry={peakGeometry} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors flatShading />
       </mesh>
       {/* Flag on the peak: the finale (D9) will live up here. */}
-      <group position={[SUMMIT_CRAG.center[0], SUMMIT_Y + SUMMIT_CRAG.height - 0.5, SUMMIT_CRAG.center[2]]}>
+      <group position={[SUMMIT_PEAK.apex[0], SUMMIT_PEAK.apex[1] - 0.6, SUMMIT_PEAK.apex[2]]}>
         <mesh position={[0, 2.5, 0]}>
           <boxGeometry args={[0.2, 5, 0.2]} />
           <meshStandardMaterial color="#6B5344" />

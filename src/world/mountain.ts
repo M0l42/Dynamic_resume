@@ -1,5 +1,5 @@
 import { addScaled, cross, dot, flatSurface, makeRoute, norm, sub, type ClimbSurface, type Frame, type Pitch } from "./climbing";
-import { VALLEY_CENTER, type Vec3 } from "./worldPlan";
+import { VALLEY_CENTER, type Prop, type Vec3 } from "./worldPlan";
 
 /**
  * The mountain: one continuous rock mass, defined by a single surface function that
@@ -31,12 +31,31 @@ export const SHELF_Y = 8;
 export const SUMMIT_Y = 44;
 /** The upper body sits a little north, so the shelf is widest on the south (the arena). */
 export const UPPER_CENTER: Vec3 = [VALLEY_CENTER[0], 0, VALLEY_CENTER[2] - 4];
+/**
+ * The upper body's axis leans north-west as it rises, so the summit sits off-center: the
+ * west faces get steeper (they lean out), the east faces more slabby. Real peaks are
+ * never turned on a lathe.
+ */
+const AXIS_LEAN: [number, number] = [-7, -3]; // meters of drift (x, z) from the shelf to the summit
+export function axisAt(y: number): Vec3 {
+  const t = Math.min(1, Math.max(0, (y - SHELF_Y) / (SUMMIT_Y - SHELF_Y)));
+  // The drift speeds up with height: the lower faces (where the route starts) stay put,
+  // the top hooks over.
+  return [UPPER_CENTER[0] + AXIS_LEAN[0] * t ** 1.4, 0, UPPER_CENTER[2] + AXIS_LEAN[1] * t * t];
+}
+
+/** Signed angle difference, wrapped to (-π, π]. */
+const angleTo = (theta: number, target: number) => Math.atan2(Math.sin(theta - target), Math.cos(theta - target));
+const bump = (d: number, width: number) => Math.exp(-((d / width) ** 2));
 
 /** Cliff band (ground → shelf): near-vertical, with gentle bulges. */
 export function baseRadius(theta: number, y: number): number {
   const t = y / SHELF_Y;
   // Buttresses and gullies, so the cliff reads as rock rather than a drum.
-  return (41 - 1.5 * t) * (1 + 0.045 * Math.sin(4 * theta + 0.5) + 0.025 * Math.sin(9 * theta + 1.7) + 0.012 * Math.sin(17 * theta + 0.3 * y));
+  // One side of the cliff band bulges out more (north-east), another is cut back (south-
+  // west), and the north-west buttress runs on down to the ground as a spur.
+  const lobes = 0.05 * bump(angleTo(theta, -2.4), 0.6) - 0.035 * bump(angleTo(theta, 1.1), 0.4) + 0.12 * bump(angleTo(theta, 2.45), 0.42);
+  return (41 - 1.5 * t) * (1 + lobes + 0.045 * Math.sin(4 * theta + 0.5) + 0.025 * Math.sin(9 * theta + 1.7) + 0.012 * Math.sin(17 * theta + 0.3 * y));
 }
 
 /** Upper-body radius by height: the faces a climber meets on the way up. */
@@ -46,11 +65,29 @@ const PROFILE: [number, number][] = [
   [22, 20.5], // slab, ~55°: the "easy" part
   [27, 22], // overhang band (dévers)
   [35, 19.5], // steep, near-vertical
-  [44, 13.5], // final slab, ~55°, to the summit
+  [44, 14.5], // final slab, ~55°, to the summit
 ];
 
 export function profileRadius(y: number): number {
-  const p = PROFILE;
+  return interpolate(PROFILE, y);
+}
+
+/**
+ * The north face has its own profile: one big, steep wall straight up to the summit,
+ * none of the south face's bands (slab, dévers...). Blended in around the north, so the
+ * mountain shows a different outline from every side. The route side keeps PROFILE.
+ */
+const NORTH_PROFILE: [number, number][] = [
+  [8, 32], // the shelf narrows to a ledge: the north wall runs nearly ground to summit
+  [20, 29.5],
+  [30, 25.5],
+  [44, 17],
+];
+const NORTH = Math.PI; // θ of the north face
+function northWeight(theta: number): number {
+  return bump(angleTo(theta, NORTH), 0.9);
+}
+function interpolate(p: [number, number][], y: number): number {
   if (y <= p[0]![0]) return p[0]![1];
   for (let i = 1; i < p.length; i++) {
     const [y1, r1] = p[i]!;
@@ -65,15 +102,29 @@ export function upperRadius(theta: number, y: number): number {
   // The ridges twist only slowly with height: a fast twist would tilt every face (a
   // "vertical" band leaned back ~18°), so the shape's steepness comes from PROFILE.
   // Finer ribs (11θ) give the faces vertical ridges and gullies, like weathered rock.
+  const t = (y - SHELF_Y) / (SUMMIT_Y - SHELF_Y);
+  // A big buttress down the north-west flank (fading toward the top), and the upper
+  // north-east swelling out, which stretches the summit that way. The swell only grows
+  // with height: a bump that fell away above would leave a walkable ledge.
+  const buttress = 0.26 * bump(angleTo(theta, 2.35), 0.3) * (1 - 0.35 * t) * (0.7 + 0.3 * Math.min(1, t * 4));
+  const up = Math.min(1, Math.max(0, (y - 20) / 16));
+  const shoulder = 0.13 * bump(angleTo(theta, -2.2), 0.5) * up * up * (3 - 2 * up);
+  const w = northWeight(theta);
+  const profile = profileRadius(y) * (1 - w) + interpolate(NORTH_PROFILE, y) * w;
   return (
-    profileRadius(y) *
-    (1 + 0.05 * Math.sin(3 * theta + 1.1) + 0.03 * Math.sin(5 * theta + 0.07 * y + 0.7) + 0.018 * Math.sin(11 * theta + 0.12 * y + 2))
+    profile *
+    (1 +
+      buttress +
+      shoulder +
+      0.05 * Math.sin(3 * theta + 1.1) +
+      0.03 * Math.sin(5 * theta + 0.07 * y + 0.7) +
+      0.018 * Math.sin(11 * theta + 0.12 * y + 2))
   );
 }
 
 /** A point on the rock surface at angle θ and height y. */
 export function surfacePoint(theta: number, y: number): Vec3 {
-  return y <= SHELF_Y ? onCircle(VALLEY_CENTER, theta, baseRadius(theta, y), y) : onCircle(UPPER_CENTER, theta, upperRadius(theta, y), y);
+  return y <= SHELF_Y ? onCircle(VALLEY_CENTER, theta, baseRadius(theta, y), y) : onCircle(axisAt(y), theta, upperRadius(theta, y), y);
 }
 
 /**
@@ -108,11 +159,12 @@ export function buildMountainMesh(segments = MESH_SEGMENTS): { positions: Float3
     return onCircle(VALLEY_CENTER, th, baseRadius(th, y), y);
   });
   for (const y of [SHELF_Y / 2, SHELF_Y]) ring((th) => onCircle(VALLEY_CENTER, th, baseRadius(th, y), y));
-  for (let y = SHELF_Y; y <= SUMMIT_Y + 1e-9; y += 1) ring((th) => onCircle(UPPER_CENTER, th, upperRadius(th, y), y));
+  for (let y = SHELF_Y; y <= SUMMIT_Y + 1e-9; y += 1) ring((th) => onCircle(axisAt(y), th, upperRadius(th, y), y));
 
   const positions: number[] = rings.flat(2);
   const summit = positions.length / 3;
-  positions.push(UPPER_CENTER[0], SUMMIT_Y, UPPER_CENTER[2]);
+  const peak = axisAt(SUMMIT_Y);
+  positions.push(peak[0], SUMMIT_Y, peak[2]);
 
   const indices: number[] = [];
   const at = (i: number, j: number) => i * segments + (j % segments);
@@ -146,7 +198,8 @@ function mountainSurface(theta0: number): ClimbSurface {
     const dTheta = sub(surfacePoint(th + h, y), surfacePoint(th - h, y));
     const dY = sub(surfacePoint(th, y + h), surfacePoint(th, y - h));
     const p = surfacePoint(th, y);
-    const radial: Vec3 = norm([p[0] - UPPER_CENTER[0], 0, p[2] - UPPER_CENTER[2]]);
+    const axis = axisAt(y);
+    const radial: Vec3 = norm([p[0] - axis[0], 0, p[2] - axis[2]]);
     let out = norm(cross(dY, dTheta));
     if (dot(out, radial) < 0) out = [-out[0], -out[1], -out[2]];
     return { up: norm(dY), right: norm([-dTheta[0], -dTheta[1], -dTheta[2]]), out };
@@ -191,17 +244,139 @@ const topHold = MOUNTAIN_ROUTE.holds[MOUNTAIN_ROUTE.top]!;
 const topEdge = mountainClimb.point(topHold.x, SUMMIT_Y);
 /** On the summit, a few meters in from where the route tops out. */
 const summitLanding: Vec3 = (() => {
-  const inward = norm([UPPER_CENTER[0] - topEdge[0], 0, UPPER_CENTER[2] - topEdge[2]]);
+  const top = axisAt(SUMMIT_Y);
+  const inward = norm([top[0] - topEdge[0], 0, top[2] - topEdge[2]]);
   return [topEdge[0] + inward[0] * 4, SUMMIT_Y + 1.5, topEdge[2] + inward[2] * 4];
 })();
 
 /**
- * The true peak: a snowy crag on the far side of the summit from where the route tops
- * out, so the mountain ends in a point instead of a table. Too steep to walk (~60°).
+ * The true peak: a crooked, snowy horn standing on the far side of the summit from where
+ * the route tops out, leaning away over its own face. The summit you land on becomes a
+ * shoulder beside it, so the top reads as a mountain, not a table with a cone on it.
+ * A convex hull: the same points make the mesh and the collider. Too steep to walk.
  */
-export const SUMMIT_CRAG = (() => {
-  const away = norm([topEdge[0] - UPPER_CENTER[0], 0, topEdge[2] - UPPER_CENTER[2]]);
-  return { center: [UPPER_CENTER[0] - away[0] * 5, SUMMIT_Y, UPPER_CENTER[2] - away[2] * 5] as Vec3, radius: 6, height: 11 };
+export const SUMMIT_PEAK = (() => {
+  const top = axisAt(SUMMIT_Y);
+  const a = norm([top[0] - topEdge[0], 0, top[2] - topEdge[2]]); // away from the landing
+  const p: Vec3 = [-a[2], 0, a[0]];
+  const at = (along: number, side: number, y: number): Vec3 => [top[0] + a[0] * along + p[0] * side, y, top[2] + a[2] * along + p[2] * side];
+  const ring = (n: number, center: number, sideShift: number, radius: number, wobble: number, y: number, phase: number) =>
+    Array.from({ length: n }, (_, k) => {
+      const angle = phase + (k / n) * Math.PI * 2;
+      const r = radius * (1 + wobble * Math.sin(3 * k + 1));
+      return at(center + Math.cos(angle) * r, sideShift + Math.sin(angle) * r, y);
+    });
+  const base = ring(7, 4, 0, 7, 0.12, SUMMIT_Y - 0.4, 0.3);
+  const mid = ring(5, 6.5, 1, 4, 0.2, SUMMIT_Y + 7, 0.9);
+  const apex = at(9, 1.5, SUMMIT_Y + 16);
+  return { base, mid, apex, vertices: [...base, ...mid, apex] };
+})();
+
+/**
+ * How wide the shelf is at the foot of the upper body, at angle θ (meters from the foot
+ * to the cliff edge, measured outward). Wide on the south (the arena), a ledge north.
+ */
+export function shelfWidth(theta: number): number {
+  const foot = surfacePoint(theta, SHELF_Y + 1e-6);
+  const phi = Math.atan2(-(foot[0] - VALLEY_CENTER[0]), foot[2] - VALLEY_CENTER[2]);
+  return baseRadius(phi, SHELF_Y) - Math.hypot(foot[0] - VALLEY_CENTER[0], foot[2] - VALLEY_CENTER[2]);
+}
+
+/** The arena (future fighting mini-game) and the route's start: kept clear of shelf rocks. */
+export const ARENA_SECTOR = { center: 0, halfWidth: 0.75 } as const;
+
+/**
+ * Rock rising from the shelf, so it isn't a flat ring around a column: spurs running out
+ * from the mountain's foot like roots (high against the face, dropping toward the edge),
+ * and free-standing pinnacles. Convex hulls: the same points make each mesh and collider.
+ */
+export type ShelfRock = { kind: "spur" | "pinnacle"; theta: number; vertices: Vec3[] };
+export const SHELF_ROCKS: ShelfRock[] = (() => {
+  const specs: { kind: ShelfRock["kind"]; theta: number; height: number }[] = [
+    { kind: "spur", theta: 1.15, height: 8 },
+    { kind: "spur", theta: -2.5, height: 9 },
+    { kind: "spur", theta: -1.6, height: 6 },
+    { kind: "spur", theta: 3.3, height: 5.5 },
+    { kind: "pinnacle", theta: 0.95, height: 7 },
+    { kind: "pinnacle", theta: 1.75, height: 9 },
+    { kind: "pinnacle", theta: -1.25, height: 6 },
+    { kind: "pinnacle", theta: -2.0, height: 8 },
+  ];
+  const rocks: ShelfRock[] = [];
+  for (const { kind, theta, height } of specs) {
+    const width = shelfWidth(theta);
+    if (width < 5) continue; // too narrow here: keep the ledge walkable
+    const foot = surfacePoint(theta, SHELF_Y + 1e-6); // the upper body's foot (at SHELF_Y exactly, it's the cliff's edge)
+    const axis = axisAt(SHELF_Y);
+    const o = norm([foot[0] - axis[0], 0, foot[2] - axis[2]]); // outward, across the shelf
+    const t: Vec3 = [-o[2], 0, o[0]]; // along the foot
+    const at = (out: number, side: number, y: number): Vec3 => [foot[0] + o[0] * out + t[0] * side, y, foot[2] + o[2] * out + t[2] * side];
+    const base = SHELF_Y - 0.3; // sunk a little into the shelf
+    if (kind === "spur") {
+      const reach = width * 0.7;
+      rocks.push({
+        kind,
+        theta,
+        vertices: [
+          // Buried in the face, full height...
+          at(-1.5, -2.2, base), at(-1.5, 2.4, base), at(-1.2, -1.2, SHELF_Y + height), at(-1.2, 1.1, SHELF_Y + height * 0.9),
+          // ...a shoulder partway out...
+          at(reach * 0.45, -1.9, base), at(reach * 0.45, 1.8, base), at(reach * 0.45, -0.4, SHELF_Y + height * 0.55),
+          // ...and a low nose toward the edge.
+          at(reach, -1, base), at(reach, 0.9, base), at(reach, 0, SHELF_Y + 1.2),
+        ],
+      });
+    } else {
+      const c = width * 0.5;
+      const ring = (n: number, r: number, y: number, shift: number, phase: number) =>
+        Array.from({ length: n }, (_, k) => {
+          const a = phase + (k / n) * Math.PI * 2;
+          return at(c + Math.cos(a) * r + shift, Math.sin(a) * r, y);
+        });
+      rocks.push({
+        kind,
+        theta,
+        vertices: [...ring(6, 1.7, base, 0, 0.4), ...ring(5, 1.05, SHELF_Y + height * 0.55, 0.3, 1), at(c + 0.5, 0.2, SHELF_Y + height)],
+      });
+    }
+  }
+  return rocks;
+})();
+
+/**
+ * A few trees on the shelf, in small clusters where it's wide: a mountain's lower terraces
+ * aren't bare. Clear of the arena, the rocks and the route's start.
+ */
+export const SHELF_TREES: Prop[] = (() => {
+  const trees: Prop[] = [];
+  const rockCenters = SHELF_ROCKS.map((r) => {
+    const n = r.vertices.length;
+    return [r.vertices.reduce((a, v) => a + v[0], 0) / n, r.vertices.reduce((a, v) => a + v[2], 0) / n] as const;
+  });
+  const routeFoot = mountainClimb.point(0, SHELF_Y + 1, 0);
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let theta = 0; theta < Math.PI * 2; theta += 0.11) {
+    const fromArena = Math.abs(Math.atan2(Math.sin(theta - ARENA_SECTOR.center), Math.cos(theta - ARENA_SECTOR.center)));
+    if (fromArena < ARENA_SECTOR.halfWidth + 0.1 || random() < 0.55) continue; // clusters, not a hedge
+    const width = shelfWidth(theta);
+    if (width < 6) continue;
+    const foot = surfacePoint(theta, SHELF_Y + 1e-6);
+    const axis = axisAt(SHELF_Y);
+    const o = norm([foot[0] - axis[0], 0, foot[2] - axis[2]]);
+    const out = width * (0.35 + random() * 0.3);
+    const at: Vec3 = [foot[0] + o[0] * out, SHELF_Y, foot[2] + o[2] * out];
+    const size = 1 + random() * 0.8;
+    const clear =
+      rockCenters.every(([x, z]) => Math.hypot(at[0] - x, at[2] - z) > 5) &&
+      trees.every((t) => Math.hypot(at[0] - t.position[0], at[2] - t.position[2]) > t.size + size + 1) &&
+      Math.hypot(at[0] - routeFoot[0], at[2] - routeFoot[2]) > 8;
+    if (clear) trees.push({ kind: "tree", position: at, size, yaw: random() * Math.PI * 2 });
+  }
+  return trees;
 })();
 
 const routeStart = mountainClimb.point(0, SHELF_Y + 1, 0);
