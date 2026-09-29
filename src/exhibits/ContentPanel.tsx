@@ -80,8 +80,11 @@ function contentFor(id: string, lang: "en" | "fr"): Content | null {
   }
   const project = resume.projects.find((p) => p.id === id);
   if (project) {
+    const course = resume.studies.find((st) => st.id === project.course);
+    const meta = [course && `${t.courseProject} · ${l(course.degree)} · ${course.school}`, project.private && t.privateCode].filter(Boolean).join(" · ");
     return {
       heading: l(project.title),
+      meta: meta || undefined,
       fact: l(project.fact),
       bullets: [],
       stack: project.stack,

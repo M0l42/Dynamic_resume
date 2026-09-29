@@ -65,6 +65,14 @@ const Project = z.object({
   stack: z.array(text),
   repo: z.url().optional(),
   live: z.url().optional(),
+  /** Closed-source: no repo link, the panel says the code is private. */
+  private: z.boolean().optional(),
+  /** What stands for it in the world: a building (default), or a set piece. */
+  display: z.enum(["building", "snake", "life", "book"]).optional(),
+  /** Tucked in a back row behind the workshop, down a footpath, instead of by the road. */
+  offRoad: z.boolean().optional(),
+  /** A course project: its building stands in that study's town (in its back row) instead of the workshop. */
+  course: id.optional(),
   style: BuildingStyle.optional(),
 });
 
@@ -127,7 +135,12 @@ export function crossCheck(resume: Resume, exhibitIds: readonly string[] = []): 
     if (e.end !== null && e.end < e.start) issues.push({ path: `${path}.end`, message: `ends (${e.end}) before it starts (${e.start})` });
   }
   resume.career.forEach((c, i) => c.places?.forEach((p, j) => register(p.id, `career[${i}].places[${j}].id`)));
-  resume.projects.forEach((p, i) => register(p.id, `projects[${i}].id`));
+  const studyIds = new Set(resume.studies.map((st) => st.id));
+  resume.projects.forEach((p, i) => {
+    register(p.id, `projects[${i}].id`);
+    if (p.course && !studyIds.has(p.course)) issues.push({ path: `projects[${i}].course`, message: `unknown study "${p.course}"` });
+    if (p.private && p.repo) issues.push({ path: `projects[${i}].repo`, message: "a private project can't link its repo" });
+  });
   resume.hobbies.forEach((h, i) => register(h.id, `hobbies[${i}].id`));
   resume.secrets?.forEach((s, i) => {
     register(s.id, `secrets[${i}].id`);

@@ -23,7 +23,7 @@ export function CoreColliders() {
   return (
     <RigidBody type="fixed" colliders={false} name="core-colliders">
       <CuboidCollider args={[GROUND_HALF, 0.5, GROUND_HALF]} position={[VALLEY_CENTER[0], -0.5, VALLEY_CENTER[2]]} />
-      {[...PLAN.colliders, ...DRESSING].map((b, i) => (
+      {[...PLAN.colliders.filter((b) => !b.walkable), ...DRESSING].map((b, i) => (
         <CuboidCollider
           key={i}
           args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]}

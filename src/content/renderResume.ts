@@ -26,6 +26,8 @@ const UI = {
     other: "Version française",
     best: "Personal best",
     cv: "Download CV (PDF, in French)",
+    privateCode: "Code is private",
+    courseProject: "Course project",
   },
   fr: {
     title: "CV",
@@ -37,6 +39,8 @@ const UI = {
     other: "English version",
     best: "Record perso",
     cv: "Télécharger le CV (PDF)",
+    privateCode: "Code privé",
+    courseProject: "Projet de formation",
   },
 } as const;
 
@@ -97,7 +101,9 @@ ${c.achievements.length ? `<ul>${c.achievements.map((a) => `<li>${l(a)}</li>`).j
       const links = [p.repo && `<a href="${e(p.repo)}">GitHub</a>`, p.live && `<a href="${e(p.live)}">Live</a>`]
         .filter(Boolean)
         .join(" · ");
-      return `<article><h3>${l(p.title)}</h3><p>${l(p.fact)}</p>
+      const course = resume.studies.find((st) => st.id === p.course);
+      const meta = [course && `${t.courseProject} · ${l(course.degree)} · ${e(course.school)}`, p.private && t.privateCode].filter(Boolean).join(" · ");
+      return `<article><h3>${l(p.title)}</h3>${meta ? `<p class="meta">${meta}</p>` : ""}<p>${l(p.fact)}</p>
 <p class="stack">${p.stack.map(e).join(" · ")}${links ? ` · ${links}` : ""}</p></article>`;
     })
     .join("\n");

@@ -43,6 +43,17 @@ describe("validateContent", () => {
     expect(validateContent(bad).issues).toContainEqual({ path: "career[0].townId", message: 'unknown town "atlantis"' });
   });
 
+  it("flags a course project pointing at an unknown study, and a private project with a repo", () => {
+    const bad = clone();
+    const i = bad.projects.findIndex((p: { course?: string }) => p.course);
+    bad.projects[i].course = "hogwarts";
+    const j = bad.projects.findIndex((p: { private?: boolean }) => p.private);
+    bad.projects[j].repo = "https://github.com/M0l42/secret";
+    const paths = validateContent(bad).issues.map((x) => x.path);
+    expect(paths).toContain(`projects[${i}].course`);
+    expect(paths).toContain(`projects[${j}].repo`);
+  });
+
   it("flags end before start", () => {
     const bad = clone();
     bad.studies[0].end = "2010-01";

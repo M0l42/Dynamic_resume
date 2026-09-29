@@ -26,8 +26,31 @@ import { gateWidth } from "./fitText";
 
 export type Vec3 = [number, number, number];
 /** Oriented box: yaw rotates the box about +Y (its local +Z points along (sin yaw, cos yaw)). */
-export type Box = { center: Vec3; size: Vec3; yaw: number };
+/** walkable: a footprint that reserves space (trees, hills keep off) but doesn't block movement. */
+export type Box = { center: Vec3; size: Vec3; yaw: number; walkable?: boolean };
 export type DoohStyle = "totem" | "built-in" | "window";
+export type ProjectDisplay = "building" | "snake" | "life" | "book";
+/**
+ * Footprints of the set pieces that replace a building: the snake statue, the Game of
+ * Life grid set in the ground (walkable), the open-book sculpture. The games come in M3.
+ */
+export function footprintOf(display: ProjectDisplay, style?: BuildingStyle): Vec3 {
+  if (display === "snake") return [4, 5.5, 4];
+  if (display === "life") return [12, 0.2, 12];
+  if (display === "book") return [8, 4, 6];
+  return style === "chapel" ? [7, 6, 9] : [7, 5, 7];
+}
+export type Footpath = { from: [number, number]; to: [number, number] };
+export const FOOTPATH_WIDTH = 2;
+/** Distance from a point to a footpath segment, on the ground plane. */
+export function distToFootpath(at: Vec3, f: Footpath): number {
+  const [ax, az] = f.from;
+  const [bx, bz] = f.to;
+  const dx = bx - ax;
+  const dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((at[0] - ax) * dx + (at[2] - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(at[0] - (ax + dx * t), at[2] - (az + dz * t));
+}
 /** Built-in first, so the town doesn't open on a totem; one building in three gets one. */
 const DOOH_CYCLE: DoohStyle[] = ["built-in", "totem", "window"];
 const WORKSHOP_DOOH: (DoohStyle | undefined)[] = ["window", undefined, "totem", "built-in"];
@@ -116,6 +139,8 @@ export type Building = {
    */
   dooh?: DoohStyle;
   style: BuildingStyle;
+  /** What stands there: a building (default), or a set piece (snake statue, life grid, book). */
+  display: ProjectDisplay;
   /** Which local Z face looks at the road (+1 or -1), for doors, awnings, windows. */
   front: 1 | -1;
 };
@@ -153,6 +178,8 @@ export type WorldPlan = {
   /** True when the career was too long to fit its places; the main buildings still show. */
   placesDropped: boolean;
   mountain: { center: Vec3; radius: number; height: number };
+  /** Dirt paths from the road to back-row buildings (course projects, off-road side projects). */
+  footpaths: Footpath[];
   /** Freestanding DOOH totems around the world (DOOH was a big part of the career). */
   totems: Box[];
   installations: Installation[];
@@ -180,17 +207,33 @@ const TRAIL = { width: 4, from: [0, -PLAZA_RADIUS] as [number, number], to: [0, 
 
 const DEG = Math.PI / 180;
 /** Career arc: clockwise from just past the car park to the north-east (leaves room for the workshop). */
-const CAREER_ARC = { start: 26 * DEG, end: 215 * DEG };
+const CAREER_ARC = { start: 26 * DEG, end: 228 * DEG };
 /** Workshop arc: counter-clockwise from spawn along the east side. */
 const WORKSHOP_START = -24 * DEG;
 const BUILDING_SPACING = 15; // m along the ring, between a job's main building and the next
 const PLACE_SPACING = 12; // m between a job's places
+/**
+ * Whether a place can be dropped when the career runs long: a job's places can (they
+ * decorate achievements /resume lists). Course projects can't (they're the only place
+ * those projects appear), and they stand in the back row, so they cost no road length.
+ */
+const droppable = (kind?: ExhibitKind) => kind !== "project";
+/** Road meters a back-row building needs: the town stretches so its back row fits behind it. */
+const BACK_ROW_SPACING = 9;
+const backRowCount = (places: { kind?: ExhibitKind }[]) => places.filter((p) => !droppable(p.kind)).length;
 const TOWN_GAP = { min: 30, max: 70 }; // m between towns
 /** The latest town aims for the far (north) side, so rounding the mountain reveals it. */
 const CAREER_TARGET_END = 165 * (Math.PI / 180);
 const PROJECT_SPACING = 15;
 const SIGN_RADIUS = 3;
 const SIGN_OFFSET = 1.3; // sign distance past the road edge
+/**
+ * How far a sign stands in front of its building's face. Awnings reach out ~2.1 m at sign
+ * height (shop, café): closer than this and they hide the top of the board.
+ */
+export const SIGN_CLEARANCE = 3.5;
+/** Road edge to a roadside building's face: the sign at SIGN_OFFSET keeps SIGN_CLEARANCE. */
+const BUILDING_SETBACK = SIGN_OFFSET + SIGN_CLEARANCE;
 
 /** Point on a circle around the valley center: θ = 0 is south (the spawn plaza). */
 export function ringPoint(theta: number, radius = RING.radius): Vec3 {
@@ -217,7 +260,7 @@ const earliest = (dates: string[]) => dates.reduce((a, b) => (b < a ? b : a));
 function besideRing(theta: number, side: 1 | -1, size: Vec3) {
   // front: outside buildings face the road with their local -Z (toward the center), inside ones with +Z.
   const roadHalf = RING.width / 2;
-  const buildingR = RING.radius + side * (roadHalf + 3 + size[2] / 2);
+  const buildingR = RING.radius + side * (roadHalf + BUILDING_SETBACK + size[2] / 2);
   const [bx, , bz] = ringPoint(theta, buildingR);
   const box: Box = { center: [bx, size[1] / 2, bz], size, yaw: radialYaw(theta) };
   const signR = RING.radius + side * (roadHalf + SIGN_OFFSET);
@@ -226,6 +269,23 @@ function besideRing(theta: number, side: 1 | -1, size: Vec3) {
   const facing = side > 0 ? Math.PI - theta : -theta;
   const front: 1 | -1 = side > 0 ? -1 : 1;
   return { box, sign: ringPoint(theta, signR), approach: ringPoint(theta, approachR), facing, front };
+}
+
+/**
+ * A back-row spot on the outside of the ring: far enough behind the roadside row that even
+ * its biggest buildings clear it, facing the road, reached by a footpath from the road.
+ */
+const BACK_ROW_OFFSET = 21; // m from the road edge to the back row's front face
+function behindRing(theta: number, size: Vec3) {
+  const roadEdge = RING.radius + RING.width / 2;
+  const frontFace = roadEdge + BACK_ROW_OFFSET;
+  const [bx, , bz] = ringPoint(theta, frontFace + size[2] / 2);
+  const box: Box = { center: [bx, size[1] / 2, bz], size, yaw: radialYaw(theta) };
+  const sign = ringPoint(theta, frontFace - SIGN_CLEARANCE);
+  const approach = ringPoint(theta, frontFace - SIGN_CLEARANCE - 2.5);
+  const road = ringPoint(theta, roadEdge);
+  const footpath: Footpath = { from: [road[0], road[2]], to: [approach[0], approach[2]] };
+  return { box, sign, approach, facing: Math.PI - theta, front: -1 as const, footpath };
 }
 
 /** Deterministic PRNG (mulberry32): the same resume always produces the same world. */
@@ -245,10 +305,39 @@ const localize = (a: string, b: Localized): Localized => ({ en: `${a} · ${b.en}
 export function worldPlan(resume: Resume): WorldPlan {
   const exhibits: ExhibitSpot[] = [];
   const colliders: Box[] = [];
+  const footpaths: Footpath[] = [];
+  const pendingBackRow: {
+    theta: number;
+    into: Building[];
+    zone: "career" | "workshop";
+    id: string;
+    style: BuildingStyle;
+    title: string | Localized;
+    role?: Localized;
+    display: ProjectDisplay;
+  }[] = [];
+
+  /**
+   * Finds the back-row spot nearest `theta` whose building clears every other building,
+   * whose sign clears every other sign, and whose footpath doesn't run through anything.
+   */
+  const backRowSpot = (theta: number, size: Vec3) => {
+    const radius = Math.hypot(size[0], size[2]) / 2;
+    for (let k = 0; k < 120; k++) {
+      for (const sign of k === 0 ? [1] : [1, -1]) {
+        const spot = behindRing(theta + (sign * k * 1.5) / RING.radius, size);
+        const boxClear = colliders.every((b) => flatDist(spot.box.center, b.center) > boxRadius(b) + radius + 1.5);
+        const signClear = exhibits.every((e) => flatDist(spot.sign, e.position) > e.radius + SIGN_RADIUS);
+        const pathClear = colliders.every((b) => distToFootpath(b.center, spot.footpath) > boxRadius(b) + FOOTPATH_WIDTH / 2 + 0.5);
+        if (boxClear && signClear && pathClear) return spot;
+      }
+    }
+    throw new Error(`no back-row spot near θ=${theta}`);
+  };
 
   // --- Career arc: towns in timeline order, clockwise from spawn ----------------------
   // Each job/study is a main building; a job's places (facets of it) follow it along the road.
-  type PlaceEntry = { id: string; style: BuildingStyle; title: Localized; subtitle: Localized };
+  type PlaceEntry = { id: string; kind?: ExhibitKind; style: BuildingStyle; title: Localized; subtitle: Localized };
   type Entry = {
     id: string;
     kind: "career" | "study";
@@ -265,7 +354,11 @@ export function worldPlan(resume: Resume): WorldPlan {
     add(c.townId, { id: c.id, kind: "career", start: c.start, end: c.end, title: c.org, role: c.role, places });
   }
   for (const st of resume.studies) {
-    add(st.townId, { id: st.id, kind: "study", start: st.start, end: st.end, title: st.school, role: st.degree, places: [] });
+    // Course projects stand next to their course, in its town (not in the workshop).
+    const places = resume.projects
+      .filter((p) => p.course === st.id)
+      .map((p) => ({ id: p.id, kind: "project" as const, style: p.style ?? "lab", title: p.title, subtitle: localize(st.school, st.degree) }));
+    add(st.townId, { id: st.id, kind: "study", start: st.start, end: st.end, title: st.school, role: st.degree, places });
   }
 
   const orderedTowns = resume.towns
@@ -282,7 +375,8 @@ export function worldPlan(resume: Resume): WorldPlan {
       (m, t) =>
         m +
         (t.entries.length - 1) * BUILDING_SPACING +
-        (withPlaces ? t.entries.reduce((n, e) => n + e.places.length * PLACE_SPACING, 0) : 0),
+        (withPlaces ? t.entries.reduce((n, e) => n + e.places.filter((p) => droppable(p.kind)).length * PLACE_SPACING, 0) : 0) +
+        t.entries.reduce((n, e) => n + backRowCount(e.places) * BACK_ROW_SPACING, 0),
       0,
     );
   const gaps = Math.max(orderedTowns.length - 1, 1);
@@ -300,6 +394,7 @@ export function worldPlan(resume: Resume): WorldPlan {
   const towns: Town[] = orderedTowns.map(({ town, entries }, townIndex) => {
     const isLast = townIndex === orderedTowns.length - 1;
     const first = theta;
+    const entryTheta = new Map<string, number>();
     const buildings: Building[] = [];
     const place = (
       id: string,
@@ -327,7 +422,7 @@ export function worldPlan(resume: Resume): WorldPlan {
       });
       const dooh = isLast ? DOOH_CYCLE[buildings.length % DOOH_CYCLE.length] : undefined;
       if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
-      buildings.push({ exhibitId: id, box: placed.box, zone: "career", tall: isLast, dooh, style, front: placed.front });
+      buildings.push({ exhibitId: id, box: placed.box, zone: "career", tall: isLast, dooh, style, display: "building", front: placed.front });
     };
 
     entries.forEach((entry, i) => {
@@ -335,13 +430,31 @@ export function worldPlan(resume: Resume): WorldPlan {
       const style: BuildingStyle = entry.kind === "study" ? "school" : isLast ? "tower" : "office";
       const size: Vec3 = isLast ? [10, 14, 10] : [8, 7, 8];
       place(entry.id, entry.kind, style, size, entry.title, entry.role, { start: entry.start, end: entry.end });
-      if (placesDropped) return;
       for (const p of entry.places) {
+        if (!droppable(p.kind)) continue; // course projects: back row, below
+        if (placesDropped) continue;
         theta += step(PLACE_SPACING);
         const placeSize: Vec3 = p.style === "tower" ? [7, 11, 7] : isLast ? [7, 6, 7] : [6, 5, 6];
-        place(p.id, "place", p.style, placeSize, p.title, p.subtitle);
+        place(p.id, p.kind ?? "place", p.style, placeSize, p.title, p.subtitle);
+      }
+      // Stretch the road past this entry so its back row (course projects) fits behind it.
+      const back = backRowCount(entry.places);
+      if (back > 0) {
+        entryTheta.set(entry.id, theta);
+        theta += step(back * BACK_ROW_SPACING);
       }
     });
+
+    // Back row: course projects stand behind the road, near their course, like a campus
+    // quad. Placed once every roadside building exists (below), so no path gets built on.
+    for (const entry of entries) {
+      entry.places
+        .filter((pl) => !droppable(pl.kind))
+        .forEach((p, j) => {
+          const theta = entryTheta.get(entry.id)! + step((j + 0.5) * BACK_ROW_SPACING);
+          pendingBackRow.push({ theta, into: buildings, zone: "career", id: p.id, style: p.style, title: p.title, role: p.subtitle, display: "building" });
+        });
+    }
 
     const gateTheta = first - 6 / RING.radius;
     const [tx, tz] = ringTangent(gateTheta);
@@ -359,26 +472,48 @@ export function worldPlan(resume: Resume): WorldPlan {
   });
 
   // --- Workshop: east arc, counter-clockwise from spawn -------------------------------
-  const workshop: Building[] = resume.projects.map((p, i) => {
-    const t = WORKSHOP_START - (i * PROJECT_SPACING) / RING.radius;
-    const side: 1 | -1 = i % 2 === 0 ? -1 : 1; // inside first (toward the mountain)
-    const placed = besideRing(t, side, p.style === "chapel" ? [7, 6, 9] : [7, 5, 7]);
-    colliders.push(placed.box);
-    exhibits.push({
-      id: p.id,
-      zone: "workshop",
-      kind: "project",
-      position: placed.sign,
-      approach: placed.approach,
-      facing: placed.facing,
-      radius: SIGN_RADIUS,
-      title: p.title,
+  const workshopProjects = resume.projects.filter((p) => !p.course);
+  const workshop: Building[] = workshopProjects
+    .filter((p) => !p.offRoad)
+    .map((p, i) => {
+      const t = WORKSHOP_START - (i * PROJECT_SPACING) / RING.radius;
+      const side: 1 | -1 = i % 2 === 0 ? -1 : 1; // inside first (toward the mountain)
+      const display = p.display ?? "building";
+      const placed = besideRing(t, side, footprintOf(display, p.style));
+      if (display === "life") placed.box.walkable = true;
+      colliders.push(placed.box);
+      exhibits.push({
+        id: p.id,
+        zone: "workshop",
+        kind: "project",
+        position: placed.sign,
+        approach: placed.approach,
+        facing: placed.facing,
+        radius: SIGN_RADIUS,
+        title: p.title,
+      });
+      // Screens here too (most buildings, not all): the DOOH years spill into the workshop.
+      const dooh = p.style === "chapel" || display !== "building" ? undefined : WORKSHOP_DOOH[i % WORKSHOP_DOOH.length];
+      if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
+      return { exhibitId: p.id, box: placed.box, zone: "workshop" as const, tall: false, dooh, style: p.style ?? "lab", display, front: placed.front };
     });
-    // Screens here too (most buildings, not all): the DOOH years spill into the workshop.
-    const dooh = p.style === "chapel" ? undefined : WORKSHOP_DOOH[i % WORKSHOP_DOOH.length];
-    if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
-    return { exhibitId: p.id, box: placed.box, zone: "workshop", tall: false, dooh, style: p.style ?? "lab", front: placed.front };
-  });
+  // Off-road side projects: tucked in a back row behind the workshop, down a footpath.
+  workshopProjects
+    .filter((p) => p.offRoad)
+    .forEach((p, i) => {
+      const theta = WORKSHOP_START - ((i * 2 + 1) * PROJECT_SPACING) / RING.radius;
+      pendingBackRow.push({ theta, into: workshop, zone: "workshop", id: p.id, style: p.style ?? "lab", title: p.title, display: p.display ?? "building" });
+    });
+
+  // --- Back rows, now that every roadside building stands ---------------------------
+  for (const b of pendingBackRow) {
+    const spot = backRowSpot(b.theta, b.display === "building" ? [6, 5, 6] : footprintOf(b.display));
+    if (b.display === "life") spot.box.walkable = true;
+    colliders.push(spot.box);
+    footpaths.push(spot.footpath);
+    exhibits.push({ id: b.id, zone: b.zone, kind: "project", position: spot.sign, approach: spot.approach, facing: spot.facing, radius: SIGN_RADIUS, title: b.title, role: b.role });
+    b.into.push({ exhibitId: b.id, box: spot.box, zone: b.zone, tall: false, style: b.style, display: b.display, front: spot.front });
+  }
 
   // --- Hobbies: signs along the trail toward the mountain ------------------------------
   const trailHalf = TRAIL.width / 2;
@@ -423,6 +558,7 @@ export function worldPlan(resume: Resume): WorldPlan {
   const findSpot = (theta: number, r: number, clearance: number): Vec3 => {
     const clear = (at: Vec3) =>
       !onPath(at, clearance + 0.5) &&
+      footpaths.every((f) => distToFootpath(at, f) > clearance + FOOTPATH_WIDTH) &&
       colliders.every((b) => flatDist(at, b.center) > boxRadius(b) + clearance + 1) &&
       exhibits.every((e) => flatDist(at, e.position) > e.radius + clearance + 1);
     for (let k = 0; k < 240; k++) {
@@ -452,7 +588,7 @@ export function worldPlan(resume: Resume): WorldPlan {
   }
   for (const c of candidates) {
     const hill: Hill = { center: ringPoint(c.theta, c.r), radius: c.radius };
-    if (hillIsClear(hill, colliders, exhibits)) hills.push(hill);
+    if (hillIsClear(hill, colliders, exhibits) && footpaths.every((f) => distToFootpath(hill.center, f) > hill.radius + 2)) hills.push(hill);
   }
 
   // --- Secrets: hidden off-road, behind their town or on the far side ---------------
@@ -460,6 +596,14 @@ export function worldPlan(resume: Resume): WorldPlan {
     ...colliders.map((b) => ({ at: b.center, r: boxRadius(b) })),
     ...hills.map((h) => ({ at: h.center, r: h.radius })),
     ...exhibits.map((e) => ({ at: e.position, r: e.radius })),
+    // Footpaths, sampled every 2 m.
+    ...footpaths.flatMap((f) => {
+      const n = Math.ceil(Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]) / 2);
+      return Array.from({ length: n + 1 }, (_, k) => ({
+        at: [f.from[0] + ((f.to[0] - f.from[0]) * k) / n, 0, f.from[1] + ((f.to[1] - f.from[1]) * k) / n] as Vec3,
+        r: FOOTPATH_WIDTH / 2,
+      }));
+    }),
     // The billboard's panel is overhead: keep trees from growing through it.
     ...installations.map((i) => ({ at: i.center, r: i.kind === "billboard" ? BILLBOARD.width / 2 : RING_SCREEN.radius })),
   ];
@@ -503,6 +647,7 @@ export function worldPlan(resume: Resume): WorldPlan {
   const random = rng(20100913);
   const clear = (at: Vec3, r: number, margin = 2) =>
     !onPath(at, r + margin) &&
+    footpaths.every((f) => distToFootpath(at, f) > r + margin + FOOTPATH_WIDTH / 2) &&
     blockers().every((b) => flatDist(at, b.at) > b.r + r + margin) &&
     props.every((p) => flatDist(at, p.position) > p.size + r + 1.5);
   // Practice boulders beside the trail first (climbable, see boulders.ts), so trees keep clear of them.
@@ -547,6 +692,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     rim,
     props,
     placesDropped,
+    footpaths,
     totems,
     installations,
     mountain: MOUNTAIN,

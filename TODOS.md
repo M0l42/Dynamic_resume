@@ -20,6 +20,24 @@
 - **Context:** Needs the school name, city and years. Easter eggs would be a new exhibit kind (`secret`) placed by `worldPlan.ts` in hill gaps, off the road.
 - **Depends on / blocked by:** Nathan's high school details.
 
+## M3 workshop exhibits: statues and live games instead of buildings
+
+- **What:** Three workshop projects become interactive set pieces instead of plain buildings:
+  - **Snake:** a snake statue on a pedestal with a button. Press it and a live snake leaves the statue and roams the whole valley, using A* to path to apples (the project's own algorithm). Press again to send it home.
+    - **Apples (decided 2026-09-29):** many at once (around 12–20 across the valley, since it's big), not one at a time. The snake goes for the nearest by *path* length, and a new apple replaces each one eaten.
+    - **Drop an apple:** while the snake is out, E drops an apple at the player's feet and the snake paths to it. A* is shown live around buildings, trees and the mountain.
+    - A count of 1 gives the classic one-apple game (same code).
+  - **Game of Life:** a large grid set in the ground (walkable). Its button starts or pauses the simulation, and it reseeds itself when the pattern dies out or stabilizes.
+  - **Sonic agent:** its button plays the agent's footage on *every* screen in the world at once (ring, video walls, billboard, totems). It reuses the shared synced-screen clock (`screenMaterial.ts`), the way Cenareo's synced players worked.
+- **Why:** Nathan's ideas (2026-09-29). Watching the projects run beats reading about them, and the Sonic one ties the workshop back to the DOOH career.
+- **How (sketch):**
+  - Pure rules in `games/snake/logic.ts` (grid from `PLAN` obstacles, A*, step) and `games/life/logic.ts` (step on a torus), each with unit tests.
+  - Rendering stays instanced (one draw call per kind).
+  - The buttons are a new `Nearby` kind ("E Start"), placed beside the sign so the prompts never compete.
+  - The Sonic footage becomes a `VideoTexture` fed into `syncScreenMaterial`.
+- **Already in (M1, static):** the snake statue (`display: "snake"`) and the life grid with a frozen pulsar and gliders (`display: "life"`, walkable) stand in the workshop. M3 adds the buttons and brings them to life.
+- **Depends on / blocked by:** M3. Needs the Sonic footage file (and its size budget).
+
 ## Stretch: race against the Sonic agent
 
 - **What:** Turn the Sonic cabinet from a footage player into a race. The visitor runs a simple original side-scroller track while a "ghost" replays the agent's recorded run (positions over time) alongside them.

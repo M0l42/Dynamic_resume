@@ -306,7 +306,21 @@
         "Dijkstra"
       ],
       "repo": "https://github.com/M0l42/snake",
-      "style": "shop"
+      "style": "shop",
+      "display": "snake"
+    },
+    {
+      "id": "the-book",
+      "title": {
+        "en": "The Chosen One",
+        "fr": "The Chosen One"
+      },
+      "fact": {
+        "en": "A fantasy novel I'm writing, still at an early stage. For centuries, one conqueror has ruled the archipelago. The legend says a hero will rise to end him, wielding a weapon forged for that purpose. The world's greatest mage has spent his life searching for that hero. Now he has found him.",
+        "fr": "Un roman de fantasy que j'écris, encore à ses débuts. Depuis des siècles, un conquérant règne sur l'archipel. La légende raconte qu'un héros se lèvera pour y mettre fin, armé d'une arme forgée dans ce seul but. Le plus grand mage du monde a passé sa vie à chercher ce héros. Aujourd'hui, il l'a trouvé."
+      },
+      "stack": [],
+      "display": "book"
     },
     {
       "id": "game-of-life",
@@ -323,7 +337,9 @@
         "React"
       ],
       "repo": "https://github.com/M0l42/react_game_of_life",
-      "style": "lab"
+      "style": "lab",
+      "offRoad": true,
+      "display": "life"
     },
     {
       "id": "sonic-agent",
@@ -343,19 +359,20 @@
     {
       "id": "arduino-shredder",
       "title": {
-        "en": "Automatic Arduino paper shredder",
-        "fr": "Destructeur de papier Arduino automatique"
+        "en": "Arduino paper shredder & laser cutter",
+        "fr": "Destructeur de papier et découpeuse laser Arduino"
       },
       "fact": {
-        "en": "An IR sensor detects paper and starts two DC motors to shred it; an ultrasonic sensor warns when the basket is full.",
-        "fr": "Un capteur IR détecte le papier et lance deux moteurs pour le déchiqueter ; un capteur à ultrasons signale quand la corbeille est pleine."
+        "en": "Built to help my sister-in-law with a school project: an automatic paper shredder (an IR sensor detects paper and starts two DC motors; an ultrasonic sensor warns when the basket is full), and a laser cutter for paper.",
+        "fr": "Réalisés pour aider ma belle-sœur dans un projet scolaire : un destructeur de papier automatique (un capteur IR détecte le papier et lance deux moteurs ; un capteur à ultrasons signale quand la corbeille est pleine), et une découpeuse laser pour le papier."
       },
       "stack": [
         "C++",
         "Arduino"
       ],
       "repo": "https://github.com/M0l42/ArduinoShredder",
-      "style": "garage"
+      "style": "garage",
+      "offRoad": true
     },
     {
       "id": "wedding-invitation",
@@ -368,27 +385,59 @@
         "fr": "Un site web de faire-part de mariage."
       },
       "stack": [
+        "Django",
         "JavaScript"
       ],
       "repo": "https://github.com/M0l42/caza-wedding",
       "style": "chapel"
     },
     {
-      "id": "event-manager",
+      "id": "caza-events",
       "title": {
-        "en": "Event manager",
-        "fr": "Gestionnaire d'événements"
+        "en": "CaZa Events",
+        "fr": "CaZa Events"
       },
       "fact": {
-        "en": "A web app to handle your events: a FastAPI backend with a React front end.",
-        "fr": "Une application web pour gérer ses événements : backend FastAPI et front React."
+        "en": "An event management website, in the same family as the wedding invitation site.",
+        "fr": "Un site de gestion d'événements, de la même famille que le site de faire-part de mariage."
       },
       "stack": [
-        "Python",
-        "FastAPI",
-        "React"
+        "Django",
+        "JavaScript"
       ],
-      "repo": "https://github.com/M0l42/DateEventWebProject",
+      "private": true,
+      "style": "cafe"
+    },
+    {
+      "id": "leasemate",
+      "title": {
+        "en": "LeaseMate",
+        "fr": "LeaseMate"
+      },
+      "fact": {
+        "en": "A lease management app, built for my brother-in-law.",
+        "fr": "Une application de gestion de locations, réalisée pour mon beau-frère."
+      },
+      "stack": [
+        "Django",
+        "JavaScript"
+      ],
+      "private": true,
+      "style": "office"
+    },
+    {
+      "id": "caza-de-pinoy",
+      "title": {
+        "en": "CaZa de Pinoy",
+        "fr": "CaZa de Pinoy"
+      },
+      "fact": {
+        "en": "A live e-commerce store.",
+        "fr": "Une boutique en ligne, en production."
+      },
+      "stack": [],
+      "live": "https://caza-de-pinoy.com",
+      "private": true,
       "style": "shop"
     },
     {
@@ -408,24 +457,121 @@
         "S3"
       ],
       "repo": "https://github.com/M0l42/OC-P4-Datashare",
-      "style": "office"
+      "style": "office",
+      "course": "software-architect"
     },
     {
-      "id": "devforge",
+      "id": "grandpy-bot",
       "title": {
-        "en": "DevForge",
-        "fr": "DevForge"
+        "en": "GrandPy Bot",
+        "fr": "GrandPy Bot"
       },
       "fact": {
-        "en": "A self-hosted dashboard to manage many Dockerized dev projects on one server, with a Claude Code terminal per project.",
-        "fr": "Un tableau de bord auto-hébergé pour gérer plusieurs projets Docker sur un serveur, avec un terminal Claude Code par projet."
+        "en": "Ask Grandpy about a place: he answers with its address, a map, and a story from his past.",
+        "fr": "Demandez un lieu à Grandpy : il répond avec l'adresse, une carte et une anecdote de sa jeunesse."
       },
       "stack": [
         "Python",
+        "Flask",
+        "React",
+        "Google Maps API"
+      ],
+      "repo": "https://github.com/M0l42/OC_P7_GrandpyBot",
+      "course": "application-developer",
+      "style": "cafe"
+    },
+    {
+      "id": "pur-beurre",
+      "title": {
+        "en": "Pur Beurre",
+        "fr": "Pur Beurre"
+      },
+      "fact": {
+        "en": "Search for a French food product and get a healthier substitute, then save your favorites. Built on Open Food Facts data.",
+        "fr": "Cherchez un produit alimentaire et trouvez un substitut plus sain, puis gardez vos favoris. Basé sur les données Open Food Facts."
+      },
+      "stack": [
+        "Python",
+        "Django",
+        "Open Food Facts"
+      ],
+      "repo": "https://github.com/M0l42/P08_PureBeurre",
+      "course": "application-developer",
+      "style": "shop"
+    },
+    {
+      "id": "memory-app",
+      "title": {
+        "en": "The Memory App",
+        "fr": "The Memory App"
+      },
+      "fact": {
+        "en": "The course's final project: a flashcard app built for long-term learning. Make your own decks, or find one and copy it.",
+        "fr": "Le projet final de la formation : une application de flashcards pensée pour mémoriser sur le long terme. Créez vos paquets ou copiez-en un."
+      },
+      "stack": [
+        "Python",
+        "Django"
+      ],
+      "repo": "https://github.com/M0l42/OC_P13_Memory_App",
+      "course": "application-developer",
+      "style": "lab"
+    },
+    {
+      "id": "student-app",
+      "title": {
+        "en": "Test and improve an existing app",
+        "fr": "Tester et améliorer une application existante"
+      },
+      "fact": {
+        "en": "A students-and-library app (a Java API and an Angular front end, in Docker), put under test and improved.",
+        "fr": "Une application de gestion d'étudiants et de bibliothèque (API Java et front Angular, sous Docker), testée et améliorée."
+      },
+      "stack": [
+        "Java",
+        "Angular",
         "Docker"
       ],
-      "repo": "https://github.com/M0l42/DevForge",
+      "repo": "https://github.com/M0l42/Back-end---Testez-et-am-liorez-une-application-existante",
+      "course": "software-architect",
+      "style": "office"
+    },
+    {
+      "id": "renote",
+      "title": {
+        "en": "Renote: re-architecting a monolith",
+        "fr": "Renote : refonte d'architecture"
+      },
+      "fact": {
+        "en": "A note-taking app whose Laravel/Livewire monolith I refactored, step by step, into a layered API with a React single-page front end.",
+        "fr": "Une application de prise de notes dont j'ai transformé le monolithe Laravel/Livewire, étape par étape, en API en couches avec un front React."
+      },
+      "stack": [
+        "PHP",
+        "Laravel",
+        "React"
+      ],
+      "repo": "https://github.com/M0l42/Transformez-l-architecture-d-une-application-existante",
+      "course": "software-architect",
       "style": "lab"
+    },
+    {
+      "id": "livrai-spec",
+      "title": {
+        "en": "Livrai: functional and technical spec",
+        "fr": "Livrai : cahier des charges"
+      },
+      "fact": {
+        "en": "A functional and technical specification for an application, written as an architect's deliverable.",
+        "fr": "Un cahier des charges fonctionnel et technique pour une application, livrable d'architecte."
+      },
+      "stack": [
+        "Java",
+        "MySQL"
+      ],
+      "repo": "https://github.com/M0l42/Realisez-un-cahier-des-charges-fonctionnel-et-technique-pour-une-application",
+      "course": "software-architect",
+      "style": "office"
     }
   ],
   "hobbies": [

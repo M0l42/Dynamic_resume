@@ -177,6 +177,115 @@ function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, 
   }
 }
 
+// --- Set pieces that stand in for a building (the interactive games come in M3) --------
+
+/** A geometry pre-transformed by a matrix, as a part at the origin (for nested frames). */
+const baked = (geometry: BufferGeometry, matrix: Matrix4, color: string, glow = false): Part => ({
+  geometry: (geometry.index ? geometry.toNonIndexed() : geometry).applyMatrix4(matrix),
+  at: [0, 0, 0],
+  color,
+  glow,
+});
+
+/** The Snake project: a blocky snake coiled on a pedestal, its head toward the road, a pixel apple at its feet. */
+function snakeStatueParts(h: number, f: 1 | -1): Part[] {
+  const floor = -h / 2;
+  const c = 0.5; // one grid cell
+  const plinth = 2.2; // tall enough that the coils clear the sign in front
+  const y0 = floor + plinth + c / 2;
+  const cell = (x: number, y: number, z: number, i: number): Part => ({
+    geometry: box(c * 0.94, c * 0.94, c * 0.94),
+    at: [x * c, y, z * c],
+    color: i % 2 ? "#5FA845" : "#4E8F3A",
+  });
+  const ring = (n: number) => {
+    const k = (n - 1) / 2;
+    const cells: [number, number][] = [];
+    for (let x = -k; x < k; x++) cells.push([x, -k]);
+    for (let z = -k; z < k; z++) cells.push([k, z]);
+    for (let x = k; x > -k; x--) cells.push([x, k]);
+    for (let z = k; z > -k; z--) cells.push([-k, z]);
+    return cells;
+  };
+  const head = y0 + 3 * c + 0.1;
+  return [
+    { geometry: box(3, plinth, 3), at: [0, floor + plinth / 2, 0], color: "#8A8F99" },
+    ...ring(5).map(([x, z], i) => cell(x, y0, z, i)),
+    ...ring(3).map(([x, z], i) => cell(x, y0 + c, z, i + 1)),
+    ...[2, 3].map((k, i) => cell(0, y0 + k * c, 0, i)),
+    // Head, eyes, tongue: facing the road.
+    { geometry: box(0.72, 0.6, 0.8), at: [0, head, f * 0.1], color: "#3E7A2E" },
+    ...[-0.2, 0.2].flatMap((x): Part[] => [
+      { geometry: box(0.16, 0.16, 0.06), at: [x, head + 0.1, f * 0.52], color: "#FFFFFF" },
+      { geometry: box(0.08, 0.08, 0.04), at: [x, head + 0.08, f * 0.56], color: SLATE },
+    ]),
+    { geometry: box(0.08, 0.04, 0.4), at: [0, head - 0.15, f * 0.7], color: PALETTE.hobby },
+    // A pixel apple on the ground in front: what the snake is after.
+    { geometry: box(0.5, 0.5, 0.5), at: [1.2, floor + 0.25, f * 1.75], color: PALETTE.hobby },
+    { geometry: box(0.08, 0.22, 0.08), at: [1.2, floor + 0.6, f * 1.75], color: TRIM },
+    { geometry: box(0.22, 0.06, 0.14), at: [1.33, floor + 0.64, f * 1.75], color: "#5FA845" },
+  ];
+}
+
+/** Live cells of the frozen pattern: a pulsar in the middle, four gliders heading for it. */
+export function lifePattern(size = 24): [number, number][] {
+  const cells: [number, number][] = [];
+  const o = Math.floor((size - 13) / 2);
+  for (const r of [0, 5, 7, 12]) for (const col of [2, 3, 4, 8, 9, 10]) cells.push([o + col, o + r], [o + r, o + col]);
+  const glider: [number, number][] = [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]];
+  for (const [mx, my] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+    for (const [x, y] of glider) cells.push([mx > 0 ? 1 + x : size - 2 - x, my > 0 ? 1 + y : size - 2 - y]);
+  }
+  return cells;
+}
+
+/** The Game of Life: a grid set in the ground, walkable, showing a frozen pattern (it plays in M3). */
+function lifeGridParts(w: number, h: number): Part[] {
+  const floor = -h / 2;
+  const n = 24;
+  const cell = w / n;
+  const lines = Array.from({ length: n + 1 }, (_, i) => -w / 2 + i * cell).flatMap((v): Part[] => [
+    { geometry: box(0.03, 0.02, w), at: [v, floor + 0.07, 0], color: "#4A5160" },
+    { geometry: box(w, 0.02, 0.03), at: [0, floor + 0.07, v], color: "#4A5160" },
+  ]);
+  return [
+    { geometry: box(w + 0.4, 0.06, w + 0.4), at: [0, floor + 0.03, 0], color: SLATE },
+    ...lines,
+    ...lifePattern(n).map(([x, y]): Part => ({
+      geometry: box(cell * 0.84, 0.1, cell * 0.84),
+      at: [-w / 2 + (x + 0.5) * cell, floor + 0.1, -w / 2 + (y + 0.5) * cell],
+      color: PALETTE.workshop,
+      glow: true,
+    })),
+  ];
+}
+
+/** The book being written: a big open book on a lectern, tilted toward the road, a ribbon hanging out. */
+function bookParts(h: number, f: 1 | -1): Part[] {
+  const floor = -h / 2;
+  const tilt = new Matrix4().makeTranslation(0, floor + 2, 0).multiply(new Matrix4().makeRotationX(f * 0.45));
+  const at = (x: number, y: number, z: number, rz = 0) =>
+    tilt.clone().multiply(new Matrix4().makeTranslation(x, y, z)).multiply(new Matrix4().makeRotationZ(rz));
+  const pages = [-1, 1].flatMap((side): Part[] => {
+    const rz = side * 0.12; // outer edges lift, the gutter dips
+    const page = at(side * 1.8, 0, 0, rz);
+    const lines = Array.from({ length: 12 }, (_, row): Part => {
+      const len = row % 4 === 3 ? 1.5 : 2.7;
+      const lx = -1.35 + len / 2 + (side < 0 ? 0 : 0.05);
+      return baked(box(len, 0.02, 0.07), page.clone().multiply(new Matrix4().makeTranslation(lx, 0.24, -2 + row * 0.36)), "#3B3A44");
+    });
+    return [baked(box(3.5, 0.45, 4.9), page.clone(), "#F4EBD8"), ...lines];
+  });
+  return [
+    { geometry: box(3.4, 1.4, 2.6), at: [0, floor + 0.7, 0], color: TRIM },
+    baked(box(7.5, 0.18, 5.2), at(0, -0.3, 0), PALETTE.hobby), // cover
+    ...pages,
+    // Ribbon bookmark: along the gutter, then hanging off the front edge.
+    baked(box(0.18, 0.03, 1.8), at(0.1, 0.3, f * 1.6), "#B23A30"),
+    baked(box(0.18, 1.1, 0.03), at(0.1, -0.25, f * 2.52), "#B23A30"),
+  ];
+}
+
 /** Bakes transforms and a flat color into each part, then merges them into one geometry. */
 function merge(parts: Part[]): BufferGeometry | null {
   if (parts.length === 0) return null;
@@ -207,7 +316,9 @@ export function BuildingMesh({ b }: { b: Building }) {
   const [solid, glow, sync] = useMemo(() => {
     const [w, h, d] = b.box.size;
     const accent = b.zone === "workshop" ? PALETTE.workshop : PALETTE.career;
-    const parts: Part[] = [
+    const setPiece =
+      b.display === "snake" ? snakeStatueParts(h, b.front) : b.display === "life" ? lifeGridParts(w, h) : b.display === "book" ? bookParts(h, b.front) : null;
+    const parts: Part[] = setPiece ?? [
       { geometry: box(w, h, d), at: [0, 0, 0], color: WALL[b.zone] },
       ...(b.zone === "workshop" && b.style !== "chapel"
         ? [{ geometry: box(w + 0.6, 0.6, d + 0.6), at: [0, h / 2 + 0.3, 0] as Vec3, color: PALETTE.workshop }]

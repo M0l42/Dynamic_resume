@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "../content/resume.json" with { type: "json" };
 import { Resume } from "../content/schema";
-import { BILLBOARD, BOUNDARY_RADIUS, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
+import { BILLBOARD, BOUNDARY_RADIUS, footprintOf, SIGN_CLEARANCE, FOOTPATH_WIDTH, distToFootpath, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
 
 const resume = Resume.parse(raw);
 const plan = worldPlan(resume);
@@ -99,10 +99,22 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     }
   });
 
-  it("dresses most workshop buildings with screens, not all", () => {
-    const withScreens = plan.workshop.filter((b) => b.dooh !== undefined).length;
-    expect(withScreens).toBeGreaterThan(plan.workshop.length / 3);
-    expect(withScreens).toBeLessThan(plan.workshop.length);
+  it("dresses many workshop buildings with screens, not all (set pieces never)", () => {
+    const buildings = plan.workshop.filter((b) => b.display === "building");
+    const withScreens = buildings.filter((b) => b.dooh !== undefined).length;
+    expect(withScreens).toBeGreaterThan(buildings.length / 3);
+    expect(withScreens).toBeLessThan(buildings.length);
+    for (const b of plan.workshop.filter((w) => w.display !== "building")) expect(b.dooh).toBeUndefined();
+  });
+
+  it("stands set pieces in for some projects: the snake statue, the life grid (walkable), the book", () => {
+    for (const pr of resume.projects.filter((p) => p.display && p.display !== "building")) {
+      const b = plan.workshop.find((w) => w.exhibitId === pr.id)!;
+      expect(b.display).toBe(pr.display);
+      expect(b.box.size).toEqual(footprintOf(pr.display!));
+      // The grid is set in the ground: you walk across it. The statue and the book are solid.
+      expect(Boolean(b.box.walkable)).toBe(pr.display === "life");
+    }
   });
 
   it("places the ring screen and the billboard in Cenareo City, clear of roads and buildings", () => {
@@ -164,6 +176,44 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     for (const p of plan.props) expect(fromCenter(plan, p.position)).toBeLessThan(RIM.radius - RIM.hillRadius);
   });
 
+  it("puts course projects in their course's town, next to it, and keeps them out of the workshop", () => {
+    const courseProjects = resume.projects.filter((p) => p.course);
+    expect(courseProjects.length).toBeGreaterThan(0);
+    const workshopIds = new Set(plan.workshop.map((b) => b.exhibitId));
+    for (const pr of courseProjects) {
+      const study = resume.studies.find((st) => st.id === pr.course)!;
+      const town = plan.towns.find((t) => t.id === study.townId)!;
+      const ids = town.buildings.map((b) => b.exhibitId);
+      expect(ids, pr.id).toContain(pr.id);
+      // After its course (the course's building comes first on the road).
+      expect(ids.indexOf(pr.id)).toBeGreaterThan(ids.indexOf(study.id));
+      expect(workshopIds.has(pr.id)).toBe(false);
+    }
+    // Every project appears exactly once in the world.
+    const all = [...plan.workshop, ...plan.towns.flatMap((t) => t.buildings)].map((b) => b.exhibitId);
+    for (const pr of resume.projects) expect(all.filter((id) => id === pr.id)).toHaveLength(1);
+  });
+
+  it("tucks back-row buildings behind the road, each reached by a clear footpath from the road", () => {
+    const backRow = [...resume.projects.filter((p) => p.course || p.offRoad)];
+    expect(backRow.length).toBeGreaterThan(0);
+    expect(plan.footpaths).toHaveLength(backRow.length);
+    const roadEdge = plan.ring.radius + plan.ring.width / 2;
+    for (const f of plan.footpaths) {
+      // Starts on the road's edge...
+      expect(Math.abs(Math.hypot(f.from[0] - plan.ring.center[0], f.from[1] - plan.ring.center[2]) - roadEdge)).toBeLessThan(0.01);
+      // ...and nothing solid stands on it.
+      for (const b of plan.colliders) expect(distToFootpath(b.center, f)).toBeGreaterThan(boxRadius(b) + FOOTPATH_WIDTH / 2);
+      for (const pr of plan.props) expect(distToFootpath(pr.position, f), `${pr.kind} on a footpath`).toBeGreaterThan(pr.size + FOOTPATH_WIDTH / 2);
+      for (const h of plan.hills) expect(distToFootpath(h.center, f)).toBeGreaterThan(h.radius);
+    }
+    // Off-road side projects really are off the road: not on the roadside row.
+    for (const pr of resume.projects.filter((p) => p.offRoad)) {
+      const b = plan.workshop.find((w) => w.exhibitId === pr.id)!;
+      expect(fromCenter(plan, b.box.center) - plan.ring.radius).toBeGreaterThan(20);
+    }
+  });
+
   it("runs the career clockwise from spawn in date order (a timeline you can drive)", () => {
     const starts = plan.towns.map((t) => {
       const ids = new Set(t.buildings.map((b) => b.exhibitId));
@@ -192,18 +242,31 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     checkNoOverlaps(plan);
   });
 
-  it("puts every sign beside a building, facing the reading spot on the road", () => {
+  it("puts every sign beside a building, facing the reading spot on the road (or at the end of its footpath)", () => {
     const roadHalf = plan.ring.width / 2;
+    const pathEnds = plan.footpaths.map((f) => f.to);
     for (const e of plan.exhibits) {
       const [fx, fz] = [Math.sin(e.facing), Math.cos(e.facing)];
       const [dx, dz] = [e.approach[0] - e.position[0], e.approach[2] - e.position[2]];
       const len = Math.hypot(dx, dz);
       expect((fx * dx + fz * dz) / len, `${e.id} sign faces its reader`).toBeGreaterThan(0.9);
       expect(len).toBeLessThan(e.radius); // standing at the approach spot shows the prompt
-      if (e.zone !== "hobby" && e.kind !== "secret") {
+      const backRow = pathEnds.some(([x, z]) => Math.hypot(x - e.approach[0], z - e.approach[2]) < 0.01);
+      if (e.zone !== "hobby" && e.kind !== "secret" && !backRow) {
         expect(Math.abs(fromCenter(plan, e.approach) - plan.ring.radius), `${e.id} approach on the road`).toBeLessThan(roadHalf);
       }
       for (const b of plan.colliders) expect(flat(e.position, b.center), `${e.id} not inside a building`).toBeGreaterThan(1);
+    }
+  });
+
+  it("stands every sign clear of its building's front (awnings used to hide the top of the board)", () => {
+    for (const b of allBuildings(plan)) {
+      const e = plan.exhibits.find((x) => x.id === b.exhibitId)!;
+      // The sign in the building's local frame: how far in front of the road-facing face?
+      const [c, sn] = [Math.cos(b.box.yaw), Math.sin(b.box.yaw)];
+      const [dx, dz] = [e.position[0] - b.box.center[0], e.position[2] - b.box.center[2]];
+      const localZ = dx * sn + dz * c; // inverse of three.js rotation-y
+      expect(b.front * localZ - b.box.size[2] / 2, b.exhibitId).toBeGreaterThanOrEqual(SIGN_CLEARANCE - 0.01);
     }
   });
 
@@ -244,6 +307,9 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     const p = worldPlan(big);
     expect(p.placesDropped).toBe(true);
     checkNoOverlaps(p);
+    // Course projects are never dropped: they're the only place those projects appear.
+    const shown = new Set(p.exhibits.map((e) => e.id));
+    for (const pr of resume.projects) expect(shown.has(pr.id), pr.id).toBe(true);
     const careerThetas = p.towns.flatMap((t) => t.buildings.map((b) => thetaOf(p, b.box.center)));
     expect(Math.max(...careerThetas)).toBeLessThan(Math.PI * 1.25);
   });

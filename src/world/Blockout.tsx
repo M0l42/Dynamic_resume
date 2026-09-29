@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
-import { Matrix4, type InstancedMesh } from "three";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { Matrix4, PlaneGeometry, type InstancedMesh } from "three";
 import { formatRange } from "../content/format";
 import { useGame } from "../core/store";
 import { GATE_FONT, fitFontSize, gateWidth } from "./fitText";
@@ -15,7 +15,8 @@ import { DistanceCull } from "./DistanceCull";
 /** Signs are unreadable (and fogged) past these distances: don't pay draw calls for them. */
 const SIGN_VISIBLE = 70;
 const TEXT_VISIBLE = 40;
-import { RIM, SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./worldPlan";
+import { FOOTPATH_WIDTH, RIM, SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./worldPlan";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /**
  * M1 blockout visuals: plaza, roads, towns, workshop, mountain, and labeled signs.
@@ -23,6 +24,29 @@ import { RIM, SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./wor
  */
 
 const ROAD_COLOR = { career: "#B9A58C", workshop: "#A89A8A", hobby: "#9C8F7E", plaza: "#CDBFA8" } as const;
+
+/** Dirt footpaths from the road to back-row buildings, merged into one mesh. */
+function Footpaths() {
+  const geometry = useMemo(() => {
+    const parts = PLAN.footpaths.map((f) => {
+      const [ax, az] = f.from;
+      const [bx, bz] = f.to;
+      const length = Math.hypot(bx - ax, bz - az) + 1;
+      const g = new PlaneGeometry(FOOTPATH_WIDTH, length);
+      g.rotateX(-Math.PI / 2);
+      g.rotateY(Math.atan2(bx - ax, bz - az));
+      g.translate((ax + bx) / 2, 0.022, (az + bz) / 2);
+      return g;
+    });
+    return parts.length ? mergeGeometries(parts) : null;
+  }, []);
+  if (!geometry) return null;
+  return (
+    <mesh geometry={geometry} receiveShadow name="footpaths">
+      <meshStandardMaterial color={ROAD_COLOR.hobby} />
+    </mesh>
+  );
+}
 
 /** The loop road around the mountain (a flat ring), plus the trail up to the wall. */
 function Roads() {
@@ -194,6 +218,7 @@ export function Blockout() {
         <meshStandardMaterial color={ROAD_COLOR.plaza} />
       </mesh>
       <Roads />
+      <Footpaths />
       <Hills />
       {PLAN.towns.map((t) => (
         <group key={t.id} name={`town-${t.id}`}>

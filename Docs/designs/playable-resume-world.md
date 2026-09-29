@@ -245,6 +245,22 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
       - Open meadow with scattered trees lies between the valley (140 m) and the rim, for stepping back to take in the whole mountain.
       - The car's reset only triggers past the rim (`BOUNDARY_RADIUS`). The ground is recentered and extended, and the fog pushed to 60–280 m.
       - Plateau trees (`SHELF_TREES`) grow in small clusters on the shelf.
+    - **Content pass 1 (2026-09-29):**
+      - Removed DevForge (a prototype) and the event manager (an interview exercise).
+      - Added CaZa Events, LeaseMate and CaZa de Pinoy (live site). These are `private`: the panel says "Code is private" and shows no repo link.
+      - The Arduino entry now covers both the shredder and the laser cutter.
+      - Wedding site stack: Django + JS.
+      - OpenClassrooms course projects carry `course` and stand in the campus: GrandPy Bot, Pur Beurre, Memory App (Application Developer); DataShare, Renote, the testing project, Livrai spec (Software Architect).
+    - **Back rows:** some buildings stand behind the road, down a dirt footpath (`plan.footpaths`): course projects behind their course, and workshop projects marked `offRoad` (Game of Life, Arduino).
+      - A town stretches along the road so its back row fits behind it.
+      - Back rows are laid out after every roadside building, and trees, hills, secrets and installations keep clear of the paths.
+      - Course projects are never dropped when a long career squeezes the road.
+    - **Set pieces instead of buildings (`display`):**
+      - Snake: a voxel snake statue on a pedestal, with a pixel apple.
+      - Game of Life: a 12 m grid set in the ground, walkable, showing a frozen pulsar and gliders.
+      - The book Nathan is writing: an open-book sculpture on a lectern.
+      - Static for now. The M3 buttons bring them to life (roaming snake, running grid, Sonic footage on every screen): see TODOS.
+    - **Signs clear of awnings:** buildings are set back so every sign stands 3.5 m in front of its building's face (awnings reach ~2.1 m out at sign height). A test checks every building.
     - **Practice boulders (climbable):** the two boulders by the trail are now pitches (`src/world/boulders.ts`). Each is a convex block with one flat face: a 22° slab facing east, and a 14° overhang facing west. The holds sit on that face, you top out onto a flat top, and the same hull drives the mesh and the collider. Shared climbing code moved to `climbing.ts`, and every pitch is listed in `pitches.ts`. The climbing camera comes in closer on short problems and never dips under the ground.
     - **DOOH, varied and spread out:**
       - Cenareo City's buildings cycle through three screen setups: built into the facade either side of the door, a shop window, or a facade screen with a freestanding totem. Only 1 building in 3 gets a totem.
