@@ -1,6 +1,10 @@
 import { bodies } from "./bodies";
 import type { ModeEvent } from "./modeMachine";
 import { useGame } from "./store";
+import { solveDirections } from "../games/climb/logic";
+import { CAR_PARK } from "../world/layout";
+import { pitchById } from "../world/pitches";
+import { exhibitById } from "../world/plan";
 
 /**
  * ?test=1 exposes a tiny API so Playwright can assert on game state instead of pixels,
@@ -20,8 +24,25 @@ export function installTestHook() {
         bodies.walker?.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       },
       climb: (dx: number, dy: number) => bodies.climb?.move({ x: dx, y: dy }),
+      /** Next keyboard direction on the shortest path to the top (plays a route like a person would). */
+      climbHint: () => {
+        const c = bodies.climb;
+        return c ? (solveDirections(c.route, c.state())?.[0] ?? null) : null;
+      },
       drawCalls: () => bodies.drawCalls,
+      scene: () => bodies.scene,
+      wallBase: () => pitchById.get("wall")!.base,
+      pitchBase: (id: string) => pitchById.get(id)?.base ?? null,
+      pitchTop: (id: string) => pitchById.get(id)?.top ?? null,
+      carPark: () => CAR_PARK.position,
+      exhibit: (id: string) => exhibitById.get(id)?.position ?? null,
+      exhibitApproach: (id: string) => exhibitById.get(id)?.approach ?? null,
       walkYaw: () => bodies.walkYaw,
+      /** Horizontal speed (m/s) of the walker's physics body: unaffected by frame stalls. */
+      walkerSpeed: () => {
+        const v = bodies.walker?.currLinVel;
+        return v ? Math.hypot(v.x, v.z) : null;
+      },
       shadowCenter: () => bodies.shadowCenter.toArray(),
       carUp: () => bodies.car?.bodyYAxis.y ?? null,
       bodies,

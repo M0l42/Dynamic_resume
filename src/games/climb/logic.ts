@@ -1,12 +1,14 @@
 /**
  * Climbing rules (pure, no three.js — eng review 9A).
  *
- * The wall is a 2D plane: x = sideways, y = height, in meters. The climber has two
- * hands on holds; the body hangs at their midpoint. Grabbing a reachable hold moves
- * the LOWER hand there (the trailing hand leapfrogs), which is how people actually
- * climb and keeps both keyboard and tap input predictable.
+ * A route is 2D: x = sideways, y = up the rock, in meters (the world maps it onto a
+ * wall or around the mountain). The climber has two hands on holds; the body hangs at
+ * their midpoint. Grabbing a reachable hold moves the LOWER hand, unless the other hand
+ * is clearly farther from the target (a traverse): then the trailing hand leapfrogs.
+ * Going up, the lower hand moving keeps the zigzag rhythm; "lower only" stranded
+ * traversers, and "farther only" picked the wrong hand on near-ties coming off a traverse.
  *
- *   hold within `reach` of the body center ──grab──▶ lower hand moves
+ *   hold within `reach` of the body center ──grab──▶ lower (or clearly trailing) hand moves
  *                                                     │
  *                          top hold grabbed? ──yes──▶ finishedAt = now
  */
@@ -59,8 +61,16 @@ export function reachableHolds(route: Route, state: ClimbState): number[] {
 /** Grab a hold. Unreachable or already-held holds leave the state unchanged. */
 export function grab(route: Route, state: ClimbState, index: number, now: number): ClimbState {
   if (!reachableHolds(route, state).includes(index)) return state;
-  const leftIsLower = hold(route, state.left).y <= hold(route, state.right).y;
-  const next = leftIsLower ? { ...state, left: index } : { ...state, right: index };
+  const target = hold(route, index);
+  const l = hold(route, state.left);
+  const r = hold(route, state.right);
+  const dl = Math.hypot(l.x - target.x, l.y - target.y);
+  const dr = Math.hypot(r.x - target.x, r.y - target.y);
+  // A clearly trailing hand moves; otherwise the lower one (a height tie: the farther one).
+  const TRAILING = 0.5;
+  const moveLeft =
+    Math.abs(dl - dr) > TRAILING ? dl > dr : Math.abs(l.y - r.y) > 1e-9 ? l.y < r.y : dl >= dr;
+  const next = moveLeft ? { ...state, left: index } : { ...state, right: index };
   return index === route.top ? { ...next, finishedAt: now } : next;
 }
 
@@ -89,6 +99,63 @@ export function pickInDirection(route: Route, state: ClimbState, dir: Hold): num
     }
   }
   return best;
+}
+
+/**
+ * Keyboard directions. Sideways moves lean slightly upward so a hold that's to the side
+ * and a bit higher still counts as "right"; Down lets a climber back off a wrong move.
+ */
+export const CLIMB_DIRECTIONS = {
+  up: { x: 0, y: 1 },
+  down: { x: 0, y: -1 },
+  left: { x: -1, y: 0.4 },
+  right: { x: 1, y: 0.4 },
+} as const;
+export type ClimbDirection = keyof typeof CLIMB_DIRECTIONS;
+
+const stateKey = (s: ClimbState) => `${s.left},${s.right}`;
+
+/**
+ * Shortest keyboard sequence from `state` to the top (breadth-first over direction
+ * presses), or null if the top can't be reached from here. Used by tests to prove routes
+ * are solvable and trap-free, and by the E2E hook to play a route like a human would.
+ */
+export function solveDirections(route: Route, state: ClimbState, maxStates = 5000): ClimbDirection[] | null {
+  const start = { ...state, finishedAt: null };
+  const queue: { s: ClimbState; path: ClimbDirection[] }[] = [{ s: start, path: [] }];
+  const seen = new Set([stateKey(start)]);
+  while (queue.length > 0 && seen.size < maxStates) {
+    const { s, path } = queue.shift()!;
+    for (const name of Object.keys(CLIMB_DIRECTIONS) as ClimbDirection[]) {
+      const pick = pickInDirection(route, s, CLIMB_DIRECTIONS[name]);
+      if (pick === null) continue;
+      const next = grab(route, s, pick, 0);
+      if (next.finishedAt !== null) return [...path, name];
+      const key = stateKey(next);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      queue.push({ s: next, path: [...path, name] });
+    }
+  }
+  return null;
+}
+
+/** Every state a keyboard player can reach from the start (for trap-freedom checks). */
+export function reachableStates(route: Route, maxStates = 5000): ClimbState[] {
+  const start = initClimb(route, 0);
+  const out = [start];
+  const seen = new Set([stateKey(start)]);
+  for (let i = 0; i < out.length && out.length < maxStates; i++) {
+    for (const dir of Object.values(CLIMB_DIRECTIONS)) {
+      const pick = pickInDirection(route, out[i]!, dir);
+      if (pick === null) continue;
+      const next = grab(route, out[i]!, pick, 0);
+      if (next.finishedAt !== null || seen.has(stateKey(next))) continue;
+      seen.add(stateKey(next));
+      out.push(next);
+    }
+  }
+  return out;
 }
 
 /** Seconds spent on the route (frozen once finished). */

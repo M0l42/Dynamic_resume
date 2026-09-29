@@ -14,9 +14,23 @@ export const Localized = z.object({ en: text, fr: text });
 export type Localized = z.infer<typeof Localized>;
 
 const id = z.string().regex(/^[a-z0-9-]+$/, "ids are kebab-case: a-z, 0-9, -");
-const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "use YYYY-MM");
+// YYYY-MM, or just YYYY when only the year is known (never invent a month).
+// Both compare correctly as strings: "2019" < "2019-05" < "2020".
+const yearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, "use YYYY-MM or YYYY");
 
 const Town = z.object({ id, name: text });
+
+/** How a building looks in the world (blockout props now, final art in M2+). */
+export const BUILDING_STYLES = ["office", "shop", "cafe", "lab", "garage", "school", "tower", "chapel"] as const;
+export const BuildingStyle = z.enum(BUILDING_STYLES);
+export type BuildingStyle = z.infer<typeof BuildingStyle>;
+
+/**
+ * A "place": one facet of a job, as its own building next to the job's main building
+ * (a Security HQ, a Mentoring Café…). World-only decoration of real achievements;
+ * /resume already lists them as bullet points.
+ */
+const Place = z.object({ id, style: BuildingStyle, label: Localized, text: Localized });
 
 const CareerEntry = z.object({
   id,
@@ -24,11 +38,12 @@ const CareerEntry = z.object({
   role: Localized,
   start: yearMonth,
   end: yearMonth.nullable(),
-  location: text,
+  location: text.optional(),
   fact: Localized,
   achievements: z.array(Localized).max(3, "panels show at most 3 achievements (D5)"),
   stack: z.array(text),
   townId: id,
+  places: z.array(Place).max(3, "at most 3 places per job, so a town stays readable").optional(),
 });
 
 const StudyEntry = z.object({
@@ -37,7 +52,8 @@ const StudyEntry = z.object({
   degree: Localized,
   start: yearMonth,
   end: yearMonth.nullable(),
-  location: text,
+  /** Omitted for online programs. */
+  location: text.optional(),
   fact: Localized,
   townId: id,
 });
@@ -49,7 +65,14 @@ const Project = z.object({
   stack: z.array(text),
   repo: z.url().optional(),
   live: z.url().optional(),
+  style: BuildingStyle.optional(),
 });
+
+/**
+ * Easter egg: hidden off-road in the world, never listed on /resume. `near` is the town
+ * it hides behind; without it, it hides on the far side of the valley.
+ */
+const Secret = z.object({ id, title: Localized, fact: Localized, near: id.optional() });
 
 const Hobby = z.object({
   id,
@@ -63,6 +86,8 @@ export const Resume = z.object({
     name: text,
     role: Localized,
     email: z.email(),
+    /** A PDF in public/ offered as a download on /resume. */
+    cvPdf: z.string().regex(/^[\w.-]+\.pdf$/, "a file name in public/, e.g. CV.pdf").optional(),
     links: z.object({ github: z.url(), linkedin: z.url() }),
   }),
   towns: z.array(Town),
@@ -70,6 +95,7 @@ export const Resume = z.object({
   studies: z.array(StudyEntry),
   projects: z.array(Project),
   hobbies: z.array(Hobby),
+  secrets: z.array(Secret).optional(),
 });
 export type Resume = z.infer<typeof Resume>;
 
@@ -100,12 +126,17 @@ export function crossCheck(resume: Resume, exhibitIds: readonly string[] = []): 
     if (!townIds.has(e.townId)) issues.push({ path: `${path}.townId`, message: `unknown town "${e.townId}"` });
     if (e.end !== null && e.end < e.start) issues.push({ path: `${path}.end`, message: `ends (${e.end}) before it starts (${e.start})` });
   }
+  resume.career.forEach((c, i) => c.places?.forEach((p, j) => register(p.id, `career[${i}].places[${j}].id`)));
   resume.projects.forEach((p, i) => register(p.id, `projects[${i}].id`));
   resume.hobbies.forEach((h, i) => register(h.id, `hobbies[${i}].id`));
+  resume.secrets?.forEach((s, i) => {
+    register(s.id, `secrets[${i}].id`);
+    if (s.near && !townIds.has(s.near)) issues.push({ path: `secrets[${i}].near`, message: `unknown town "${s.near}"` });
+  });
 
   exhibitIds.forEach((exhibitId, i) => {
     if (!seen.has(exhibitId) || townIds.has(exhibitId)) {
-      issues.push({ path: `exhibits[${i}]`, message: `exhibit "${exhibitId}" has no career, study, project or hobby entry` });
+      issues.push({ path: `exhibits[${i}]`, message: `exhibit "${exhibitId}" has no matching entry in resume.json` });
     }
   });
 

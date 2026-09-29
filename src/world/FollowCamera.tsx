@@ -2,9 +2,9 @@ import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
 import { bodies } from "../core/bodies";
 import { prefersReducedMotion } from "../core/input";
-import { movementOf } from "../core/modeMachine";
+import { movementOf, pitchOf } from "../core/modeMachine";
 import { useGame } from "../core/store";
-import { WALL } from "./layout";
+import { pitchById } from "./pitches";
 
 const desired = new Vector3();
 const lookAt = new Vector3();
@@ -23,12 +23,27 @@ const DRIVE = { back: 9, up: 4, lookAhead: 0 };
 export function FollowCamera() {
   const reduced = prefersReducedMotion();
   useFrame(({ camera }, delta) => {
-    const movement = movementOf(useGame.getState().mode);
+    const mode = useGame.getState().mode;
+    const movement = movementOf(mode);
     const target = bodies.focus;
+    const pitch = pitchById.get(pitchOf(mode) ?? "");
 
-    if (movement === "climb") {
-      desired.set(target.x, target.y + 0.5, WALL.faceZ + 8);
-      lookAt.set(target.x, target.y + 1, target.z);
+    if (movement === "climb" && pitch) {
+      // Three-quarter view from below and to the side: face-on, an overhang is just a dark
+      // wall; from the side you see the rock leaning out over the climber.
+      const { out, right } = pitch.surface.frame(bodies.climbAt.x, bodies.climbAt.y);
+      const [ox, , oz] = out;
+      const len = Math.hypot(ox, oz) || 1;
+      const [rx, , rz] = right;
+      // Short problems (the practice boulders) get a closer camera, so trees don't get in
+      // between; and it never dips under the ground at the start of a climb.
+      const dist = pitch.top[1] - pitch.base[1] < 5 ? 0.6 : 1;
+      desired.set(
+        target.x + (ox / len) * 9 * dist + rx * 6 * dist,
+        Math.max(target.y - 1.5, 1.6),
+        target.z + (oz / len) * 9 * dist + rz * 6 * dist,
+      );
+      lookAt.set(target.x, target.y + 1.2, target.z);
     } else {
       const rig = movement === "drive" ? DRIVE : WALK;
       if (movement === "drive" && bodies.car) forward.copy(bodies.car.bodyZAxis).setY(0).normalize();

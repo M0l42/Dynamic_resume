@@ -2,17 +2,23 @@ import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { bodies } from "../core/bodies";
 import { KEYS, TOUCH, buttonDown, installKeyboard, takePressed } from "../core/input";
-import { useGame } from "../core/store";
+import { nearbyExhibitId, nearbyPitchId, useGame, type Nearby } from "../core/store";
 import { resetCar } from "../controllers/Car";
-import { NEAR_CAR, NEAR_WALL, WALL } from "./layout";
+import { NEAR_CAR, NEAR_PITCH } from "./layout";
+import { PITCHES } from "./pitches";
+import { CLIMB_DIRECTIONS } from "../games/climb/logic";
+import { PLAN } from "./plan";
 
+/** Keys → climbing directions (the route needs sideways moves; Down backs off a mistake). */
 const DIRECTIONS: Record<string, { x: number; y: number }> = {
-  ArrowUp: { x: 0, y: 1 },
-  KeyW: { x: 0, y: 1 },
-  ArrowLeft: { x: -1, y: 0.4 },
-  KeyA: { x: -1, y: 0.4 },
-  ArrowRight: { x: 1, y: 0.4 },
-  KeyD: { x: 1, y: 0.4 },
+  ArrowUp: CLIMB_DIRECTIONS.up,
+  KeyW: CLIMB_DIRECTIONS.up,
+  ArrowDown: CLIMB_DIRECTIONS.down,
+  KeyS: CLIMB_DIRECTIONS.down,
+  ArrowLeft: CLIMB_DIRECTIONS.left,
+  KeyA: CLIMB_DIRECTIONS.left,
+  ArrowRight: CLIMB_DIRECTIONS.right,
+  KeyD: CLIMB_DIRECTIONS.right,
 };
 
 /**
@@ -41,12 +47,29 @@ export function InputRouter() {
         // Proximity drives the context prompt ("[E] Drive") and what the action key does.
         const p = bodies.walker?.currPos;
         const car = bodies.car?.currPos;
-        let nearby: "car" | "wall" | null = null;
+        let nearby: Nearby = null;
+        const pitch =
+          p &&
+          PITCHES.find((pt) => Math.abs(p.y - pt.base[1]) < 1.8 && Math.hypot(p.x - pt.base[0], p.z - pt.base[2]) < NEAR_PITCH);
         if (p && car && p.distanceTo(car) < NEAR_CAR) nearby = "car";
-        else if (p && Math.hypot(p.x - WALL.base[0], p.z - WALL.base[2]) < NEAR_WALL && p.y < 3) nearby = "wall";
+        else if (pitch) nearby = `pitch:${pitch.id}`;
+        else if (p) {
+          // Closest exhibit sign within its radius (the plan guarantees signs don't overlap).
+          let best = Infinity;
+          for (const e of PLAN.exhibits) {
+            const d = Math.hypot(p.x - e.position[0], p.z - e.position[2]);
+            if (d < e.radius && d < best && p.y < 4) {
+              best = d;
+              nearby = `exhibit:${e.id}`;
+            }
+          }
+        }
         game.setNearby(nearby);
+        const exhibitId = nearbyExhibitId(nearby);
+        const pitchId = nearbyPitchId(nearby);
         if (actionPressed && nearby === "car") game.dispatch({ type: "ENTER_CAR" });
-        else if (actionPressed && nearby === "wall") game.dispatch({ type: "START_CLIMB" });
+        else if (actionPressed && pitchId) game.dispatch({ type: "START_CLIMB", pitch: pitchId });
+        else if (actionPressed && exhibitId) game.dispatch({ type: "OPEN_EXHIBIT", id: exhibitId });
         break;
       }
       case "drive":

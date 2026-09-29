@@ -15,8 +15,12 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
   retries: 1,
+  // Every worker renders WebGL on the CPU (SwiftShader); too many at once starve each other.
+  workers: process.env.CI ? 2 : 3,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
-  use: { baseURL: `http://localhost:4173${BASE}`, trace: "retain-on-failure" },
+  // 800×450: these tests check game logic, not pixels. Under SwiftShader this doubles the
+  // frame rate (12 → 24 fps at 1280×720 → 800×450), which keeps physics timing realistic.
+  use: { baseURL: `http://localhost:4173${BASE}`, trace: "retain-on-failure", viewport: { width: 800, height: 450 } },
   webServer: {
     command: "npx vite preview --port 4173 --strictPort",
     env: { BASE_PATH: BASE },
@@ -24,7 +28,15 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], launchOptions: { args: webgl } }, testIgnore: /no-webgl/ },
-    { name: "no-webgl", use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--disable-webgl", "--disable-3d-apis"] } }, testMatch: /no-webgl/ },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 800, height: 450 }, launchOptions: { args: webgl } },
+      testIgnore: /no-webgl/,
+    },
+    {
+      name: "no-webgl",
+      use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--disable-webgl", "--disable-3d-apis"] } },
+      testMatch: /no-webgl/,
+    },
   ],
 });

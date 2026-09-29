@@ -1,6 +1,8 @@
 import { Vector3 } from "three";
 import type { EcctrlHandle } from "ecctrl";
 import type { EcctrlVehicleHandle } from "ecctrl/vehicle";
+import type { ResumePoint } from "./resumePoint";
+import type { ClimbState, Route } from "../games/climb/logic";
 
 /**
  * Per-frame shared state that must NOT go through React (it changes every frame).
@@ -20,9 +22,18 @@ export const bodies = {
   walker: null as EcctrlHandle | null,
   car: null as EcctrlVehicleHandle | null,
   /** Set by the climber while mounted: moves toward a direction (keyboard) or grabs a hold (tap). */
-  climb: null as null | { move: (dir: { x: number; y: number }) => void },
+  climb: null as null | { move: (dir: { x: number; y: number }) => void; route: Route; state: () => ClimbState },
+  /** Where the climber's body is on the current route (x sideways, y height): drives the camera. */
+  climbAt: { x: 0, y: 0 },
   /** Draw calls of the previous frame (E2E budget check). */
   drawCalls: 0,
+  /** The three.js scene (test hook only: draw-call breakdowns). */
+  scene: null as unknown,
+  /**
+   * Where to continue after a reload (5A/6A), read once at startup in main.tsx, outside React.
+   * The walker peeks at it while rendering and clears it once mounted.
+   */
+  pendingResume: null as ResumePoint | null,
   /** Set to ask the car to re-park itself on its next frame (R key, guard rails). */
   carResetRequested: false,
 };

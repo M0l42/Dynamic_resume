@@ -1,0 +1,307 @@
+import { useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { prefersReducedMotion } from "../core/input";
+import {
+  BoxGeometry,
+  BufferAttribute,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  Euler,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  SphereGeometry,
+  Vector3,
+  type BufferGeometry,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { BuildingStyle } from "../content/schema";
+import { PALETTE } from "./Environment";
+import { addScreenCoords, syncScreenMaterial } from "./screenMaterial";
+import { BILLBOARD, RING_SCREEN, buildingTotemLocal, type Box, type Building, type DoohStyle, type Installation } from "./worldPlan";
+
+/**
+ * Blockout buildings: a box plus a few props that say what the place is at a glance
+ * (awning = shop, tables = café, dome = lab…), always on the road-facing side (`front`).
+ * Cenareo City buildings also carry DOOH screens (facade + totem).
+ *
+ * Every building is merged into at most two meshes (solid parts with vertex colors, and
+ * glowing screens), so a detailed building costs 1–2 draw calls instead of one per part
+ * (draw-call budget, 12A: a single town used to cost ~100). Final art replaces these (M2+).
+ */
+
+type Vec3 = [number, number, number];
+/** glow: a lit placeholder screen. sync: part of a synchronized display (animated, one image across screens). */
+type Part = { geometry: BufferGeometry; at: Vec3; rotation?: Vec3; color: string; glow?: boolean; sync?: boolean };
+
+const WALL = { career: "#D9CBB4", workshop: "#CFC3B2", hobby: PALETTE.rock } as const;
+const TRIM = "#6B5344";
+const GLASS = "#3B4656";
+const SLATE = "#2B303A";
+
+const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+
+/** Style-specific parts, in building-local space: floor at -h/2, road-facing wall at z = f·d/2. */
+function styleParts(style: BuildingStyle, w: number, h: number, d: number, f: 1 | -1, accent: string): Part[] {
+  const floor = -h / 2;
+  const face = (f * d) / 2;
+  const out = (m: number) => face + f * m; // m meters out from the front wall
+  const door: Part = { geometry: box(1.3, 2.2, 0.08), at: [0, floor + 1.1, out(0.04)], color: TRIM };
+  switch (style) {
+    case "office": {
+      const rows = Math.floor((h - 2) / 1.8);
+      return [
+        door,
+        ...Array.from({ length: rows }, (_, r): Part => ({
+          geometry: box(w * 0.8, 0.8, 0.06),
+          at: [0, floor + 3 + r * 1.8, out(0.04)],
+          color: GLASS,
+        })),
+      ];
+    }
+    case "shop":
+      return [
+        { geometry: box(w * 0.75, 1.8, 0.06), at: [0, floor + 1.6, out(0.04)], color: GLASS },
+        { geometry: box(w * 0.9, 0.12, 1.8), at: [0, floor + 3, out(0.8)], rotation: [f * 0.35, 0, 0], color: accent },
+      ];
+    case "cafe":
+      return [
+        door,
+        { geometry: box(w * 0.95, 0.12, 2.2), at: [0, floor + 2.8, out(1)], rotation: [f * 0.3, 0, 0], color: PALETTE.hobby },
+        ...[-1.8, 1.8].flatMap((x): Part[] => [
+          { geometry: box(0.12, 0.9, 0.12), at: [x, floor + 0.45, out(2.4)], color: TRIM },
+          { geometry: new CylinderGeometry(0.55, 0.55, 0.08, 10), at: [x, floor + 0.92, out(2.4)], color: PALETTE.career },
+        ]),
+      ];
+    case "lab":
+      return [
+        door,
+        {
+          geometry: new SphereGeometry(Math.min(w, d) * 0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+          at: [w * 0.15, h / 2, 0],
+          color: PALETTE.snow,
+        },
+        { geometry: box(0.08, 2.4, 0.08), at: [-w * 0.3, h / 2 + 1.2, 0], color: TRIM },
+      ];
+    case "garage":
+      return [
+        { geometry: box(w * 0.7, 3, 0.08), at: [0, floor + 1.5, out(0.04)], color: "#8A8F99" },
+        ...[0.6, 1.2, 1.8, 2.4].map((y): Part => ({ geometry: box(w * 0.7, 0.05, 0.04), at: [0, floor + y, out(0.09)], color: TRIM })),
+      ];
+    case "school":
+      return [
+        door,
+        { geometry: new CylinderGeometry(0.7, 0.7, 0.08, 16), at: [0, h / 2 - 1, out(0.06)], rotation: [Math.PI / 2, 0, 0], color: PALETTE.snow },
+        { geometry: box(0.08, 3, 0.08), at: [w / 2 - 0.5, h / 2 + 1.5, out(-0.5)], color: TRIM },
+        { geometry: box(0.9, 0.55, 0.04), at: [w / 2 - 0.05, h / 2 + 2.6, out(-0.5)], color: accent },
+      ];
+    case "tower": {
+      // A video wall: 3-5 portrait screens side by side, synced to play as one display.
+      const count = w >= 9 ? 5 : 3;
+      const span = w * 0.78;
+      const gap = 0.12;
+      const sw = (span - gap * (count - 1)) / count;
+      const sh = Math.min(h * 0.42, sw * 2.2);
+      const y = h * 0.12;
+      return [
+        door,
+        { geometry: box(span + 0.3, sh + 0.3, 0.1), at: [0, y, out(0.05)], color: SLATE },
+        ...Array.from({ length: count }, (_, k): Part => ({
+          geometry: box(sw, sh, 0.04),
+          at: [-span / 2 + sw / 2 + k * (sw + gap), y, out(0.12)],
+          color: PALETTE.career,
+          sync: true,
+        })),
+      ];
+    }
+    case "chapel":
+      return [
+        door,
+        { geometry: new ConeGeometry(Math.max(w, d) * 0.72, 2.6, 4), at: [0, h / 2 + 1.3, 0], rotation: [0, Math.PI / 4, 0], color: PALETTE.hobby },
+        // Bell tower: rises from the walls through the roof (it used to float above the slope).
+        { geometry: box(1.2, 4.4, 1.2), at: [0, h / 2 + 2.2, out(-1)], color: WALL.career },
+        { geometry: new ConeGeometry(0.95, 1.3, 4), at: [0, h / 2 + 5.05, out(-1)], rotation: [0, Math.PI / 4, 0], color: PALETTE.hobby },
+      ];
+  }
+}
+
+/**
+ * A freestanding, double-sided DOOH totem (the real product is a digital-signage player):
+ * plinth, slate body, a lit portrait screen on each face. Local origin at its foot.
+ */
+function totemParts(at: Vec3, yaw = 0): Part[] {
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  const local = (x: number, y: number, z: number): Vec3 => [at[0] + x * c + z * s, at[1] + y, at[2] - x * s + z * c];
+  const r: Vec3 = [0, yaw, 0];
+  return [
+    { geometry: box(1.1, 0.3, 0.6), at: local(0, 0.15, 0), rotation: r, color: SLATE },
+    { geometry: box(0.9, 2.3, 0.35), at: local(0, 1.45, 0), rotation: r, color: SLATE },
+    { geometry: box(0.75, 1.9, 0.04), at: local(0, 1.55, 0.19), rotation: r, color: PALETTE.career, glow: true },
+    { geometry: box(0.75, 1.9, 0.04), at: local(0, 1.55, -0.19), rotation: r, color: PALETTE.career, glow: true },
+  ];
+}
+
+/**
+ * Cenareo City's screens, varied per building (worldPlan's DoohStyle) so the town isn't
+ * a row of identical totems: a facade screen plus a freestanding totem by the road;
+ * portrait screens built into the facade either side of the door; or screens behind the
+ * shop window. Lit placeholders until M2.
+ */
+function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, d: number, f: 1 | -1): Part[] {
+  const floor = -h / 2;
+  const face = (f * d) / 2;
+  const out = (m: number) => face + f * m;
+  const facade: Part[] =
+    style === "tower" // towers already carry a big facade screen
+      ? []
+      : [{ geometry: box(w * 0.6, 1.6, 0.1), at: [0, floor + Math.min(h - 1.2, 4.2), out(0.06)], color: PALETTE.career, glow: true }];
+  switch (dooh) {
+    case "totem":
+      const [tx, tz] = buildingTotemLocal([w, h, d], f);
+      return [...facade, ...totemParts([tx, floor, tz])];
+    case "built-in":
+      // Flush in the wall, framed in slate: the "integrated" totem.
+      return [-1.45, 1.45].flatMap((x): Part[] => [
+        { geometry: box(1.05, 2.5, 0.12), at: [x, floor + 1.35, out(0.06)], color: SLATE },
+        { geometry: box(0.8, 2.1, 0.04), at: [x, floor + 1.4, out(0.13)], color: PALETTE.career, glow: true },
+      ]);
+    case "window":
+      return [
+        ...facade,
+        ...[-w * 0.3, w * 0.3].flatMap((x): Part[] => [
+          { geometry: box(1.7, 1.15, 0.08), at: [x, floor + 1.45, out(0.08)], color: SLATE },
+          { geometry: box(1.45, 0.9, 0.04), at: [x, floor + 1.45, out(0.13)], color: PALETTE.career, glow: true },
+        ]),
+      ];
+  }
+}
+
+/** Bakes transforms and a flat color into each part, then merges them into one geometry. */
+function merge(parts: Part[]): BufferGeometry | null {
+  if (parts.length === 0) return null;
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const one = new Vector3(1, 1, 1);
+  const baked = parts.map((p) => {
+    const g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
+    g.applyMatrix4(m.compose(new Vector3(...p.at), q.setFromEuler(new Euler(...(p.rotation ?? [0, 0, 0]))), one));
+    const c = new Color(p.color);
+    const colors = new Float32Array(g.getAttribute("position").count * 3);
+    for (let i = 0; i < colors.length; i += 3) colors.set([c.r, c.g, c.b], i);
+    g.setAttribute("color", new BufferAttribute(colors, 3));
+    return g;
+  });
+  return mergeGeometries(baked);
+}
+
+// Shared materials: one of each for every building in the world.
+const solidMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true });
+const glowMaterial = new MeshStandardMaterial({
+  vertexColors: true,
+  emissive: new Color(PALETTE.career),
+  emissiveIntensity: 0.8,
+});
+
+export function BuildingMesh({ b }: { b: Building }) {
+  const [solid, glow, sync] = useMemo(() => {
+    const [w, h, d] = b.box.size;
+    const accent = b.zone === "workshop" ? PALETTE.workshop : PALETTE.career;
+    const parts: Part[] = [
+      { geometry: box(w, h, d), at: [0, 0, 0], color: WALL[b.zone] },
+      ...(b.zone === "workshop" && b.style !== "chapel"
+        ? [{ geometry: box(w + 0.6, 0.6, d + 0.6), at: [0, h / 2 + 0.3, 0] as Vec3, color: PALETTE.workshop }]
+        : []),
+      ...styleParts(b.style, w, h, d, b.front, accent),
+      ...(b.dooh ? doohParts(b.dooh, b.style, w, h, d, b.front) : []),
+    ];
+    const synced = merge(parts.filter((p) => p.sync));
+    return [merge(parts.filter((p) => !p.glow && !p.sync)), merge(parts.filter((p) => p.glow)), synced && addScreenCoords(synced, "flat")];
+  }, [b]);
+  return (
+    <group position={b.box.center} rotation-y={b.box.yaw}>
+      {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
+      {glow && <mesh geometry={glow} material={glowMaterial} />}
+      {sync && <mesh geometry={sync} material={syncScreenMaterial} />}
+    </group>
+  );
+}
+
+/** Every freestanding totem outside Cenareo City, merged: two draw calls for all of them. */
+export function Totems({ totems }: { totems: Box[] }) {
+  const [solid, glow] = useMemo(() => {
+    const parts = totems.flatMap((t) => totemParts([t.center[0], 0, t.center[2]], t.yaw));
+    return [merge(parts.filter((p) => !p.glow)), merge(parts.filter((p) => p.glow))];
+  }, [totems]);
+  return (
+    <group name="totems">
+      {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
+      {glow && <mesh geometry={glow} material={glowMaterial} />}
+    </group>
+  );
+}
+
+/** The Celio-style ring: screens wrapped around a pillar, above head height. Local origin at its foot. */
+function ringParts(): Part[] {
+  const n = 16;
+  const step = (Math.PI * 2) / n;
+  const { radius, bottom, height, column, top } = RING_SCREEN;
+  const panelWidth = 2 * radius * Math.tan(step / 2) * 0.95;
+  return [
+    { geometry: new CylinderGeometry(column, column * 1.3, top, 10), at: [0, top / 2, 0], color: SLATE },
+    { geometry: new CylinderGeometry(radius + 0.1, radius + 0.1, 0.14, n), at: [0, bottom - 0.08, 0], color: SLATE },
+    { geometry: new CylinderGeometry(radius + 0.1, radius + 0.1, 0.14, n), at: [0, bottom + height + 0.08, 0], color: SLATE },
+    ...Array.from({ length: n }, (_, k): Part => {
+      const phi = (k + 0.5) * step;
+      return {
+        geometry: box(panelWidth, height, 0.05),
+        at: [Math.sin(phi) * radius, bottom + height / 2, Math.cos(phi) * radius],
+        rotation: [0, phi, 0],
+        color: PALETTE.career,
+        sync: true,
+      };
+    }),
+  ];
+}
+
+/** The giant billboard: two legs, a slate frame, the same synced image on both faces. */
+function billboardParts(): Part[] {
+  const { width, height, clearance, legSpread } = BILLBOARD;
+  const mid = clearance + height / 2;
+  return [
+    ...[-1, 1].map((k): Part => ({ geometry: box(0.5, mid, 0.5), at: [(k * legSpread) / 2, mid / 2, 0], color: SLATE })),
+    { geometry: box(width + 0.5, height + 0.5, 0.45), at: [0, mid, 0], color: SLATE },
+    ...[-1, 1].map((k): Part => ({ geometry: box(width, height, 0.04), at: [0, mid, k * 0.25], color: PALETTE.career, sync: true })),
+  ];
+}
+
+export function Installations({ installations }: { installations: Installation[] }) {
+  const built = useMemo(
+    () =>
+      installations.map((i) => {
+        const parts = i.kind === "ring" ? ringParts() : billboardParts();
+        const screens = merge(parts.filter((p) => p.sync))!;
+        return { i, solid: merge(parts.filter((p) => !p.sync)), screens: addScreenCoords(screens, i.kind === "ring" ? "ring" : "flat") };
+      }),
+    [installations],
+  );
+  return (
+    <group name="installations">
+      {built.map(({ i, solid, screens }) => (
+        <group key={i.kind} position={i.center} rotation-y={i.yaw}>
+          {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
+          <mesh geometry={screens} material={syncScreenMaterial} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Advances every synced display together (frozen for reduced motion). */
+export function ScreenClock() {
+  const reduced = useMemo(prefersReducedMotion, []);
+  useFrame(({ clock }) => {
+    syncScreenMaterial.uniforms.uTime!.value = reduced ? 1.5 : clock.elapsedTime;
+  });
+  return null;
+}

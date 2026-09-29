@@ -13,7 +13,16 @@ describe("validateContent", () => {
   it("names the exact path of a malformed date", () => {
     const bad = clone();
     bad.career[0].start = "2021/01";
-    expect(validateContent(bad).issues).toContainEqual({ path: "career.0.start", message: "use YYYY-MM" });
+    expect(validateContent(bad).issues).toContainEqual({ path: "career.0.start", message: "use YYYY-MM or YYYY" });
+  });
+
+  it("accepts a bare year when the month is unknown, and still orders it", () => {
+    const ok = clone();
+    ok.studies[0].start = "2019";
+    ok.studies[0].end = "2020";
+    expect(validateContent(ok).issues).toEqual([]);
+    ok.studies[0].end = "2018";
+    expect(validateContent(ok).issues.map((i) => i.path)).toContain("studies[0].end");
   });
 
   it("requires both languages", () => {
@@ -42,10 +51,11 @@ describe("validateContent", () => {
 
   it("flags duplicate ids across sections", () => {
     const bad = clone();
-    bad.hobbies[0].id = "cenareo";
+    const taken = bad.career[0].id;
+    bad.hobbies[0].id = taken;
     expect(validateContent(bad).issues).toContainEqual({
       path: "hobbies[0].id",
-      message: 'duplicate id "cenareo" (first used at career[0].id)',
+      message: `duplicate id "${taken}" (first used at career[0].id)`,
     });
   });
 

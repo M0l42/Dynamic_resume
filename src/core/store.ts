@@ -2,7 +2,11 @@ import { create } from "zustand";
 import type { Lang } from "../content/schema";
 import { initialMode, transition, type Anchor, type Mode, type ModeEvent } from "./modeMachine";
 
-export type Nearby = "car" | "wall" | null;
+/** What the player can interact with right now (drives the context prompt and the action key). */
+export type Nearby = "car" | `pitch:${string}` | `exhibit:${string}` | null;
+
+export const nearbyExhibitId = (n: Nearby) => (n?.startsWith("exhibit:") ? n.slice("exhibit:".length) : null);
+export const nearbyPitchId = (n: Nearby) => (n?.startsWith("pitch:") ? n.slice("pitch:".length) : null);
 
 type GameState = {
   mode: Mode;
@@ -10,6 +14,9 @@ type GameState = {
   pendingAnchor: Anchor | null;
   nearby: Nearby;
   lang: Lang;
+  /** The browser dropped the WebGL context (6A); physics pauses and a resume card shows. */
+  contextLost: boolean;
+  setContextLost: (lost: boolean) => void;
   /** Spawn hint fades once the visitor has moved (D8). */
   hasMoved: boolean;
   /** Controls hint shows on the first entry into each mode only (D8). */
@@ -37,6 +44,8 @@ export const useGame = create<GameState>((set, get) => ({
   pendingAnchor: null,
   nearby: null,
   lang: initialLang(),
+  contextLost: false,
+  setContextLost: (contextLost) => set({ contextLost }),
   hasMoved: false,
   seenModes: new Set(["walk"]),
   dispatch(event) {

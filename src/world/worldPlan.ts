@@ -1,0 +1,571 @@
+import type { BuildingStyle, Localized, Resume } from "../content/schema";
+import { BOULDERS, boulderRadius } from "./boulders";
+import { gateWidth } from "./fitText";
+
+/**
+ * World plan: turns resume.json into a ring valley around the mountain. Pure (no
+ * three.js), so the layout rules are unit-tested: every entry gets exactly one exhibit,
+ * towns follow the timeline, nothing overlaps, everything is reachable. Adding a job to
+ * resume.json adds a building.
+ *
+ *                         N (θ = 180°)
+ *                  Cenareo City (last, tallest)
+ *              .-'     ___/▲\___     '-.
+ *     Marseille       (  mountain )       (θ = 270° / -90°)
+ *  (θ = 90°)  |        (   ▲    )        workshop ⚙ ⚙ ⚙
+ *       Campus         \__wall__/
+ *              '-.        |trail      .-'
+ *                  car ── spawn ──
+ *                         S (θ = 0°), world origin
+ *
+ * The loop road circles the mountain and passes through the spawn plaza. Career towns
+ * run clockwise from spawn in date order (a timeline you can drive), the workshop takes
+ * the east arc, and the trail goes straight up to the climbing wall. Angles: θ = 0 at
+ * spawn (south), increasing westward/clockwise seen from above.
+ */
+
+export type Vec3 = [number, number, number];
+/** Oriented box: yaw rotates the box about +Y (its local +Z points along (sin yaw, cos yaw)). */
+export type Box = { center: Vec3; size: Vec3; yaw: number };
+export type DoohStyle = "totem" | "built-in" | "window";
+/** Built-in first, so the town doesn't open on a totem; one building in three gets one. */
+const DOOH_CYCLE: DoohStyle[] = ["built-in", "totem", "window"];
+const WORKSHOP_DOOH: (DoohStyle | undefined)[] = ["window", undefined, "totem", "built-in"];
+/**
+ * Bigger DOOH set pieces, one of each: a ring of screens wrapped around a pillar (like
+ * the ones made for Celio's stores), and a giant roadside billboard.
+ * (Synchronized video walls of 3-5 portrait screens are built into the towers.)
+ */
+export type Installation = { kind: "ring" | "billboard"; center: Vec3; yaw: number };
+export const BILLBOARD = { width: 12, height: 5, clearance: 5.5, legSpread: 9 } as const;
+export const RING_SCREEN = { radius: 1.4, bottom: 2.4, height: 1.1, column: 0.35, top: 4.3 } as const;
+/** What blocks movement for an installation: the billboard's two legs, the ring's pillar. */
+export function installationColliders(i: Installation): Box[] {
+  if (i.kind === "ring") return [{ center: [i.center[0], RING_SCREEN.top / 2, i.center[2]], size: [0.8, RING_SCREEN.top, 0.8], yaw: 0 }];
+  const [c, s] = [Math.cos(i.yaw), Math.sin(i.yaw)];
+  const legHeight = BILLBOARD.clearance + BILLBOARD.height;
+  return [-1, 1].map((k) => {
+    const x = (k * BILLBOARD.legSpread) / 2;
+    return { center: [i.center[0] + x * c, legHeight / 2, i.center[2] - x * s], size: [0.6, legHeight, 0.6], yaw: i.yaw };
+  });
+}
+/** Rotates a local offset (x, z) by a yaw about Y and adds it to `center` (three.js convention). */
+function offsetBy(center: Vec3, yaw: number, x: number, z: number, y: number): Vec3 {
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  return [center[0] + x * c + z * s, y, center[2] - x * s + z * c];
+}
+
+/** A building's freestanding totem, as a world-space box (it blocks movement like the standalone ones). */
+function buildingTotemBox(b: Box, front: 1 | -1): Box {
+  const [x, z] = buildingTotemLocal(b.size, front);
+  return { center: offsetBy(b.center, b.yaw, x, z, TOTEM_SIZE[1] / 2), size: TOTEM_SIZE, yaw: b.yaw };
+}
+
+/** Where a building's freestanding totem stands, in building-local x/z: by the road, off one corner. */
+export function buildingTotemLocal(size: Vec3, front: 1 | -1): [number, number] {
+  return [size[0] / 2 - 1, front * (size[2] / 2 + 2.2)];
+}
+
+// --- Solid dressing: signs and gates block the player and the car, like buildings do --
+export const SIGN_BOARD = { width: 3.4, bottom: 1.4 } as const;
+export const signBoardHeight = (e: ExhibitSpot) => (e.role ? 1.5 : 0.9);
+/** An exhibit sign as a solid slab: post to board top, as wide as the board. */
+export function signCollider(e: ExhibitSpot): Box {
+  const h = SIGN_BOARD.bottom + signBoardHeight(e);
+  return { center: [e.position[0], h / 2, e.position[2]], size: [SIGN_BOARD.width, h, 0.25], yaw: e.facing };
+}
+/** A town gate's two posts (you can walk between them, under the board). */
+export function gatePostColliders(t: Town): Box[] {
+  const half = gateWidth(t.name) / 2 - 0.3;
+  return [-half, half].map((x) => ({ center: offsetBy(t.gate.position, t.gate.yaw, x, 0, 1.6), size: [0.25, 3.2, 0.25], yaw: t.gate.yaw }));
+}
+/** The plaza signpost, pointing down each road. */
+export const SIGNPOST_POSITION: Vec3 = [4, 0, -8];
+
+/** A freestanding DOOH totem: footprint and height, screens on both faces (local ±Z). */
+export const TOTEM_SIZE: Vec3 = [1.1, 2.6, 0.6];
+export type Zone = "career" | "workshop" | "hobby";
+export type ExhibitKind = "career" | "study" | "place" | "project" | "hobby" | "secret";
+
+export type ExhibitSpot = {
+  id: string;
+  zone: Zone;
+  kind: ExhibitKind;
+  /** Where the sign stands (ground level). Walk within `radius` to get the "Read" prompt. */
+  position: Vec3;
+  /** Where a visitor stands to read it (on the road, in front of the sign). */
+  approach: Vec3;
+  /** Yaw the sign faces (toward the road). */
+  facing: number;
+  radius: number;
+  title: string | Localized;
+  /** Job title or degree, shown under the name (M1 feedback: dates alone weren't enough). */
+  role?: Localized;
+  dates?: { start: string; end: string | null };
+};
+
+export type Building = {
+  exhibitId: string;
+  box: Box;
+  zone: Zone;
+  tall: boolean;
+  /**
+   * Cenareo City's DOOH screens (the product is a digital-signage player), varied so the
+   * town isn't a row of identical totems: a freestanding totem by the road, portrait
+   * screens built into the facade, or screens in the shop window.
+   */
+  dooh?: DoohStyle;
+  style: BuildingStyle;
+  /** Which local Z face looks at the road (+1 or -1), for doors, awnings, windows. */
+  front: 1 | -1;
+};
+
+/** Decor: trees, rocks and trail boulders. Positions are ground level; all block movement. */
+export type Prop = { kind: "tree" | "rock" | "boulder"; position: Vec3; size: number; yaw: number };
+
+export type Town = {
+  id: string;
+  name: string;
+  /** Angle of the town's center on the ring (radians). */
+  theta: number;
+  /** Gate sign, facing travelers arriving from spawn. */
+  gate: { position: Vec3; yaw: number };
+  buildings: Building[];
+};
+
+/** Rolling hill: a buried sphere cap (collider + mesh share it). */
+export type Hill = { center: Vec3; radius: number };
+
+export type WorldPlan = {
+  plazaRadius: number;
+  /** The loop road circling the mountain. */
+  ring: { center: Vec3; radius: number; width: number };
+  /** Straight footpath from the plaza to the climbing wall. */
+  trail: { from: [number, number]; to: [number, number]; width: number };
+  towns: Town[];
+  workshop: Building[];
+  exhibits: ExhibitSpot[];
+  hills: Hill[];
+  props: Prop[];
+  /** True when the career was too long to fit its places; the main buildings still show. */
+  placesDropped: boolean;
+  mountain: { center: Vec3; radius: number; height: number };
+  /** Freestanding DOOH totems around the world (DOOH was a big part of the career). */
+  totems: Box[];
+  installations: Installation[];
+  /** Boxes that block movement (buildings, totems). */
+  colliders: Box[];
+  /** Car resets past this distance from the valley center (D20). */
+  worldRadius: number;
+};
+
+export const PLAZA_RADIUS = 12;
+export const VALLEY_CENTER: Vec3 = [0, 0, -80];
+export const RING = { radius: 80, width: 8 };
+/** Footprint of the mountain (its base tier); the tiers themselves are in mountain.ts. */
+export const MOUNTAIN = { center: VALLEY_CENTER, radius: 43, height: 44 };
+/** Car resets beyond this distance from the valley center. */
+export const WORLD_RADIUS = RING.radius + 60;
+const TRAIL = { width: 4, from: [0, -PLAZA_RADIUS] as [number, number], to: [0, -36] as [number, number] };
+
+const DEG = Math.PI / 180;
+/** Career arc: clockwise from just past the car park to the north-east (leaves room for the workshop). */
+const CAREER_ARC = { start: 26 * DEG, end: 215 * DEG };
+/** Workshop arc: counter-clockwise from spawn along the east side. */
+const WORKSHOP_START = -24 * DEG;
+const BUILDING_SPACING = 15; // m along the ring, between a job's main building and the next
+const PLACE_SPACING = 12; // m between a job's places
+const TOWN_GAP = { min: 30, max: 70 }; // m between towns
+/** The latest town aims for the far (north) side, so rounding the mountain reveals it. */
+const CAREER_TARGET_END = 165 * (Math.PI / 180);
+const PROJECT_SPACING = 15;
+const SIGN_RADIUS = 3;
+const SIGN_OFFSET = 1.3; // sign distance past the road edge
+
+/** Point on a circle around the valley center: θ = 0 is south (the spawn plaza). */
+export function ringPoint(theta: number, radius = RING.radius): Vec3 {
+  return [VALLEY_CENTER[0] - radius * Math.sin(theta), 0, VALLEY_CENTER[2] + radius * Math.cos(theta)];
+}
+
+/** Unit tangent pointing clockwise (increasing θ), in world x/z. */
+export function ringTangent(theta: number): [number, number] {
+  return [-Math.cos(theta), -Math.sin(theta)];
+}
+
+/** Yaw whose local +Z points along the world x/z direction (dx, dz). */
+export const yawOf = (dx: number, dz: number) => Math.atan2(dx, dz);
+
+/** Yaw of a box whose local +Z points radially outward at θ. */
+const radialYaw = (theta: number) => -theta;
+
+const earliest = (dates: string[]) => dates.reduce((a, b) => (b < a ? b : a));
+
+/**
+ * Places a building beside the ring at θ on one side (+1 outside, -1 inside), plus its
+ * sign at the road edge facing the road, and the reading spot on the road in front of it.
+ */
+function besideRing(theta: number, side: 1 | -1, size: Vec3) {
+  // front: outside buildings face the road with their local -Z (toward the center), inside ones with +Z.
+  const roadHalf = RING.width / 2;
+  const buildingR = RING.radius + side * (roadHalf + 3 + size[2] / 2);
+  const [bx, , bz] = ringPoint(theta, buildingR);
+  const box: Box = { center: [bx, size[1] / 2, bz], size, yaw: radialYaw(theta) };
+  const signR = RING.radius + side * (roadHalf + SIGN_OFFSET);
+  const approachR = RING.radius + side * (roadHalf - 1);
+  // The sign's front faces the road: radially inward for outside signs, outward for inside ones.
+  const facing = side > 0 ? Math.PI - theta : -theta;
+  const front: 1 | -1 = side > 0 ? -1 : 1;
+  return { box, sign: ringPoint(theta, signR), approach: ringPoint(theta, approachR), facing, front };
+}
+
+/** Deterministic PRNG (mulberry32): the same resume always produces the same world. */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const localize = (a: string, b: Localized): Localized => ({ en: `${a} · ${b.en}`, fr: `${a} · ${b.fr}` });
+
+export function worldPlan(resume: Resume): WorldPlan {
+  const exhibits: ExhibitSpot[] = [];
+  const colliders: Box[] = [];
+
+  // --- Career arc: towns in timeline order, clockwise from spawn ----------------------
+  // Each job/study is a main building; a job's places (facets of it) follow it along the road.
+  type PlaceEntry = { id: string; style: BuildingStyle; title: Localized; subtitle: Localized };
+  type Entry = {
+    id: string;
+    kind: "career" | "study";
+    start: string;
+    end: string | null;
+    title: string;
+    role: Localized;
+    places: PlaceEntry[];
+  };
+  const entriesByTown = new Map<string, Entry[]>();
+  const add = (townId: string, e: Entry) => entriesByTown.set(townId, [...(entriesByTown.get(townId) ?? []), e]);
+  for (const c of resume.career) {
+    const places = (c.places ?? []).map((p) => ({ id: p.id, style: p.style, title: p.label, subtitle: localize(c.org, c.role) }));
+    add(c.townId, { id: c.id, kind: "career", start: c.start, end: c.end, title: c.org, role: c.role, places });
+  }
+  for (const st of resume.studies) {
+    add(st.townId, { id: st.id, kind: "study", start: st.start, end: st.end, title: st.school, role: st.degree, places: [] });
+  }
+
+  const orderedTowns = resume.towns
+    .filter((t) => entriesByTown.has(t.id))
+    .map((t) => ({ town: t, entries: [...entriesByTown.get(t.id)!].sort((a, b) => (a.start < b.start ? -1 : 1)) }))
+    .sort((a, b) => (earliest(a.entries.map((e) => e.start)) < earliest(b.entries.map((e) => e.start)) ? -1 : 1));
+
+  // Spread towns along the arc so the timeline fills the valley: gaps stretch (up to
+  // TOWN_GAP.max) until the latest town reaches the far side; with a long history they
+  // shrink to the minimum. If even that doesn't fit, places are dropped (they decorate
+  // achievements /resume already lists), then everything is squeezed.
+  const lengthOf = (withPlaces: boolean) =>
+    orderedTowns.reduce(
+      (m, t) =>
+        m +
+        (t.entries.length - 1) * BUILDING_SPACING +
+        (withPlaces ? t.entries.reduce((n, e) => n + e.places.length * PLACE_SPACING, 0) : 0),
+      0,
+    );
+  const gaps = Math.max(orderedTowns.length - 1, 1);
+  const available = (CAREER_ARC.end - CAREER_ARC.start) * RING.radius;
+  const placesDropped = lengthOf(true) + (orderedTowns.length - 1) * TOWN_GAP.min > available;
+  const inTowns = lengthOf(!placesDropped);
+  const target = (CAREER_TARGET_END - CAREER_ARC.start) * RING.radius;
+  const townGap = Math.min(TOWN_GAP.max, Math.max(TOWN_GAP.min, (target - inTowns) / gaps));
+  const needed = inTowns + (orderedTowns.length - 1) * townGap;
+  const squeeze = needed > available ? available / needed : 1;
+  const step = (meters: number) => (meters * squeeze) / RING.radius;
+
+  let theta = CAREER_ARC.start;
+  let sideToggle = 0;
+  const towns: Town[] = orderedTowns.map(({ town, entries }, townIndex) => {
+    const isLast = townIndex === orderedTowns.length - 1;
+    const first = theta;
+    const buildings: Building[] = [];
+    const place = (
+      id: string,
+      kind: ExhibitKind,
+      style: BuildingStyle,
+      size: Vec3,
+      title: string | Localized,
+      role: Localized,
+      dates?: { start: string; end: string | null },
+    ) => {
+      const side: 1 | -1 = sideToggle++ % 2 === 0 ? 1 : -1; // alternate sides of the road
+      const placed = besideRing(theta, side, size);
+      colliders.push(placed.box);
+      exhibits.push({
+        id,
+        zone: "career",
+        kind,
+        position: placed.sign,
+        approach: placed.approach,
+        facing: placed.facing,
+        radius: SIGN_RADIUS,
+        title,
+        role,
+        dates,
+      });
+      const dooh = isLast ? DOOH_CYCLE[buildings.length % DOOH_CYCLE.length] : undefined;
+      if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
+      buildings.push({ exhibitId: id, box: placed.box, zone: "career", tall: isLast, dooh, style, front: placed.front });
+    };
+
+    entries.forEach((entry, i) => {
+      if (i > 0) theta += step(BUILDING_SPACING);
+      const style: BuildingStyle = entry.kind === "study" ? "school" : isLast ? "tower" : "office";
+      const size: Vec3 = isLast ? [10, 14, 10] : [8, 7, 8];
+      place(entry.id, entry.kind, style, size, entry.title, entry.role, { start: entry.start, end: entry.end });
+      if (placesDropped) return;
+      for (const p of entry.places) {
+        theta += step(PLACE_SPACING);
+        const placeSize: Vec3 = p.style === "tower" ? [7, 11, 7] : isLast ? [7, 6, 7] : [6, 5, 6];
+        place(p.id, "place", p.style, placeSize, p.title, p.subtitle);
+      }
+    });
+
+    const gateTheta = first - 6 / RING.radius;
+    const [tx, tz] = ringTangent(gateTheta);
+    const result: Town = {
+      id: town.id,
+      name: town.name,
+      theta: (first + theta) / 2,
+      // Outside edge of the road, facing back toward spawn (against the direction of travel).
+      // Long names get a wider board; it grows away from the road, never onto it.
+      gate: { position: ringPoint(gateTheta, RING.radius + RING.width / 2 + 1.5 + (gateWidth(town.name) - 3.8) / 2), yaw: yawOf(-tx, -tz) },
+      buildings,
+    };
+    theta += step(townGap);
+    return result;
+  });
+
+  // --- Workshop: east arc, counter-clockwise from spawn -------------------------------
+  const workshop: Building[] = resume.projects.map((p, i) => {
+    const t = WORKSHOP_START - (i * PROJECT_SPACING) / RING.radius;
+    const side: 1 | -1 = i % 2 === 0 ? -1 : 1; // inside first (toward the mountain)
+    const placed = besideRing(t, side, p.style === "chapel" ? [7, 6, 9] : [7, 5, 7]);
+    colliders.push(placed.box);
+    exhibits.push({
+      id: p.id,
+      zone: "workshop",
+      kind: "project",
+      position: placed.sign,
+      approach: placed.approach,
+      facing: placed.facing,
+      radius: SIGN_RADIUS,
+      title: p.title,
+    });
+    // Screens here too (most buildings, not all): the DOOH years spill into the workshop.
+    const dooh = p.style === "chapel" ? undefined : WORKSHOP_DOOH[i % WORKSHOP_DOOH.length];
+    if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
+    return { exhibitId: p.id, box: placed.box, zone: "workshop", tall: false, dooh, style: p.style ?? "lab", front: placed.front };
+  });
+
+  // --- Hobbies: signs along the trail toward the mountain ------------------------------
+  const trailHalf = TRAIL.width / 2;
+  resume.hobbies.forEach((h, i) => {
+    const side = i % 2 === 0 ? 1 : -1;
+    const z = TRAIL.to[1] + 6 + i * 8;
+    exhibits.push({
+      id: h.id,
+      zone: "hobby",
+      kind: "hobby",
+      position: [side * (trailHalf + 1.2), 0, z],
+      approach: [side * (trailHalf - 0.5), 0, z], // on the trail, on the sign's side
+      facing: side > 0 ? -Math.PI / 2 : Math.PI / 2,
+      radius: SIGN_RADIUS,
+      title: h.name,
+    });
+  });
+
+  // --- DOOH totems beyond Cenareo City: the plaza, the trail, the workshop, the towns' gates --
+  const totemAt = (at: Vec3, yaw: number): Box => ({ center: [at[0], TOTEM_SIZE[1] / 2, at[2]], size: TOTEM_SIZE, yaw });
+  const totems: Box[] = [
+    totemAt([-7, 0, -6], yawOf(7, 6)), // plaza, screen toward spawn
+    totemAt([-3.8, 0, -16], Math.PI / 2), // trail entrance, screen toward the trail
+    ...towns.slice(0, -1).map((t) => {
+      // Just before the gate, on the road's outside edge, facing oncoming travelers.
+      const theta = Math.atan2(-(t.gate.position[0] - VALLEY_CENTER[0]), t.gate.position[2] - VALLEY_CENTER[2]) - 4 / RING.radius;
+      return totemAt(ringPoint(theta, RING.radius + RING.width / 2 + 1.5), t.gate.yaw);
+    }),
+    (() => {
+      // Workshop entrance: between spawn and the first project, facing spawn.
+      const theta = WORKSHOP_START + 8 / RING.radius;
+      const [tx, tz] = ringTangent(theta);
+      return totemAt(ringPoint(theta, RING.radius + RING.width / 2 + 1.5), yawOf(tx, tz));
+    })(),
+  ];
+  colliders.push(...totems);
+
+  // --- DOOH installations in Cenareo City: a ring screen, and a billboard at the gate --
+  const cenareo = towns.at(-1)!;
+  const gateTheta = Math.atan2(-(cenareo.gate.position[0] - VALLEY_CENTER[0]), cenareo.gate.position[2] - VALLEY_CENTER[2]);
+  /** Nearest clear spot to `theta` at ring distance `r` (searching both ways along the ring). */
+  const findSpot = (theta: number, r: number, clearance: number): Vec3 => {
+    const clear = (at: Vec3) =>
+      !onPath(at, clearance + 0.5) &&
+      colliders.every((b) => flatDist(at, b.center) > boxRadius(b) + clearance + 1) &&
+      exhibits.every((e) => flatDist(at, e.position) > e.radius + clearance + 1);
+    for (let k = 0; k < 240; k++) {
+      for (const sign of [1, -1]) {
+        const at = ringPoint(theta + (sign * k * 0.5 * DEG), r);
+        if (clear(at)) return at;
+      }
+    }
+    return ringPoint(theta, r); // unreachable with the real layout (a test guards it)
+  };
+  const billboardAt = findSpot(gateTheta - 14 / RING.radius, RING.radius + RING.width / 2 + 7, BILLBOARD.width / 2);
+  const ringAt = findSpot(cenareo.theta, RING.radius - RING.width / 2 - 3.5, RING_SCREEN.radius + 0.5);
+  const installations: Installation[] = [
+    // Broadside to the road, a little turned toward travelers arriving from spawn.
+    { kind: "billboard", center: billboardAt, yaw: radialYaw(gateTheta) - 0.5 },
+    { kind: "ring", center: ringAt, yaw: 0 },
+  ];
+  colliders.push(...installations.flatMap(installationColliders));
+
+  // --- Hills: in the gaps between towns and outside the ring, clear of everything -----
+  const hills: Hill[] = [];
+  const candidates: { theta: number; r: number; radius: number }[] = [];
+  for (let deg = 0; deg < 360; deg += 12) {
+    candidates.push({ theta: deg * DEG, r: RING.radius + 44, radius: 14 }); // outer rim
+    candidates.push({ theta: (deg + 6) * DEG, r: RING.radius + 27, radius: 8 }); // behind the towns
+    candidates.push({ theta: (deg + 6) * DEG, r: RING.radius - 22, radius: 7 }); // inner slopes
+  }
+  for (const c of candidates) {
+    const hill: Hill = { center: ringPoint(c.theta, c.r), radius: c.radius };
+    if (hillIsClear(hill, colliders, exhibits)) hills.push(hill);
+  }
+
+  // --- Secrets: hidden off-road, behind their town or on the far side ---------------
+  const blockers = () => [
+    ...colliders.map((b) => ({ at: b.center, r: boxRadius(b) })),
+    ...hills.map((h) => ({ at: h.center, r: h.radius })),
+    ...exhibits.map((e) => ({ at: e.position, r: e.radius })),
+    // The billboard's panel is overhead: keep trees from growing through it.
+    ...installations.map((i) => ({ at: i.center, r: i.kind === "billboard" ? BILLBOARD.width / 2 : RING_SCREEN.radius })),
+  ];
+  for (const secret of resume.secrets ?? []) {
+    const town = towns.find((t) => t.id === secret.near);
+    const baseTheta = town ? town.theta : FAR_SIDE_THETA;
+    let spot: Vec3 | null = null;
+    // Search outward from behind the town for the first clear, hidden spot.
+    search: for (const r of [RING.radius + 30, RING.radius + 36, RING.radius - 26, RING.radius + 24]) {
+      for (let k = 0; k < 24; k++) {
+        const t = baseTheta + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * 3 * DEG;
+        const candidate = ringPoint(t, r);
+        if (isHidden(candidate) && blockers().every((b) => flatDist(candidate, b.at) > b.r + 5)) {
+          spot = candidate;
+          break search;
+        }
+      }
+    }
+    if (!spot) continue; // no room: the secret simply isn't placed (tests catch this)
+    // Readers walk up from the road side.
+    const toRoad = RING.radius - flatDist(spot, VALLEY_CENTER) > 0 ? 1 : -1;
+    const [cx, , cz] = VALLEY_CENTER;
+    const d = flatDist(spot, VALLEY_CENTER);
+    const ux = (spot[0] - cx) / d;
+    const uz = (spot[2] - cz) / d;
+    const approach: Vec3 = [spot[0] + toRoad * ux * 2, 0, spot[2] + toRoad * uz * 2];
+    exhibits.push({
+      id: secret.id,
+      zone: "hobby",
+      kind: "secret",
+      position: spot,
+      approach,
+      facing: yawOf(approach[0] - spot[0], approach[2] - spot[2]),
+      radius: SIGN_RADIUS,
+      title: secret.title,
+    });
+  }
+
+  // --- Decor: trees across the valley, rocks at the mountain's foot, trail boulders -----
+  const props: Prop[] = [];
+  const random = rng(20100913);
+  const clear = (at: Vec3, r: number, margin = 2) =>
+    !onPath(at, r + margin) &&
+    blockers().every((b) => flatDist(at, b.at) > b.r + r + margin) &&
+    props.every((p) => flatDist(at, p.position) > p.size + r + 1.5);
+  // Practice boulders beside the trail first (climbable, see boulders.ts), so trees keep clear of them.
+  for (const b of BOULDERS) props.push({ kind: "boulder", position: b.center, size: boulderRadius(b), yaw: b.yaw });
+  for (let i = 0; i < 700 && props.filter((p) => p.kind === "tree").length < 110; i++) {
+    const t = random() * Math.PI * 2;
+    const r = MOUNTAIN.radius + 6 + random() * (WORLD_RADIUS - MOUNTAIN.radius - 16);
+    const at = ringPoint(t, r);
+    const size = 1.2 + random() * 1.3;
+    if (clear(at, size)) props.push({ kind: "tree", position: at, size, yaw: random() * Math.PI * 2 });
+  }
+  for (let i = 0; i < 200 && props.filter((p) => p.kind === "rock").length < 18; i++) {
+    const at = ringPoint(random() * Math.PI * 2, MOUNTAIN.radius + 2 + random() * 6);
+    const size = 1 + random() * 1.8;
+    if (clear(at, size, 1)) props.push({ kind: "rock", position: at, size, yaw: random() * Math.PI * 2 });
+  }
+  return {
+    plazaRadius: PLAZA_RADIUS,
+    ring: { center: VALLEY_CENTER, radius: RING.radius, width: RING.width },
+    trail: TRAIL,
+    towns,
+    workshop,
+    exhibits,
+    hills,
+    props,
+    placesDropped,
+    totems,
+    installations,
+    mountain: MOUNTAIN,
+    colliders,
+    worldRadius: WORLD_RADIUS,
+  };
+}
+
+/** Where the far-side secret hides: the empty north-east back of the valley. */
+const FAR_SIDE_THETA = 220 * DEG;
+
+/** True when a point is on (or right next to) the road, the trail or the plaza. */
+function onPath(at: Vec3, margin: number): boolean {
+  const fromCenter = flatDist(at, VALLEY_CENTER);
+  if (Math.abs(fromCenter - RING.radius) < RING.width / 2 + margin) return true;
+  if (flatDist(at, [0, 0, 0]) < PLAZA_RADIUS + margin) return true;
+  if (Math.abs(at[0]) < TRAIL.width / 2 + margin && at[2] < 0 && at[2] > TRAIL.to[1] - 6) return true;
+  // The bouldering wall's approach, at the foot of the mountain.
+  if (Math.abs(at[0]) < 7 + margin && at[2] < TRAIL.to[1] + 2 && at[2] > TRAIL.to[1] - 10) return true;
+  return fromCenter < MOUNTAIN.radius + 1; // on the mountain itself
+}
+
+/** A secret must be off every path, well away from the road so it takes exploring to find. */
+export const SECRET_ROAD_CLEARANCE = 14;
+function isHidden(at: Vec3): boolean {
+  if (onPath(at, SECRET_ROAD_CLEARANCE)) return false;
+  return flatDist(at, VALLEY_CENTER) < WORLD_RADIUS - 8;
+}
+
+/** Bounding-circle radius of a box on the ground plane. */
+export const boxRadius = (b: Box) => Math.hypot(b.size[0], b.size[2]) / 2;
+const flatDist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+
+/** Hills must stay off the road, the trail, the plaza, the mountain, buildings, signs and boulders. */
+function hillIsClear(hill: Hill, boxes: Box[], signs: ExhibitSpot[]): boolean {
+  const fromCenter = flatDist(hill.center, VALLEY_CENTER);
+  const roadMargin = RING.width / 2 + 6;
+  if (Math.abs(fromCenter - RING.radius) < hill.radius + roadMargin) return false;
+  if (fromCenter < MOUNTAIN.radius + hill.radius + 4) return false;
+  if (flatDist(hill.center, [0, 0, 0]) < PLAZA_RADIUS + hill.radius + 6) return false;
+  if (Math.abs(hill.center[0]) < hill.radius + 6 && hill.center[2] < 0 && hill.center[2] > TRAIL.to[1] - 10) return false;
+  if (boxes.some((b) => flatDist(hill.center, b.center) < hill.radius + boxRadius(b) + 4)) return false;
+  if (signs.some((s) => flatDist(hill.center, s.position) < hill.radius + s.radius + 3)) return false;
+  if (BOULDERS.some((b) => flatDist(hill.center, b.center) < hill.radius + boulderRadius(b) + 2)) return false;
+  return fromCenter + hill.radius < WORLD_RADIUS - 5;
+}
+
+export function exhibitIds(plan: WorldPlan): string[] {
+  return plan.exhibits.map((e) => e.id);
+}

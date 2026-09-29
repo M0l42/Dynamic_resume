@@ -1,3 +1,4 @@
+import { ONGOING } from "./format";
 import type { Lang, Localized, Resume } from "./schema";
 
 /**
@@ -21,10 +22,10 @@ const UI = {
     studies: "Studies",
     projects: "Projects",
     hobbies: "Hobbies",
-    present: "present",
     play: "Play the 3D version",
     other: "Version française",
     best: "Personal best",
+    cv: "Download CV (PDF, in French)",
   },
   fr: {
     title: "CV",
@@ -32,10 +33,10 @@ const UI = {
     studies: "Études",
     projects: "Projets",
     hobbies: "Loisirs",
-    present: "aujourd'hui",
     play: "Jouer la version 3D",
     other: "English version",
     best: "Record perso",
+    cv: "Télécharger le CV (PDF)",
   },
 } as const;
 
@@ -69,14 +70,14 @@ export function renderResume(resume: Resume, lang: Lang, base: string): string {
   const e = escapeHtml;
   const other: Lang = lang === "en" ? "fr" : "en";
   const range = (start: string, end: string | null) =>
-    `<time datetime="${e(start)}">${e(start)}</time> – ${end ? `<time datetime="${e(end)}">${e(end)}</time>` : t.present}`;
+    `<time datetime="${e(start)}">${e(start)}</time> – ${end ? `<time datetime="${e(end)}">${e(end)}</time>` : ONGOING[lang]}`;
   const section = (accent: Section, title: string, body: string) =>
     `<section style="--accent:var(--${accent})"><h2>${title}</h2>${body}</section>`;
 
   const career = resume.career
     .map(
       (c) => `<article><h3>${l(c.role)} · ${e(c.org)}</h3>
-<p class="meta">${range(c.start, c.end)} · ${e(c.location)}</p>
+<p class="meta">${range(c.start, c.end)}${c.location ? ` · ${e(c.location)}` : ""}</p>
 <p>${l(c.fact)}</p>
 ${c.achievements.length ? `<ul>${c.achievements.map((a) => `<li>${l(a)}</li>`).join("")}</ul>` : ""}
 <p class="stack">${c.stack.map(e).join(" · ")}</p></article>`,
@@ -86,7 +87,7 @@ ${c.achievements.length ? `<ul>${c.achievements.map((a) => `<li>${l(a)}</li>`).j
   const studies = resume.studies
     .map(
       (s) => `<article><h3>${l(s.degree)} · ${e(s.school)}</h3>
-<p class="meta">${range(s.start, s.end)} · ${e(s.location)}</p>
+<p class="meta">${range(s.start, s.end)}${s.location ? ` · ${e(s.location)}` : ""}</p>
 <p>${l(s.fact)}</p></article>`,
     )
     .join("\n");
@@ -127,6 +128,7 @@ ${h.personalBest ? `<p class="meta">${t.best}: ${e(h.personalBest)}</p>` : ""}</
 <a href="mailto:${e(person.email)}">${e(person.email)}</a>
 <a href="${e(person.links.github)}">GitHub</a>
 <a href="${e(person.links.linkedin)}">LinkedIn</a>
+${person.cvPdf ? `<a href="${base}${e(person.cvPdf)}" download>${t.cv}</a>` : ""}
 <a class="play" href="${base}">${t.play}</a>
 <a href="${base}${resumePath(other)}" hreflang="${other}" lang="${other}">${t.other}</a>
 </nav>

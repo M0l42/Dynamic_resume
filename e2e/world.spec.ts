@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { focus, mode, nearby, openWorld } from "./helpers";
+import { climbWithHints, focus, goToCar, goToWall, holdUntil, mode, nearby, openWorld } from "./helpers";
 
 test("boots into walk mode with identity and exits visible", async ({ page }) => {
   await openWorld(page);
@@ -10,20 +10,19 @@ test("boots into walk mode with identity and exits visible", async ({ page }) =>
   // The spawn hint fades after the first move (D8).
   const hint = page.locator(".prompt").first();
   await expect(hint).toHaveCSS("opacity", "1");
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(400);
-  await page.keyboard.up("KeyW");
-  await expect(hint).toHaveCSS("opacity", "0");
+  const hintGone = async () => (await hint.evaluate((el) => getComputedStyle(el).opacity)) === "0";
+  expect(await holdUntil(page, "KeyW", hintGone)).toBe(true);
 });
 
 test("the parked car settles on its wheels instead of exploding (ecctrl NaN regression)", async ({ page }) => {
   await openWorld(page);
   await page.waitForTimeout(1500);
   const [x, y, z] = await page.evaluate(() => window.__game.carPosition()!);
+  const [px, , pz] = await page.evaluate(() => window.__game.carPark());
   // ecctrl 2.0.2 divides by a zero gravity magnitude on the first frame if wheels mount
   // with the vehicle; the car then turns to NaN. See Car.tsx (wheelsReady).
   for (const v of [x, y, z]) expect(Number.isFinite(v)).toBe(true);
-  expect(Math.hypot(x + 8, z)).toBeLessThan(0.5); // still in its parking spot
+  expect(Math.hypot(x - px, z - pz)).toBeLessThan(0.5); // still in its parking spot
   expect(y).toBeGreaterThan(0.3); // not sunk through the ground
 });
 
@@ -32,20 +31,20 @@ test("walking uses tank controls: A/D turn in place, W moves along the heading",
   const yaw0 = await page.evaluate(() => window.__game.walkYaw());
   const [x0, , z0] = await focus(page);
 
-  await page.keyboard.down("KeyA");
-  await page.waitForTimeout(700);
-  await page.keyboard.up("KeyA");
-  const yaw1 = await page.evaluate(() => window.__game.walkYaw());
-  expect(yaw1).toBeGreaterThan(yaw0 + 0.5); // turned left
+  const walkYaw = () => page.evaluate(() => window.__game.walkYaw());
+  expect(await holdUntil(page, "KeyA", async () => (await walkYaw()) > yaw0 + 0.5)).toBe(true); // turned left
+  const yaw1 = await walkYaw();
   const [x1, , z1] = await focus(page);
   expect(Math.hypot(x1 - x0, z1 - z0)).toBeLessThan(0.3); // ...without strafing sideways
 
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(800);
-  await page.keyboard.up("KeyW");
+  const heading = { x: -Math.sin(yaw1), z: -Math.cos(yaw1) };
+  const alongHeading = async () => {
+    const [x, , z] = await focus(page);
+    return (x - x1) * heading.x + (z - z1) * heading.z;
+  };
+  expect(await holdUntil(page, "KeyW", async () => (await alongHeading()) > 1.5)).toBe(true);
   const [x2, , z2] = await focus(page);
   const moved = { x: x2 - x1, z: z2 - z1 };
-  const heading = { x: -Math.sin(yaw1), z: -Math.cos(yaw1) };
   const along = moved.x * heading.x + moved.z * heading.z;
   expect(along).toBeGreaterThan(1); // walked forward along the new heading
   expect(Math.abs(moved.x * heading.z - moved.z * heading.x)).toBeLessThan(along * 0.3);
@@ -53,7 +52,7 @@ test("walking uses tank controls: A/D turn in place, W moves along the heading",
 
 test("hard turns at full throttle don't roll the car over", async ({ page }) => {
   await openWorld(page);
-  await page.evaluate(() => window.__game.teleport(-8, 1.5, 2.6));
+  await goToCar(page);
   await expect.poll(() => nearby(page)).toBe("car");
   await page.keyboard.press("KeyE");
   await expect.poll(() => mode(page)).toBe("drive");
@@ -79,7 +78,7 @@ test("hard turns at full throttle don't roll the car over", async ({ page }) => 
 
 test("R re-parks the car upright", async ({ page }) => {
   await openWorld(page);
-  await page.evaluate(() => window.__game.teleport(-8, 1.5, 2.6));
+  await goToCar(page);
   await expect.poll(() => nearby(page)).toBe("car");
   await page.keyboard.press("KeyE");
   await expect.poll(() => mode(page)).toBe("drive");
@@ -89,26 +88,26 @@ test("R re-parks the car upright", async ({ page }) => {
   await page.keyboard.press("KeyR");
   await page.waitForTimeout(2000);
   const [x, y, z] = await page.evaluate(() => window.__game.carPosition()!);
-  expect(Math.hypot(x + 8, z)).toBeLessThan(0.5);
+  const [px, , pz] = await page.evaluate(() => window.__game.carPark());
+  expect(Math.hypot(x - px, z - pz)).toBeLessThan(0.5);
   expect(y).toBeGreaterThan(0.3);
   expect(await page.evaluate(() => window.__game.carUp())).toBeGreaterThan(0.95);
 });
 
 test("walk to the car, drive it, and step out beside it", async ({ page }) => {
   await openWorld(page);
-  await page.evaluate(() => window.__game.teleport(-8, 1.5, 2.6));
+  await goToCar(page);
   await expect.poll(() => nearby(page)).toBe("car");
   await expect(page.locator(".prompt", { hasText: "Drive" })).toBeVisible();
 
   await page.keyboard.press("KeyE");
   await expect.poll(() => mode(page)).toBe("drive");
   const start = await page.evaluate(() => window.__game.carPosition()!);
-
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(2000);
-  await page.keyboard.up("KeyW");
-  const end = await page.evaluate(() => window.__game.carPosition()!);
-  expect(Math.hypot(end[0] - start[0], end[2] - start[2])).toBeGreaterThan(1.5);
+  const driven = async () => {
+    const end = await page.evaluate(() => window.__game.carPosition()!);
+    return Math.hypot(end[0] - start[0], end[2] - start[2]);
+  };
+  expect(await holdUntil(page, "KeyW", async () => (await driven()) > 3)).toBe(true);
 
   await page.keyboard.press("Escape");
   await expect.poll(() => mode(page)).toBe("walk");
@@ -122,17 +121,42 @@ test("walk to the car, drive it, and step out beside it", async ({ page }) => {
     .toBeLessThan(4);
 });
 
+test("stepping out with W still held leaves the car parked (setMovement merge bug)", async ({ page }) => {
+  await openWorld(page);
+  await goToCar(page);
+  await expect.poll(() => nearby(page)).toBe("car");
+  await page.keyboard.press("KeyE");
+  await expect.poll(() => mode(page)).toBe("drive");
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Escape"); // exit while W is still down
+  await expect.poll(() => mode(page)).toBe("walk");
+  // The car coasts to a stop under its parking brake and stays put while W is still held.
+  // With the bug it keeps "pressing" forward and drives off, so it never settles.
+  const drift = async (ms: number) => {
+    const a = await page.evaluate(() => window.__game.carPosition()!);
+    await page.waitForTimeout(ms);
+    const b = await page.evaluate(() => window.__game.carPosition()!);
+    return Math.hypot(b[0] - a[0], b[2] - a[2]);
+  };
+  await expect.poll(() => drift(400), { timeout: 10_000 }).toBeLessThan(0.05);
+  expect(await drift(1500)).toBeLessThan(0.1);
+  await page.keyboard.up("KeyW");
+});
+
 test("climb the wall to the top and stand on the ledge", async ({ page }) => {
   await openWorld(page);
-  await page.evaluate(() => window.__game.teleport(0, 1.5, -15));
-  await expect.poll(() => nearby(page)).toBe("wall");
+  await goToWall(page);
+  await expect.poll(() => nearby(page)).toBe("pitch:wall");
   await page.keyboard.press("KeyE");
   await expect.poll(() => mode(page)).toBe("climb");
 
-  for (let i = 0; i < 12 && (await mode(page)) === "climb"; i++) {
-    await page.keyboard.press("ArrowUp");
-    await page.waitForTimeout(120);
-  }
+  // Spamming Up doesn't top the wall: the route has a traverse.
+  for (let i = 0; i < 15; i++) await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(800);
+  expect(await mode(page)).toBe("climb");
+  // Playing it properly (with ← →) does. Presses come fast; each must count.
+  await climbWithHints(page);
   await expect.poll(() => mode(page), { timeout: 5_000 }).toBe("walk");
   // On the ledge (top ≈ 8 m), not back at the base. Polled: the walker reports its
   // position from its first frame after mounting.
@@ -141,15 +165,81 @@ test("climb the wall to the top and stand on the ledge", async ({ page }) => {
   expect((await focus(page))[1]).toBeGreaterThan(7.5); // and it stays there
 });
 
+test("full ascent: bouldering wall to the shelf, then around the mountain to the summit", async ({ page }) => {
+  test.setTimeout(150_000);
+  await openWorld(page);
+  await goToWall(page);
+  await expect.poll(() => nearby(page)).toBe("pitch:wall");
+  await page.keyboard.press("KeyE");
+  await climbWithHints(page);
+  await expect.poll(() => mode(page), { timeout: 5_000 }).toBe("walk");
+  await expect.poll(async () => (await focus(page))[1]).toBeGreaterThan(7.5); // on the shelf
+
+  // Walk across the shelf to the start of the mountain route.
+  const base = (await page.evaluate(() => window.__game.pitchBase("mountain")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y, z), base);
+  await expect.poll(() => nearby(page)).toBe("pitch:mountain");
+  await page.keyboard.press("KeyE");
+  await expect.poll(() => mode(page)).toBe("climb");
+  await climbWithHints(page, 400);
+  await expect.poll(() => mode(page), { timeout: 5_000 }).toBe("walk");
+  await expect.poll(async () => (await focus(page))[1]).toBeGreaterThan(43); // the summit
+});
+
+for (const id of ["boulder-slab", "boulder-overhang"]) {
+  test(`the practice boulder ${id} by the trail can be climbed, and you stand on top`, async ({ page }) => {
+    await openWorld(page);
+    const base = (await page.evaluate((id) => window.__game.pitchBase(id), id))!;
+    const top = (await page.evaluate((id) => window.__game.pitchTop(id), id))!;
+    await page.evaluate(([x, y, z]) => window.__game.teleport(x, y, z), base);
+    await expect.poll(() => nearby(page)).toBe(`pitch:${id}`);
+    await page.keyboard.press("KeyE");
+    await climbWithHints(page, 40);
+    await expect.poll(() => mode(page), { timeout: 5_000 }).toBe("walk");
+    // Standing on the boulder's flat top (it holds the walker, not a fall to the ground).
+    await page.waitForTimeout(800);
+    const [x, y, z] = await focus(page);
+    expect(y).toBeGreaterThan(top[1] - 1.5);
+    expect(Math.hypot(x - top[0], z - top[2])).toBeLessThan(1.5);
+  });
+}
+
+test("totems and signs are solid: walking into them stops you", async ({ page }) => {
+  await openWorld(page);
+  // The trail totem stands at (-3.8, -16), square to the path; walk north into it (heading 0).
+  await page.evaluate(() => window.__game.teleport(-3.8, 1.5, -12));
+  await holdUntil(page, "KeyW", async () => false, 2_500);
+  expect((await focus(page))[2]).toBeGreaterThan(-16);
+  // The bouldering sign by the trail: its board runs north-south, walk into its end.
+  const sign = (await page.evaluate(() => window.__game.exhibit("bouldering")))!;
+  await page.evaluate(([x, z]) => window.__game.teleport(x, 1.5, z + 4), [sign[0], sign[2]] as const);
+  await holdUntil(page, "KeyW", async () => false, 2_500);
+  expect((await focus(page))[2]).toBeGreaterThan(sign[2]);
+});
+
+test("the mountain can't be walked up: its faces only give way to climbing", async ({ page }) => {
+  await openWorld(page);
+  // Beside the wall, facing the cliff band (heading 0 = north, into the mountain).
+  await page.evaluate(() => window.__game.teleport(12, 1.5, -34));
+  await holdUntil(page, "KeyW", async () => false, 4_000);
+  // The scree at the cliff's foot is walkable (up to ~2.8 m), the cliff above it isn't.
+  expect((await focus(page))[1]).toBeLessThan(5);
+  // From the shelf, into the upper mountain (even its "easy" slabs need climbing).
+  const base = (await page.evaluate(() => window.__game.pitchBase("mountain")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x + 6, y, z), base);
+  await holdUntil(page, "KeyW", async () => false, 4_000);
+  expect((await focus(page))[1]).toBeLessThan(11);
+});
+
 test("Escape drops off the wall back to its base", async ({ page }) => {
   await openWorld(page);
-  await page.evaluate(() => window.__game.teleport(0, 1.5, -15));
-  await expect.poll(() => nearby(page)).toBe("wall");
+  await goToWall(page);
+  await expect.poll(() => nearby(page)).toBe("pitch:wall");
   await page.keyboard.press("KeyE");
   await expect.poll(() => mode(page)).toBe("climb");
   await page.keyboard.press("Escape");
   await expect.poll(() => mode(page)).toBe("walk");
-  await expect.poll(async () => (await focus(page))[2]).toBeGreaterThan(-17);
+  await expect.poll(async () => (await focus(page))[2]).toBeGreaterThan(-61);
   expect((await focus(page))[1]).toBeLessThan(3);
 });
 
@@ -166,12 +256,19 @@ test("shadows follow the player far from spawn", async ({ page }) => {
     .toBeLessThan(1);
 });
 
-test("stays within the draw-call budget at spawn", async ({ page }) => {
+test("stays within the draw-call budget at spawn and around the ring (12A)", async ({ page }) => {
   await openWorld(page);
+  const drawCalls = () => page.evaluate(() => window.__game.drawCalls());
   await page.waitForTimeout(500);
-  const calls = await page.evaluate(() => window.__game.drawCalls());
-  expect(calls).toBeGreaterThan(0);
-  expect(calls).toBeLessThanOrEqual(150);
+  expect(await drawCalls()).toBeGreaterThan(0);
+  expect(await drawCalls()).toBeLessThanOrEqual(150);
+  // Busiest stretches: Marseille, Cenareo City, the workshop.
+  for (const deg of [30, 125, -40]) {
+    const t = (deg * Math.PI) / 180;
+    await page.evaluate(([x, z]) => window.__game.teleport(x, 1.5, z), [-80 * Math.sin(t), -80 + 80 * Math.cos(t)] as [number, number]);
+    await page.waitForTimeout(800);
+    expect(await drawCalls(), `draw calls at ${deg}°`).toBeLessThanOrEqual(150);
+  }
 });
 
 test("the text resume renders in both languages", async ({ page }) => {

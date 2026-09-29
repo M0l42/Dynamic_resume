@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { isTouchDevice } from "../core/input";
-import { markModeSeen, useGame } from "../core/store";
+import { markModeSeen, nearbyExhibitId, nearbyPitchId, useGame } from "../core/store";
+import { pitchById } from "../world/pitches";
+import { exhibitById } from "../world/plan";
 import { climbClock, climbSeconds } from "../controllers/Climber";
 import { STRINGS } from "./strings";
 
@@ -28,7 +30,18 @@ export function Prompts() {
 
   let context: React.ReactNode = null;
   if (mode.kind === "walk" && nearby) {
-    const label = nearby === "car" ? t.drive : t.climb;
+    const exhibit = exhibitById.get(nearbyExhibitId(nearby) ?? "");
+    const title = exhibit && (typeof exhibit.title === "string" ? exhibit.title : exhibit.title[lang]);
+    // Secrets keep their name until opened: the prompt only says there's something here.
+    const pitch = pitchById.get(nearbyPitchId(nearby) ?? "");
+    const label =
+      nearby === "car"
+        ? t.drive
+        : pitch
+          ? `${t.climb} · ${pitch.label[lang]}`
+          : exhibit?.kind === "secret"
+            ? `${t.inspect} · ?`
+            : `${t.read} · ${title}`;
     context = touch ? label : <><kbd>E</kbd> {label}</>;
   }
 

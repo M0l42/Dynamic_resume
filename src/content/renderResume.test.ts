@@ -29,6 +29,13 @@ describe("renderResume", () => {
     expect(html).not.toMatch(/href="\/(resume|fr)\//);
   });
 
+  it("links the CV PDF under the base path when one is set", () => {
+    const html = renderResume({ ...resume, person: { ...resume.person, cvPdf: "CV.pdf" } }, "fr", "/x/");
+    expect(html).toContain('href="/x/CV.pdf" download');
+    const none = renderResume({ ...resume, person: { ...resume.person, cvPdf: undefined } }, "en", "/x/");
+    expect(none).not.toContain(".pdf");
+  });
+
   it("ships no JavaScript", () => {
     expect(renderResume(resume, "en", "/")).not.toMatch(/<script/i);
   });

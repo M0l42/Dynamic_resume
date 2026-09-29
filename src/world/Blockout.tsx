@@ -1,0 +1,218 @@
+import { useLayoutEffect, useRef } from "react";
+import { Matrix4, type InstancedMesh } from "three";
+import { formatRange } from "../content/format";
+import { useGame } from "../core/store";
+import { GATE_FONT, fitFontSize, gateWidth } from "./fitText";
+import { PALETTE } from "./Environment";
+import { Label } from "./Label";
+import { MountainMesh } from "./MountainMesh";
+import { PLAN } from "./plan";
+import { hillCenter } from "./hills";
+import { BuildingMesh, Installations, ScreenClock, Totems } from "./Buildings";
+import { Decor } from "./Decor";
+import { DistanceCull } from "./DistanceCull";
+
+/** Signs are unreadable (and fogged) past these distances: don't pay draw calls for them. */
+const SIGN_VISIBLE = 70;
+const TEXT_VISIBLE = 40;
+import { SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./worldPlan";
+
+/**
+ * M1 blockout visuals: plaza, roads, towns, workshop, mountain, and labeled signs.
+ * Visual only; collisions live in CoreColliders (2A). Final art replaces this per zone (M2+).
+ */
+
+const ROAD_COLOR = { career: "#B9A58C", workshop: "#A89A8A", hobby: "#9C8F7E", plaza: "#CDBFA8" } as const;
+
+/** The loop road around the mountain (a flat ring), plus the trail up to the wall. */
+function Roads() {
+  const { ring, trail } = PLAN;
+  const [cx, , cz] = ring.center;
+  const trailLength = Math.abs(trail.to[1] - trail.from[1]);
+  return (
+    <>
+      <mesh rotation-x={-Math.PI / 2} position={[cx, 0.02, cz]} receiveShadow name="ring-road">
+        <ringGeometry args={[ring.radius - ring.width / 2, ring.radius + ring.width / 2, 160, 1]} />
+        <meshStandardMaterial color={ROAD_COLOR.career} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[trail.from[0], 0.025, (trail.from[1] + trail.to[1]) / 2]} receiveShadow>
+        <planeGeometry args={[trail.width, trailLength]} />
+        <meshStandardMaterial color={ROAD_COLOR.hobby} />
+      </mesh>
+    </>
+  );
+}
+
+
+function titleOf(e: ExhibitSpot, lang: "en" | "fr") {
+  return typeof e.title === "string" ? e.title : e.title[lang];
+}
+
+/** Sign text width (m): the board is 3.4 m wide with a small margin. */
+const SIGN_TEXT_WIDTH = 3.1;
+
+/**
+ * Exhibit sign (D5): name, then job title or degree, then dates ("ongoing" when current).
+ * Full content opens as an HTML panel. Text shrinks to fit, then wraps (M1 feedback).
+ */
+function ExhibitSign({ e }: { e: ExhibitSpot }) {
+  const lang = useGame((s) => s.lang);
+  const accent = { career: PALETTE.career, workshop: PALETTE.workshop, hobby: PALETTE.hobby }[e.zone];
+  const title = titleOf(e, lang);
+  const role = e.role?.[lang];
+  const dates = e.dates && formatRange(e.dates.start, e.dates.end, lang);
+  const boardHeight = signBoardHeight(e);
+  return (
+    <DistanceCull radius={SIGN_VISIBLE} position={e.position} rotation-y={e.facing} name={`sign-${e.id}`}>
+      <mesh position={[0, 0.7, 0]} castShadow>
+        <boxGeometry args={[0.12, 1.4, 0.12]} />
+        <meshStandardMaterial color="#6B5344" flatShading />
+      </mesh>
+      <group position={[0, 1.4 + boardHeight / 2, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[3.4, boardHeight, 0.1]} />
+          <meshStandardMaterial color={accent} flatShading />
+        </mesh>
+        <DistanceCull radius={TEXT_VISIBLE}>
+        <Label
+          position={[0, boardHeight / 2 - 0.26, 0.06]}
+          fontSize={fitFontSize(title, SIGN_TEXT_WIDTH, 0.3)}
+          maxWidth={SIGN_TEXT_WIDTH}
+          textAlign="center"
+        >
+          {title}
+        </Label>
+        {role && (
+          <Label
+            position={[0, 0, 0.06]}
+            fontSize={fitFontSize(role, SIGN_TEXT_WIDTH, 0.19, 0.14)}
+            maxWidth={SIGN_TEXT_WIDTH}
+            textAlign="center"
+            lineHeight={1.1}
+          >
+            {role}
+          </Label>
+        )}
+        {dates && (
+          <Label mono position={[0, -boardHeight / 2 + 0.2, 0.06]} fontSize={0.15}>
+            {dates}
+          </Label>
+        )}
+        </DistanceCull>
+      </group>
+    </DistanceCull>
+  );
+}
+
+/** Plaza signpost: one labeled arm per zone, pointing down its road. */
+function Signpost() {
+  const lang = useGame((s) => s.lang);
+  const arms = [
+    { label: { en: "Career", fr: "Parcours" }, yaw: Math.PI, y: 3.0, color: PALETTE.career }, // west
+    { label: { en: "Workshop", fr: "Atelier" }, yaw: 0, y: 2.55, color: PALETTE.workshop }, // east
+    { label: { en: "Hobbies", fr: "Loisirs" }, yaw: Math.PI / 2, y: 2.1, color: PALETTE.hobby }, // north
+  ];
+  return (
+    // In the plaza, just north of the ring road that runs through it.
+    <group position={SIGNPOST_POSITION} name="signpost">
+      <mesh position={[0, 1.7, 0]} castShadow>
+        <cylinderGeometry args={[0.1, 0.12, 3.4, 6]} />
+        <meshStandardMaterial color="#6B5344" flatShading />
+      </mesh>
+      {arms.map((a) => (
+        <group key={a.label.en} position={[0, a.y, 0]} rotation-y={a.yaw}>
+          <mesh position={[1.05, 0, 0]} castShadow>
+            <boxGeometry args={[2, 0.38, 0.08]} />
+            <meshStandardMaterial color={a.color} flatShading />
+          </mesh>
+          {/* Both faces, so the label reads from either side of the plaza. */}
+          <Label position={[1.05, 0, 0.05]} fontSize={0.24}>{a.label[lang]}</Label>
+          <Label position={[1.05, 0, -0.05]} rotation-y={Math.PI} fontSize={0.24}>{a.label[lang]}</Label>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function TownGate({ name, position, yaw }: { name: string; position: [number, number, number]; yaw: number }) {
+  const w = gateWidth(name); // long names get a wider board instead of spilling off it
+  return (
+    // Faces back along the road, toward travelers coming from spawn.
+    <group position={position} rotation-y={yaw}>
+      {[-(w / 2 - 0.3), w / 2 - 0.3].map((x) => (
+        <mesh key={x} position={[x, 1.6, 0]} castShadow>
+          <boxGeometry args={[0.2, 3.2, 0.2]} />
+          <meshStandardMaterial color="#6B5344" flatShading />
+        </mesh>
+      ))}
+      <mesh position={[0, 3.3, 0]} castShadow>
+        <boxGeometry args={[w, 0.7, 0.14]} />
+        <meshStandardMaterial color={PALETTE.career} flatShading />
+      </mesh>
+      <Label position={[0, 3.3, 0.09]} fontSize={fitFontSize(name, w - 0.4, GATE_FONT)} maxWidth={w - 0.3} textAlign="center">
+        {name}
+      </Label>
+    </group>
+  );
+}
+
+/** All hills in one instanced draw call; they receive shadows but cast none (low, gentle caps). */
+function Hills() {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const m = new Matrix4();
+    PLAN.hills.forEach((h, i) => {
+      const [x, y, z] = hillCenter(h);
+      mesh.setMatrixAt(i, m.makeScale(h.radius, h.radius, h.radius).setPosition(x, y, z));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, []);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, PLAN.hills.length]} receiveShadow>
+      <sphereGeometry args={[1, 18, 12]} />
+      <meshStandardMaterial color={PALETTE.terrain} flatShading />
+    </instancedMesh>
+  );
+}
+
+export function Blockout() {
+  return (
+    <>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow name="ground">
+        <circleGeometry args={[240, 64]} />
+        <meshStandardMaterial color={PALETTE.terrain} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]} receiveShadow>
+        <circleGeometry args={[PLAN.plazaRadius, 32]} />
+        <meshStandardMaterial color={ROAD_COLOR.plaza} />
+      </mesh>
+      <Roads />
+      <Hills />
+      {PLAN.towns.map((t) => (
+        <group key={t.id} name={`town-${t.id}`}>
+          <TownGate name={t.name} position={t.gate.position} yaw={t.gate.yaw} />
+          {t.buildings.map((b) => (
+            <BuildingMesh key={b.exhibitId} b={b} />
+          ))}
+        </group>
+      ))}
+      {PLAN.workshop.map((b) => (
+        <BuildingMesh key={b.exhibitId} b={b} />
+      ))}
+      {PLAN.exhibits
+        .filter((e) => e.kind !== "secret") // secrets have no sign: that's the point
+        .map((e) => (
+          <ExhibitSign key={e.id} e={e} />
+        ))}
+      <Decor />
+      <Totems totems={PLAN.totems} />
+      <Installations installations={PLAN.installations} />
+      <ScreenClock />
+      <MountainMesh />
+      <Signpost />
+    </>
+  );
+}

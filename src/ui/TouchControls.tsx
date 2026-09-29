@@ -17,7 +17,9 @@ export function TouchControls() {
       <div className="touch">
         <div className="touch-left"><Joystick id={TOUCH.move} /></div>
         <div className="touch-right">
-          {nearby && <VirtualButton id={TOUCH.action} label={nearby === "car" ? t.drive : t.climb} />}
+          {nearby && (
+            <VirtualButton id={TOUCH.action} label={nearby === "car" ? t.drive : nearby.startsWith("pitch:") ? t.climb : t.read} />
+          )}
         </div>
       </div>
     );

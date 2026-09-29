@@ -3,18 +3,23 @@ import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import { useGame } from "./core/store";
-import { movementOf } from "./core/modeMachine";
+import { movementOf, pitchOf } from "./core/modeMachine";
+import { pitchById } from "./world/pitches";
 import { url } from "./core/url";
 import { resumePath } from "./content/renderResume";
 import { Walker } from "./controllers/Walker";
 import { Car } from "./controllers/Car";
 import { Climber } from "./controllers/Climber";
 import { Environment } from "./world/Environment";
-import { Graybox } from "./world/Graybox";
+import { Blockout } from "./world/Blockout";
+import { CoreColliders } from "./world/CoreColliders";
 import { FollowCamera } from "./world/FollowCamera";
 import { InputRouter } from "./world/InputRouter";
 import { DrawCallProbe } from "./world/DrawCallProbe";
 import { FpsCap, readFpsCap } from "./world/FpsCap";
+import { ContextLossGuard } from "./world/ContextLossGuard";
+import { ContextLostCard } from "./ui/ContextLostCard";
+import { ExhibitHost } from "./exhibits/ExhibitHost";
 
 const fpsCap = readFpsCap();
 import { Hud } from "./ui/Hud";
@@ -27,12 +32,13 @@ import { useQuality } from "./core/quality";
 function Player() {
   const mode = useGame((s) => s.mode);
   const movement = movementOf(mode);
+  const pitch = pitchById.get(pitchOf(mode) ?? "");
   const inExhibit = mode.kind === "exhibit";
   return (
     <>
       <Car driving={movement === "drive" && !inExhibit} />
       {movement === "walk" && <Walker active={!inExhibit} />}
-      {movement === "climb" && <Climber />}
+      {movement === "climb" && pitch && <Climber key={pitch.id} pitch={pitch} />}
     </>
   );
 }
@@ -50,6 +56,7 @@ function ShellHandoff() {
 
 export function App() {
   const lang = useGame((s) => s.lang);
+  const contextLost = useGame((s) => s.contextLost);
   const { dpr, shadows, onDecline, onIncline } = useQuality();
   const t = STRINGS[lang];
   return (
@@ -65,11 +72,13 @@ export function App() {
         role="img"
       >
         {fpsCap && <FpsCap fps={fpsCap} />}
+        <ContextLossGuard />
         <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} />
         <Suspense fallback={null}>
           <Environment />
-          <Physics>
-            <Graybox />
+          <Physics paused={contextLost}>
+            <CoreColliders />
+            <Blockout />
             <Player />
           </Physics>
           <FollowCamera />
@@ -80,6 +89,8 @@ export function App() {
       </Canvas>
       <Prompts />
       <TouchControls />
+      <ExhibitHost />
+      <ContextLostCard />
     </>
   );
 }

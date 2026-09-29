@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Ecctrl, type EcctrlHandle } from "ecctrl";
 import { Vector3 } from "three";
@@ -8,8 +8,17 @@ import { useGame } from "../core/store";
 import { resolveWalkerSpawn, resolveWalkerYaw } from "./anchors";
 
 /** Turn speed for A/D (rad/s); running turns a little faster so it doesn't feel sluggish. */
-const TURN_SPEED = 2.4;
-const RUN_TURN_SPEED = 3.0;
+const TURN_SPEED = 2.6;
+const RUN_TURN_SPEED = 3.2;
+/** m/s. Tuned up after playtesting: 3.2 felt like wading through a world this size. */
+const WALK_SPEED = 5.5;
+const RUN_SPEED = 9;
+/**
+ * ecctrl's setMovement() only overwrites the keys it's given, so "stop" must be spelled
+ * out in full. setMovement({}) left `forward` held and the character kept walking while
+ * a panel was open.
+ */
+const IDLE = { forward: false, backward: false, leftward: false, rightward: false, run: false, jump: false, joystick: { x: 0, y: 0 } };
 const heading = new Vector3();
 
 /**
@@ -21,12 +30,28 @@ const heading = new Vector3();
  */
 export function Walker({ active }: { active: boolean }) {
   const ref = useRef<EcctrlHandle>(null);
-  // Resolve spawn + bearing once per mount: the anchor belongs to the transition that mounted us.
-  const position = useMemo(() => {
-    const anchor = useGame.getState().takeAnchor();
-    bodies.walkYaw = resolveWalkerYaw(anchor, bodies.walkYaw);
-    return resolveWalkerSpawn(anchor);
-  }, []);
+  // Resolve spawn + bearing without consuming anything: if the world is still loading
+  // (e.g. sign fonts), React suspends and re-runs this render, and a consumed anchor or
+  // resume point would be gone the second time (the walker would reappear at spawn).
+  const [spawn] = useState(() => {
+    const anchor = useGame.getState().pendingAnchor;
+    const resume = anchor ? null : bodies.pendingResume;
+    return {
+      resume,
+      position: resolveWalkerSpawn(anchor, resume),
+      yaw: resolveWalkerYaw(anchor, bodies.walkYaw, resume),
+    };
+  });
+
+  // Consume once actually mounted.
+  useEffect(() => {
+    useGame.getState().takeAnchor();
+    bodies.walkYaw = spawn.yaw;
+    if (spawn.resume) {
+      bodies.pendingResume = null;
+      if (spawn.resume.exhibit) useGame.getState().dispatch({ type: "OPEN_EXHIBIT", id: spawn.resume.exhibit });
+    }
+  }, [spawn]);
 
   useFrame((_, delta) => {
     const handle = ref.current;
@@ -35,7 +60,12 @@ export function Walker({ active }: { active: boolean }) {
     bodies.focus.copy(handle.currPos);
 
     if (!active) {
-      handle.setMovement({});
+      // Reading a panel: stand still. Idle input alone isn't enough on devices with long
+      // frame hitches (the controller's springs integrate a huge step and the body creeps),
+      // so horizontal velocity is held at zero; gravity still applies.
+      handle.setMovement(IDLE);
+      const v = handle.body.linvel();
+      if (v.x !== 0 || v.z !== 0) handle.body.setLinvel({ x: 0, y: v.y, z: 0 }, true);
       return;
     }
     const stick = joystick(TOUCH.move);
@@ -47,20 +77,22 @@ export function Walker({ active }: { active: boolean }) {
 
     const forward = isDown(...KEYS.forward) || stick.y > 0.25;
     const backward = isDown(...KEYS.backward) || stick.y < -0.25;
-    handle.setMovement({ forward, backward, run, jump: isDown(...KEYS.jump) });
+    handle.setMovement({ ...IDLE, forward, backward, run, jump: isDown(...KEYS.jump) });
     if (forward || backward || turn !== 0) useGame.getState().markMoved();
   });
 
   return (
     <Ecctrl
       ref={ref}
-      position={position}
+      position={spawn.position}
       // The model faces its local +Z; heading 0 is -Z, hence the half turn.
-      rotation={[0, bodies.walkYaw + Math.PI, 0]}
+      rotation={[0, spawn.yaw + Math.PI, 0]}
       lockForward
       useCustomForward
-      maxWalkVel={3.2}
-      maxRunVel={6.5}
+      // 45°: the mountain's faces (slabs included, ~55°) need the climbing mechanic.
+      slopeMaxAngle={Math.PI / 4}
+      maxWalkVel={WALK_SPEED}
+      maxRunVel={RUN_SPEED}
       name="walker"
     >
       {/* Graybox avatar until the low-poly likeness (D15) exists. The dark visor marks "front". */}

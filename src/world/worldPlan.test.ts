@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import raw from "../content/resume.json" with { type: "json" };
+import { Resume } from "../content/schema";
+import { BILLBOARD, TOTEM_SIZE, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
+
+const resume = Resume.parse(raw);
+const plan = worldPlan(resume);
+
+const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const fromCenter = (p: WorldPlan, v: Vec3) => flat(v, p.ring.center);
+const allBuildings = (p: WorldPlan) => [...p.towns.flatMap((t) => t.buildings), ...p.workshop];
+/** Angle on the ring, θ = 0 at spawn (south), increasing clockwise; matches worldPlan.ringPoint. */
+const thetaOf = (p: WorldPlan, v: Vec3) => Math.atan2(-(v[0] - p.ring.center[0]), v[2] - p.ring.center[2]);
+
+function checkNoOverlaps(p: WorldPlan) {
+  const boxes = allBuildings(p).map((b) => b.box);
+  boxes.forEach((a: Box, i) =>
+    boxes.slice(i + 1).forEach((b) => {
+      expect(flat(a.center, b.center), `${a.center} vs ${b.center}`).toBeGreaterThan(boxRadius(a) + boxRadius(b) + 1);
+    }),
+  );
+  const roadHalf = p.ring.width / 2;
+  for (const b of boxes) {
+    // Clear of the road band and of the mountain.
+    expect(Math.abs(fromCenter(p, b.center) - p.ring.radius) - boxRadius(b)).toBeGreaterThan(roadHalf);
+    expect(fromCenter(p, b.center) - boxRadius(b)).toBeGreaterThan(p.mountain.radius);
+  }
+}
+
+describe("worldPlan: ring valley (real resume.json)", () => {
+  it("gives every career, study, place, project, hobby and secret exactly one exhibit", () => {
+    const expected = [
+      ...resume.career,
+      ...resume.career.flatMap((c) => c.places ?? []),
+      ...resume.studies,
+      ...resume.projects,
+      ...resume.hobbies,
+      ...(resume.secrets ?? []),
+    ]
+      .map((e) => e.id)
+      .sort();
+    expect(plan.placesDropped).toBe(false);
+    expect(exhibitIds(plan).sort()).toEqual(expected);
+  });
+
+  it("hides secrets well off the road, and places every one of them", () => {
+    const secrets = plan.exhibits.filter((e) => e.kind === "secret");
+    expect(secrets).toHaveLength(resume.secrets?.length ?? 0);
+    for (const s of secrets) {
+      const offRoad = Math.abs(fromCenter(plan, s.position) - plan.ring.radius) - plan.ring.width / 2;
+      expect(offRoad, `${s.id} is hidden`).toBeGreaterThan(SECRET_ROAD_CLEARANCE);
+      expect(flat(s.position, [0, 0, 0])).toBeGreaterThan(plan.plazaRadius + SECRET_ROAD_CLEARANCE);
+    }
+    // The one tied to Marseille hides near Marseille.
+    const marseille = plan.towns.find((t) => t.id === "marseille")!;
+    const arm = secrets.find((s) => s.id === "mind-controlled-arm")!;
+    expect(Math.abs(thetaOf(plan, arm.position) - marseille.theta)).toBeLessThan(0.6);
+  });
+
+  it("gives every building a style that faces the road, and dresses jobs with their places", () => {
+    for (const b of allBuildings(plan)) expect(["office", "shop", "cafe", "lab", "garage", "school", "tower", "chapel"]).toContain(b.style);
+    const cenareo = plan.towns.find((t) => t.id === "cenareo-city")!;
+    expect(cenareo.buildings.length).toBeGreaterThanOrEqual(8); // 2 jobs + 6 places
+  });
+
+  it("scatters trees and rocks clear of every path, building, sign, hill and each other", () => {
+    const trees = plan.props.filter((p) => p.kind === "tree");
+    expect(trees.length).toBeGreaterThan(60);
+    const roadHalf = plan.ring.width / 2;
+    for (const p of plan.props) {
+      expect(Math.abs(fromCenter(plan, p.position) - plan.ring.radius)).toBeGreaterThan(roadHalf + p.size);
+      expect(flat(p.position, [0, 0, 0])).toBeGreaterThan(plan.plazaRadius + p.size);
+      for (const b of plan.colliders) expect(flat(p.position, b.center)).toBeGreaterThan(boxRadius(b) + p.size);
+      for (const e of plan.exhibits) expect(flat(p.position, e.position)).toBeGreaterThan(e.radius + p.size);
+      for (const h of plan.hills) expect(flat(p.position, h.center)).toBeGreaterThan(h.radius + p.size);
+    }
+    plan.props.forEach((a, i) => plan.props.slice(i + 1).forEach((b) => expect(flat(a.position, b.position)).toBeGreaterThan(a.size + b.size)));
+  });
+
+  it("varies Cenareo City's screens: totems on some buildings, screens built into others", () => {
+    const last = plan.towns.at(-1)!;
+    const styles = last.buildings.map((b) => b.dooh);
+    expect(styles.every((d) => d !== undefined)).toBe(true);
+    expect(new Set(styles).size).toBeGreaterThan(1);
+    expect(styles.filter((d) => d === "totem").length).toBeLessThan(styles.length / 2);
+    // Other towns have no DOOH dressing.
+    for (const t of plan.towns.slice(0, -1)) expect(t.buildings.every((b) => b.dooh === undefined)).toBe(true);
+  });
+
+  it("puts DOOH totems elsewhere too, off the road and the trail, and solid", () => {
+    expect(plan.totems.length).toBeGreaterThanOrEqual(plan.towns.length + 1);
+    for (const t of plan.totems) {
+      expect(Math.abs(fromCenter(plan, t.center) - plan.ring.radius)).toBeGreaterThan(plan.ring.width / 2 + 0.5);
+      expect(Math.abs(t.center[0]) > plan.trail.width / 2 + 0.5 || t.center[2] > 0).toBe(true);
+      expect(plan.colliders).toContain(t);
+      for (const b of plan.colliders.filter((c) => !plan.totems.includes(c))) {
+        expect(flat(t.center, b.center)).toBeGreaterThan(boxRadius(b) + 0.6);
+      }
+    }
+  });
+
+  it("dresses most workshop buildings with screens, not all", () => {
+    const withScreens = plan.workshop.filter((b) => b.dooh !== undefined).length;
+    expect(withScreens).toBeGreaterThan(plan.workshop.length / 3);
+    expect(withScreens).toBeLessThan(plan.workshop.length);
+  });
+
+  it("places the ring screen and the billboard in Cenareo City, clear of roads and buildings", () => {
+    const kinds = plan.installations.map((i) => i.kind).sort();
+    expect(kinds).toEqual(["billboard", "ring"]);
+    const own = new Set(plan.installations.flatMap(installationColliders).map((b) => JSON.stringify(b)));
+    for (const i of plan.installations) {
+      const clearance = i.kind === "billboard" ? BILLBOARD.width / 2 : 2;
+      expect(Math.abs(fromCenter(plan, i.center) - plan.ring.radius)).toBeGreaterThan(plan.ring.width / 2 + clearance);
+      for (const b of plan.colliders.filter((b) => !own.has(JSON.stringify(b)))) {
+        expect(flat(i.center, b.center), `${i.kind} vs box at ${b.center}`).toBeGreaterThan(boxRadius(b) + clearance);
+      }
+      // Near Cenareo City: within its stretch of the ring.
+      const cenareo = plan.towns.at(-1)!;
+      const nearest = Math.min(...cenareo.buildings.map((b) => flat(i.center, b.box.center)));
+      expect(nearest).toBeLessThan(35);
+      // Solid where it touches the ground.
+      for (const c of installationColliders(i)) expect(plan.colliders).toContainEqual(c);
+    }
+  });
+
+  it("makes every totem solid, including the ones in front of buildings", () => {
+    const buildings = [...plan.towns.flatMap((t) => t.buildings), ...plan.workshop];
+    const totemBoxes = plan.colliders.filter((c) => c.size === TOTEM_SIZE || c.size.join() === TOTEM_SIZE.join());
+    const withTotem = buildings.filter((b) => b.dooh === "totem").length;
+    expect(totemBoxes.length).toBe(plan.totems.length + withTotem);
+  });
+
+  it("gives signs and gate posts colliders where they stand", () => {
+    for (const e of plan.exhibits.filter((e) => e.kind !== "secret")) {
+      const box = signCollider(e);
+      expect(flat(box.center, e.position)).toBeCloseTo(0, 5);
+      expect(box.size[1]).toBeGreaterThan(2); // up to the board's top: no walking under it
+    }
+    for (const t of plan.towns) {
+      const posts = gatePostColliders(t);
+      expect(posts).toHaveLength(2);
+      // The posts straddle the gate, far enough apart to walk between.
+      expect(flat(posts[0]!.center, posts[1]!.center)).toBeGreaterThan(3);
+      expect(flat(posts[0]!.center, t.gate.position) - flat(posts[1]!.center, t.gate.position)).toBeCloseTo(0, 5);
+    }
+  });
+
+  it("runs the career clockwise from spawn in date order (a timeline you can drive)", () => {
+    const starts = plan.towns.map((t) => {
+      const ids = new Set(t.buildings.map((b) => b.exhibitId));
+      return [...resume.career, ...resume.studies].filter((e) => ids.has(e.id)).map((e) => e.start).sort()[0]!;
+    });
+    expect(starts).toEqual([...starts].sort());
+    const thetas = plan.towns.map((t) => t.theta);
+    expect(thetas).toEqual([...thetas].sort((a, b) => a - b));
+    expect(thetas[0]).toBeGreaterThan(0); // west of spawn...
+    expect(thetas.at(-1)!).toBeLessThan(Math.PI * 1.25); // ...and done before the workshop's east arc
+    // The latest town sits on the far side of the mountain (a reveal, not a cluster by spawn).
+    expect(thetas.at(-1)!).toBeGreaterThan(Math.PI * 0.75);
+  });
+
+  it("puts the most recent town last, with the tallest buildings", () => {
+    const last = plan.towns.at(-1)!;
+    expect(last.buildings.map((b) => b.exhibitId)).toContain("cenareo");
+    expect(last.buildings.every((b) => b.tall)).toBe(true);
+  });
+
+  it("puts the workshop on the east arc, opposite the career", () => {
+    for (const b of plan.workshop) expect(thetaOf(plan, b.box.center)).toBeLessThan(0);
+  });
+
+  it("never overlaps buildings with each other, the road or the mountain", () => {
+    checkNoOverlaps(plan);
+  });
+
+  it("puts every sign beside a building, facing the reading spot on the road", () => {
+    const roadHalf = plan.ring.width / 2;
+    for (const e of plan.exhibits) {
+      const [fx, fz] = [Math.sin(e.facing), Math.cos(e.facing)];
+      const [dx, dz] = [e.approach[0] - e.position[0], e.approach[2] - e.position[2]];
+      const len = Math.hypot(dx, dz);
+      expect((fx * dx + fz * dz) / len, `${e.id} sign faces its reader`).toBeGreaterThan(0.9);
+      expect(len).toBeLessThan(e.radius); // standing at the approach spot shows the prompt
+      if (e.zone !== "hobby" && e.kind !== "secret") {
+        expect(Math.abs(fromCenter(plan, e.approach) - plan.ring.radius), `${e.id} approach on the road`).toBeLessThan(roadHalf);
+      }
+      for (const b of plan.colliders) expect(flat(e.position, b.center), `${e.id} not inside a building`).toBeGreaterThan(1);
+    }
+  });
+
+  it("keeps signs far enough apart that prompts never compete", () => {
+    plan.exhibits.forEach((a, i) =>
+      plan.exhibits.slice(i + 1).forEach((b) => {
+        expect(flat(a.position, b.position), `${a.id} vs ${b.id}`).toBeGreaterThan(a.radius + b.radius);
+      }),
+    );
+  });
+
+  it("keeps hills off the road, the plaza, the trail and away from buildings and signs", () => {
+    expect(plan.hills.length).toBeGreaterThan(5);
+    for (const h of plan.hills) {
+      expect(Math.abs(fromCenter(plan, h.center) - plan.ring.radius)).toBeGreaterThan(h.radius + plan.ring.width / 2);
+      expect(flat(h.center, [0, 0, 0])).toBeGreaterThan(plan.plazaRadius + h.radius);
+      for (const b of plan.colliders) expect(flat(h.center, b.center)).toBeGreaterThan(h.radius + boxRadius(b));
+      for (const s of plan.exhibits) expect(flat(h.center, s.position)).toBeGreaterThan(h.radius + s.radius);
+    }
+  });
+
+  it("keeps everything inside the car's reset radius", () => {
+    for (const b of plan.colliders) expect(fromCenter(plan, b.center) + boxRadius(b)).toBeLessThan(plan.worldRadius);
+    for (const h of plan.hills) expect(fromCenter(plan, h.center) + h.radius).toBeLessThan(plan.worldRadius);
+  });
+
+  it("scales: ten more jobs (with places) still fit, dropping places before anything overlaps", () => {
+    const big = structuredClone(resume);
+    big.career = [
+      ...resume.career,
+      ...Array.from({ length: 10 }, (_, i) => ({
+        ...resume.career[0]!,
+        id: `job-${i}`,
+        start: `20${10 + i}-01`,
+        places: resume.career[0]!.places?.map((pl) => ({ ...pl, id: `${pl.id}-${i}` })),
+      })),
+    ];
+    const p = worldPlan(big);
+    expect(p.placesDropped).toBe(true);
+    checkNoOverlaps(p);
+    const careerThetas = p.towns.flatMap((t) => t.buildings.map((b) => thetaOf(p, b.box.center)));
+    expect(Math.max(...careerThetas)).toBeLessThan(Math.PI * 1.25);
+  });
+});

@@ -1,74 +1,470 @@
 {
   "person": {
     "name": "Nathan Boukobza",
-    "role": { "en": "Software developer", "fr": "Développeur logiciel" },
-    "email": "you@example.com",
+    "role": {
+      "en": "Full-stack web developer · Django / Python",
+      "fr": "Développeur web full stack · Django / Python"
+    },
+    "email": "boukobza.nathan@gmail.com",
+    "cvPdf": "Nathan_Boukobza_CV.pdf",
     "links": {
-      "github": "https://github.com/TODO",
-      "linkedin": "https://www.linkedin.com/in/TODO"
+      "github": "https://github.com/M0l42",
+      "linkedin": "https://www.linkedin.com/in/nathan-boukobza-6030b166/"
     }
   },
   "towns": [
-    { "id": "school-town", "name": "TODO: school town" },
-    { "id": "cenareo-city", "name": "Cenareo City" }
+    {
+      "id": "marseille",
+      "name": "Marseille"
+    },
+    {
+      "id": "cenareo-city",
+      "name": "Cenareo City"
+    },
+    {
+      "id": "campus",
+      "name": "OpenClassrooms Campus"
+    }
   ],
   "career": [
     {
-      "id": "cenareo",
+      "id": "cenareo-tech-lead",
       "org": "Cenareo",
-      "role": { "en": "TODO: role", "fr": "TODO : poste" },
-      "start": "2021-01",
-      "end": null,
-      "location": "TODO: city",
+      "role": {
+        "en": "Technical Lead",
+        "fr": "Technical Lead"
+      },
+      "start": "2025-10",
+      "end": "2026-07",
+      "location": "Toulouse",
       "fact": {
-        "en": "TODO: one true sentence about your work on the DOOH player.",
-        "fr": "TODO : une phrase vraie sur ton travail sur le player DOOH."
+        "en": "Led a product squad of three developers on a SaaS digital-experience platform, while still shipping backend code daily.",
+        "fr": "Tech Lead d'une squad produit de trois développeurs sur une plateforme DXP SaaS, tout en continuant à coder côté backend au quotidien."
       },
       "achievements": [
-        { "en": "TODO: achievement", "fr": "TODO : réalisation" }
+        {
+          "en": "Owned production deployments and code reviews, and mentored three developers.",
+          "fr": "Responsable des mises en production et des revues de code, et mentorat de trois développeurs."
+        },
+        {
+          "en": "Helped diagnose a major server outage and restore service under pressure.",
+          "fr": "Participation au diagnostic d'une panne serveur majeure et à la restauration du service sous pression."
+        },
+        {
+          "en": "Took part in product technical decisions and system architecture with engineering leadership.",
+          "fr": "Implication dans les décisions techniques produit et l'architecture système avec la direction de l'ingénierie."
+        }
       ],
-      "stack": ["TODO"],
-      "townId": "cenareo-city"
+      "stack": [
+        "Django",
+        "Python",
+        "Software architecture",
+        "Code review"
+      ],
+      "townId": "cenareo-city",
+      "places": [
+        {
+          "id": "mentoring-cafe",
+          "style": "cafe",
+          "label": {
+            "en": "Mentoring Café",
+            "fr": "Café du mentorat"
+          },
+          "text": {
+            "en": "Mentored three developers and ran rigorous code reviews.",
+            "fr": "Mentorat de trois développeurs et revues de code rigoureuses."
+          }
+        },
+        {
+          "id": "incident-room",
+          "style": "office",
+          "label": {
+            "en": "Incident Room",
+            "fr": "Salle de crise"
+          },
+          "text": {
+            "en": "Helped diagnose a major server outage and restore service under pressure.",
+            "fr": "Participation au diagnostic d'une panne serveur majeure et à la restauration du service sous pression."
+          }
+        },
+        {
+          "id": "architecture-studio",
+          "style": "lab",
+          "label": {
+            "en": "Architecture Studio",
+            "fr": "Atelier d'architecture"
+          },
+          "text": {
+            "en": "Took part in product technical decisions and system architecture with engineering leadership.",
+            "fr": "Décisions techniques produit et architecture système aux côtés de la direction de l'ingénierie."
+          }
+        }
+      ]
+    },
+    {
+      "id": "cenareo",
+      "org": "Cenareo",
+      "role": {
+        "en": "Full-stack web developer",
+        "fr": "Développeur web full stack"
+      },
+      "start": "2022-12",
+      "end": "2026-07",
+      "location": "Toulouse",
+      "fact": {
+        "en": "Built backend features for a multi-tenant SaaS platform that runs large fleets of digital-signage screens.",
+        "fr": "Conception de fonctionnalités backend pour une plateforme SaaS multi-tenant qui pilote de vastes parcs d'écrans."
+      },
+      "achievements": [
+        {
+          "en": "Designed complex SaaS features: a notification system and unified content creation.",
+          "fr": "Conception de fonctionnalités SaaS complexes : système de notifications, unification de la création de contenu."
+        },
+        {
+          "en": "Hardened platform security (2FA, anti-bruteforce) and ran post-incident forensic analyses.",
+          "fr": "Renforcement de la sécurité de la plateforme (2FA, anti-bruteforce) et analyses forensiques post-incident."
+        },
+        {
+          "en": "Optimized network caching and maintained GitLab CI/CD pipelines for reliable deployments.",
+          "fr": "Optimisation du cache réseau et maintenance des pipelines CI/CD GitLab pour fiabiliser les déploiements."
+        }
+      ],
+      "stack": [
+        "Django",
+        "Python",
+        "PostgreSQL",
+        "Redis",
+        "Celery",
+        "GitLab CI/CD"
+      ],
+      "townId": "cenareo-city",
+      "places": [
+        {
+          "id": "screen-control-room",
+          "style": "tower",
+          "label": {
+            "en": "Screen Control Room",
+            "fr": "Salle de contrôle des écrans"
+          },
+          "text": {
+            "en": "Improved the admin tools of a multi-tenant platform, so power users can fully run large fleets of screens on their own.",
+            "fr": "Amélioration des outils d'administration multi-tenant : les utilisateurs avancés gèrent seuls de vastes parcs d'écrans."
+          }
+        },
+        {
+          "id": "security-hq",
+          "style": "office",
+          "label": {
+            "en": "Security HQ",
+            "fr": "QG sécurité"
+          },
+          "text": {
+            "en": "Hardened the platform with 2FA and anti-bruteforce protection, and ran post-incident forensic analyses.",
+            "fr": "Renforcement de la plateforme (2FA, protection anti-bruteforce) et analyses forensiques post-incident."
+          }
+        },
+        {
+          "id": "deploy-depot",
+          "style": "garage",
+          "label": {
+            "en": "Deploy Depot",
+            "fr": "Dépôt des déploiements"
+          },
+          "text": {
+            "en": "Optimized network caching and maintained the GitLab CI/CD pipelines that ship every release.",
+            "fr": "Optimisation du cache réseau et maintenance des pipelines CI/CD GitLab qui livrent chaque version."
+          }
+        }
+      ]
+    },
+    {
+      "id": "high-testing",
+      "org": "High Testing R&D",
+      "role": {
+        "en": "Web developer (apprentice)",
+        "fr": "Apprenti développeur web"
+      },
+      "start": "2019-04",
+      "end": "2020-01",
+      "location": "Marseille",
+      "fact": {
+        "en": "Built Django projects for agency clients, including the Marseille Tourisme website.",
+        "fr": "Développement Django pour des clients d'agence, dont le site de Marseille Tourisme."
+      },
+      "achievements": [
+        {
+          "en": "Marseille Tourisme: DjangoCMS site with OpenStreetMap integration via Docker, plus social meta tags.",
+          "fr": "Marseille Tourisme : site DjangoCMS avec intégration OpenStreetMap via Docker et balises méta sociales."
+        },
+        {
+          "en": "SEO software: text analysis and generation algorithms to keep content unique.",
+          "fr": "Logiciel SEO : algorithmes d'analyse et de génération de texte pour l'unicité du contenu."
+        },
+        {
+          "en": "Fixed bugs in production on client projects, including Octopus Ranking.",
+          "fr": "Corrections de bugs en production sur des projets clients, dont Octopus Ranking."
+        }
+      ],
+      "stack": [
+        "Django",
+        "DjangoCMS",
+        "Docker",
+        "Python"
+      ],
+      "townId": "marseille",
+      "places": [
+        {
+          "id": "tourist-office",
+          "style": "shop",
+          "label": {
+            "en": "Tourist Office",
+            "fr": "Office de tourisme"
+          },
+          "text": {
+            "en": "Built the Marseille Tourisme website: DjangoCMS, OpenStreetMap maps served via Docker, and social meta tags.",
+            "fr": "Site de Marseille Tourisme : DjangoCMS, cartes OpenStreetMap via Docker et balises méta sociales."
+          }
+        },
+        {
+          "id": "seo-press",
+          "style": "lab",
+          "label": {
+            "en": "SEO Press",
+            "fr": "Imprimerie SEO"
+          },
+          "text": {
+            "en": "Wrote text-analysis and generation algorithms for SEO software, to keep content unique.",
+            "fr": "Algorithmes d'analyse et de génération de texte pour un logiciel SEO, pour garantir l'unicité du contenu."
+          }
+        }
+      ]
     }
   ],
   "studies": [
     {
-      "id": "studies",
-      "school": "TODO: school",
-      "degree": { "en": "TODO: degree", "fr": "TODO : diplôme" },
-      "start": "2016-09",
-      "end": "2020-06",
-      "location": "TODO: city",
-      "fact": { "en": "TODO: one true sentence.", "fr": "TODO : une phrase vraie." },
-      "townId": "school-town"
+      "id": "software-architect",
+      "school": "OpenClassrooms",
+      "degree": {
+        "en": "Software Architect (RNCP level 7, master's level)",
+        "fr": "Architecte logiciel (titre RNCP niveau 7, Bac +5)"
+      },
+      "start": "2026-07",
+      "end": null,
+      "fact": {
+        "en": "Twelve professional projects across software design, delivery, DevOps and technical team management (UML, DDD, Clean Architecture). Expected April 2027.",
+        "fr": "Douze projets professionnalisants : conception logicielle, pilotage du développement, DevOps et management d'équipe technique (UML, DDD, Clean Architecture). Fin prévue en avril 2027."
+      },
+      "townId": "campus"
+    },
+    {
+      "id": "application-developer",
+      "school": "OpenClassrooms",
+      "degree": {
+        "en": "Application Developer (RNCP level 6, bachelor's level)",
+        "fr": "Développeur d'application (titre RNCP niveau 6, Bac +3)"
+      },
+      "start": "2019",
+      "end": "2020",
+      "fact": {
+        "en": "Bachelor-level program in application programming, completed alongside the High Testing apprenticeship.",
+        "fr": "Formation niveau licence en développement d'applications, suivie en alternance chez High Testing."
+      },
+      "townId": "campus"
+    },
+    {
+      "id": "lycee-jean-perrin",
+      "school": "Lycée Jean Perrin",
+      "degree": {
+        "en": "Scientific baccalaureate, Engineering Sciences (ISN option)",
+        "fr": "Bac S, Sciences de l'ingénieur (option ISN)"
+      },
+      "start": "2010",
+      "end": "2013",
+      "location": "Marseille",
+      "fact": {
+        "en": "Science baccalaureate specializing in engineering sciences, with the computer science option (ISN).",
+        "fr": "Bac scientifique spécialité sciences de l'ingénieur, avec l'option informatique ISN."
+      },
+      "townId": "marseille"
     }
   ],
   "projects": [
     {
       "id": "snake-ai",
-      "title": { "en": "Snake that plays itself", "fr": "Un Snake qui joue tout seul" },
-      "fact": { "en": "TODO: pathfinding approach in one sentence.", "fr": "TODO : l'algorithme en une phrase." },
-      "stack": ["JavaScript", "React"]
+      "title": {
+        "en": "Snake that plays itself",
+        "fr": "Un Snake qui joue tout seul"
+      },
+      "fact": {
+        "en": "A Snake game that plays itself, picking its path with A* or Dijkstra.",
+        "fr": "Un Snake qui joue tout seul, en choisissant son chemin avec A* ou Dijkstra."
+      },
+      "stack": [
+        "JavaScript",
+        "React",
+        "A*",
+        "Dijkstra"
+      ],
+      "repo": "https://github.com/M0l42/snake",
+      "style": "shop"
     },
     {
       "id": "game-of-life",
-      "title": { "en": "Game of Life", "fr": "Jeu de la vie" },
-      "fact": { "en": "TODO: one true sentence.", "fr": "TODO : une phrase vraie." },
-      "stack": ["JavaScript", "React"]
+      "title": {
+        "en": "Game of Life",
+        "fr": "Jeu de la vie"
+      },
+      "fact": {
+        "en": "Conway's Game of Life, built in React.",
+        "fr": "Le jeu de la vie de Conway, codé en React."
+      },
+      "stack": [
+        "JavaScript",
+        "React"
+      ],
+      "repo": "https://github.com/M0l42/react_game_of_life",
+      "style": "lab"
     },
     {
       "id": "sonic-agent",
-      "title": { "en": "Sonic deep-learning agent", "fr": "Agent Sonic en deep learning" },
-      "fact": { "en": "TODO: what the agent learned to do.", "fr": "TODO : ce que l'agent a appris." },
-      "stack": ["TODO"]
+      "title": {
+        "en": "Sonic deep-learning agent",
+        "fr": "Agent Sonic en deep learning"
+      },
+      "fact": {
+        "en": "TODO: what the agent learned to do.",
+        "fr": "TODO : ce que l'agent a appris."
+      },
+      "stack": [
+        "TODO"
+      ],
+      "style": "lab"
+    },
+    {
+      "id": "arduino-shredder",
+      "title": {
+        "en": "Automatic Arduino paper shredder",
+        "fr": "Destructeur de papier Arduino automatique"
+      },
+      "fact": {
+        "en": "An IR sensor detects paper and starts two DC motors to shred it; an ultrasonic sensor warns when the basket is full.",
+        "fr": "Un capteur IR détecte le papier et lance deux moteurs pour le déchiqueter ; un capteur à ultrasons signale quand la corbeille est pleine."
+      },
+      "stack": [
+        "C++",
+        "Arduino"
+      ],
+      "repo": "https://github.com/M0l42/ArduinoShredder",
+      "style": "garage"
+    },
+    {
+      "id": "wedding-invitation",
+      "title": {
+        "en": "Wedding invitation website",
+        "fr": "Site de faire-part de mariage"
+      },
+      "fact": {
+        "en": "A website for a wedding invitation.",
+        "fr": "Un site web de faire-part de mariage."
+      },
+      "stack": [
+        "JavaScript"
+      ],
+      "repo": "https://github.com/M0l42/caza-wedding",
+      "style": "chapel"
+    },
+    {
+      "id": "event-manager",
+      "title": {
+        "en": "Event manager",
+        "fr": "Gestionnaire d'événements"
+      },
+      "fact": {
+        "en": "A web app to handle your events: a FastAPI backend with a React front end.",
+        "fr": "Une application web pour gérer ses événements : backend FastAPI et front React."
+      },
+      "stack": [
+        "Python",
+        "FastAPI",
+        "React"
+      ],
+      "repo": "https://github.com/M0l42/DateEventWebProject",
+      "style": "shop"
+    },
+    {
+      "id": "datashare",
+      "title": {
+        "en": "DataShare",
+        "fr": "DataShare"
+      },
+      "fact": {
+        "en": "A WeTransfer-style secure file transfer platform: presigned S3 URLs, and an antivirus scan before any link goes live.",
+        "fr": "Plateforme de transfert de fichiers sécurisé façon WeTransfer : URLs S3 pré-signées et analyse antivirus avant toute mise en ligne du lien."
+      },
+      "stack": [
+        "NestJS",
+        "React",
+        "PostgreSQL",
+        "S3"
+      ],
+      "repo": "https://github.com/M0l42/OC-P4-Datashare",
+      "style": "office"
+    },
+    {
+      "id": "devforge",
+      "title": {
+        "en": "DevForge",
+        "fr": "DevForge"
+      },
+      "fact": {
+        "en": "A self-hosted dashboard to manage many Dockerized dev projects on one server, with a Claude Code terminal per project.",
+        "fr": "Un tableau de bord auto-hébergé pour gérer plusieurs projets Docker sur un serveur, avec un terminal Claude Code par projet."
+      },
+      "stack": [
+        "Python",
+        "Docker"
+      ],
+      "repo": "https://github.com/M0l42/DevForge",
+      "style": "lab"
     }
   ],
   "hobbies": [
     {
       "id": "bouldering",
-      "name": { "en": "Bouldering", "fr": "Escalade de bloc" },
-      "fact": { "en": "TODO: your grade.", "fr": "TODO : ton niveau." },
-      "personalBest": "TODO"
+      "name": {
+        "en": "Bouldering",
+        "fr": "Escalade de bloc"
+      },
+      "fact": {
+        "en": "Started bouldering in December 2025. Best so far: an N5 on my gym's N1–N7 scale.",
+        "fr": "Escalade de bloc depuis décembre 2025. Meilleur niveau : N5 sur l'échelle N1–N7 de ma salle."
+      },
+      "personalBest": "N5"
+    }
+  ],
+  "secrets": [
+    {
+      "id": "mind-controlled-arm",
+      "title": {
+        "en": "Mind-controlled robotic arm",
+        "fr": "Bras robotique contrôlé par la pensée"
+      },
+      "fact": {
+        "en": "High school project at Lycée Jean Perrin: a robotic arm whose hand opens and closes from brainwaves read by a NeuroSky MindWave headset.",
+        "fr": "Projet de lycée à Jean Perrin : un bras robotique dont la main s'ouvre et se ferme grâce aux ondes cérébrales lues par un casque NeuroSky MindWave."
+      },
+      "near": "marseille"
+    },
+    {
+      "id": "first-3d-game",
+      "title": {
+        "en": "My first 3D game",
+        "fr": "Mon premier jeu 3D"
+      },
+      "fact": {
+        "en": "High school project at Lycée Jean Perrin: a 3D game.",
+        "fr": "Projet de lycée à Jean Perrin : un jeu en 3D."
+      }
     }
   ]
 }

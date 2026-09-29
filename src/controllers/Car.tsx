@@ -5,10 +5,15 @@ import { EcctrlVehicle, ShapeCastWheel, type EcctrlVehicleHandle } from "ecctrl/
 import { Quaternion, Vector3 } from "three";
 import { bodies } from "../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, joystick } from "../core/input";
-import { CAR_PARK, WORLD_RADIUS } from "../world/layout";
+import { CAR_PARK } from "../world/layout";
+import { VALLEY_CENTER, WORLD_RADIUS } from "../world/worldPlan";
 
 const parkQuat = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), CAR_PARK.yaw);
 const FLIP_SECONDS = 1.5;
+// ecctrl's setMovement() only overwrites the keys it's given; send complete input so a
+// key held while stepping out (e.g. W) doesn't stay "pressed" and drive the parked car off.
+const NO_INPUT = { forward: false, backward: false, steerLeft: false, steerRight: false, brake: false };
+const PARKED = { ...NO_INPUT, brake: true };
 
 // Mass properties: a 12 kg box whose center of mass sits below the chassis (like a real
 // car's heavy floor and engine), which is what keeps it from rolling over in hard turns.
@@ -114,13 +119,14 @@ export function Car({ driving }: { driving: boolean }) {
     }
 
     if (!driving) {
-      car.setMovement({ brake: true });
+      car.setMovement(PARKED);
       return;
     }
     bodies.focus.copy(car.currPos);
 
     const steer = joystick(TOUCH.steer).x;
     car.setMovement({
+      ...NO_INPUT,
       forward: isDown(...KEYS.forward) || buttonDown(TOUCH.gas),
       backward: isDown(...KEYS.backward),
       steerLeft: isDown(...KEYS.left) || steer < -0.25,
@@ -131,7 +137,7 @@ export function Car({ driving }: { driving: boolean }) {
     // Guard rails: flipped for too long, fell out of the world, or drove past the soft boundary.
     flippedFor.current = car.bodyYAxis.y < 0.3 ? flippedFor.current + delta : 0;
     const p = car.currPos;
-    if (flippedFor.current > FLIP_SECONDS || p.y < -10 || Math.hypot(p.x, p.z) > WORLD_RADIUS) {
+    if (flippedFor.current > FLIP_SECONDS || p.y < -10 || Math.hypot(p.x - VALLEY_CENTER[0], p.z - VALLEY_CENTER[2]) > WORLD_RADIUS) {
       flippedFor.current = 0;
       resetCar();
     }

@@ -1,0 +1,129 @@
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Color, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
+import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
+import { BOULDERS, boulderVertices, type Boulder } from "./boulders";
+import { PALETTE } from "./Environment";
+import { PLAN } from "./plan";
+import type { Prop } from "./worldPlan";
+
+/**
+ * Decor: trees and rocks drawn with instancing (one draw call per
+ * mesh kind instead of one per prop, which keeps the ~150 draw-call budget, 12A).
+ * Collisions for props live in CoreColliders.
+ */
+
+function useInstances(props: Prop[], build: (p: Prop, m: Matrix4) => void) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const m = new Matrix4();
+    props.forEach((p, i) => {
+      build(p, m);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [props, build]);
+  return ref;
+}
+
+const q = new Quaternion();
+const up = new Vector3(0, 1, 0);
+const compose = (m: Matrix4, p: Prop, y: number, sx: number, sy: number) =>
+  m.compose(new Vector3(p.position[0], y, p.position[2]), q.setFromAxisAngle(up, p.yaw), new Vector3(sx, sy, sx));
+
+function Trees({ trees }: { trees: Prop[] }) {
+  const trunks = useInstances(trees, (p, m) => compose(m, p, p.size * 0.9, p.size * 0.35, p.size * 1.8));
+  const crowns = useInstances(trees, (p, m) => compose(m, p, p.size * 2.9, p.size, p.size * 1.6));
+  // Slight per-tree color variation so the forest doesn't read as copy-paste.
+  const tints = useMemo(() => {
+    const base = new Color(PALETTE.terrain);
+    return trees.map((_, i) => base.clone().offsetHSL(((i * 37) % 11) / 300 - 0.015, 0.03, ((i * 53) % 9) / 150 - 0.03));
+  }, [trees]);
+  useLayoutEffect(() => {
+    const mesh = crowns.current;
+    if (!mesh) return;
+    tints.forEach((c, i) => mesh.setColorAt(i, c));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [crowns, tints]);
+  return (
+    <>
+      <instancedMesh ref={trunks} args={[undefined, undefined, trees.length]} castShadow>
+        <cylinderGeometry args={[0.35, 0.5, 1, 6]} />
+        <meshStandardMaterial color="#6B5344" flatShading />
+      </instancedMesh>
+      <instancedMesh ref={crowns} args={[undefined, undefined, trees.length]} castShadow receiveShadow>
+        <coneGeometry args={[1.6, 2.4, 7]} />
+        <meshStandardMaterial color="#6E8F5E" flatShading />
+      </instancedMesh>
+    </>
+  );
+}
+
+function Rocks({ rocks }: { rocks: Prop[] }) {
+  const ref = useInstances(rocks, (p, m) => compose(m, p, p.size * 0.35, p.size, p.size * 0.7));
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, rocks.length]} castShadow receiveShadow>
+      <dodecahedronGeometry args={[1, 0]} />
+      <meshStandardMaterial color={PALETTE.rock} flatShading />
+    </instancedMesh>
+  );
+}
+
+/**
+ * Practice boulders by the trail: convex blocks with one flat climbing face (boulders.ts).
+ * Their holds are drawn with every other route's (StaticHolds), so they sit on the face.
+ */
+function BoulderMesh({ b }: { b: Boulder }) {
+  const geometry = useMemo(() => new ConvexGeometry(boulderVertices(b).map((v) => new Vector3(...v))), [b]);
+  return (
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial color="#7A6A62" flatShading />
+    </mesh>
+  );
+}
+
+/** A secret: a slowly spinning crystal on a stone base, glowing faintly (D14: playful world). */
+function SecretMarker({ position }: { position: [number, number, number] }) {
+  const crystal = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const g = crystal.current;
+    if (!g) return;
+    g.rotation.y = clock.elapsedTime * 0.8;
+    g.position.y = 1.5 + Math.sin(clock.elapsedTime * 1.6) * 0.12;
+  });
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.7, 0.9, 0.6, 7]} />
+        <meshStandardMaterial color={PALETTE.rock} flatShading />
+      </mesh>
+      <group ref={crystal}>
+        <mesh castShadow>
+          <octahedronGeometry args={[0.45, 0]} />
+          <meshStandardMaterial color="#B48BE0" emissive="#B48BE0" emissiveIntensity={0.7} flatShading />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+export function Decor() {
+  const trees = useMemo(() => PLAN.props.filter((p) => p.kind === "tree"), []);
+  const rocks = useMemo(() => PLAN.props.filter((p) => p.kind === "rock"), []);
+  const secrets = useMemo(() => PLAN.exhibits.filter((e) => e.kind === "secret"), []);
+  return (
+    <>
+      <Trees trees={trees} />
+      <Rocks rocks={rocks} />
+      {BOULDERS.map((b) => (
+        <BoulderMesh key={b.id} b={b} />
+      ))}
+      {secrets.map((s) => (
+        <SecretMarker key={s.id} position={s.position} />
+      ))}
+    </>
+  );
+}

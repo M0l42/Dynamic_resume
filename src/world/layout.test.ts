@@ -1,30 +1,152 @@
 import { describe, expect, it } from "vitest";
-import { grab, initClimb, pickInDirection, reachableHolds } from "../games/climb/logic";
-import { WALL_ROUTE } from "./layout";
+import { CLIMB_DIRECTIONS, grab, initClimb, pickInDirection, reachableStates, solveDirections } from "../games/climb/logic";
+import {
+  SHELF_Y,
+  SUMMIT_CRAG,
+  SUMMIT_Y,
+  UPPER_CENTER,
+  WALL,
+  buildMountainMesh,
+  profileRadius,
+  surfacePoint,
+  upperRadius,
+} from "./mountain";
+import { BOULDERS, boulderVertices } from "./boulders";
+import { PITCHES } from "./pitches";
 
-describe("WALL_ROUTE", () => {
-  it("can be topped by a keyboard player pressing only Up (no dead ends)", () => {
-    let s = initClimb(WALL_ROUTE, 0);
-    for (let step = 1; step <= WALL_ROUTE.holds.length && s.finishedAt === null; step++) {
-      const pick = pickInDirection(WALL_ROUTE, s, { x: 0, y: 1 });
-      expect(pick, `stuck after ${step - 1} moves`).not.toBeNull();
-      s = grab(WALL_ROUTE, s, pick!, step);
+describe.each(PITCHES.map((p) => [p.id, p] as const))("pitch %s", (_id, pitch) => {
+  const route = pitch.route;
+
+  it("can't be climbed by spamming Up: it needs sideways moves", () => {
+    let s = initClimb(route, 0);
+    for (let i = 0; i < route.holds.length; i++) {
+      const pick = pickInDirection(route, s, CLIMB_DIRECTIONS.up);
+      if (pick === null) break;
+      s = grab(route, s, pick, i);
     }
-    expect(s.finishedAt).not.toBeNull();
+    expect(s.finishedAt).toBeNull();
   });
 
-  it("never leaves a climber with nothing to grab (tap players can always move)", () => {
-    // Explore every reachable hand position; each must offer at least one hold.
-    const key = (l: number, r: number) => `${Math.min(l, r)}-${Math.max(l, r)}`;
-    const seen = new Set<string>();
-    const queue = [initClimb(WALL_ROUTE, 0)];
-    while (queue.length) {
-      const s = queue.pop()!;
-      if (seen.has(key(s.left, s.right)) || s.finishedAt !== null) continue;
-      seen.add(key(s.left, s.right));
-      const options = reachableHolds(WALL_ROUTE, s);
-      expect(options.length, `no holds from hands ${key(s.left, s.right)}`).toBeGreaterThan(0);
-      for (const i of options) queue.push(grab(WALL_ROUTE, s, i, 1));
+  it("can be topped with the keyboard, using sideways moves", () => {
+    const path = solveDirections(route, initClimb(route, 0));
+    expect(path).not.toBeNull();
+    expect(path!.some((d) => d === "left" || d === "right")).toBe(true);
+  });
+
+  it("never traps a keyboard player: from every reachable position the top is still reachable", () => {
+    const states = reachableStates(route);
+    for (const s of states) expect(solveDirections(route, s), `stuck at hands ${s.left}/${s.right}`).not.toBeNull();
+  });
+
+  it("puts every hold on the rock, facing out", () => {
+    for (const h of route.holds) {
+      const onRock = pitch.surface.point(h.x, h.y, 0);
+      const hold = pitch.surface.point(h.x, h.y, 0.12);
+      expect(Math.hypot(hold[0] - onRock[0], hold[1] - onRock[1], hold[2] - onRock[2])).toBeCloseTo(0.12, 5);
+      expect(pitch.surface.frame(h.x, h.y).up[1]).toBeGreaterThan(0.3); // "up" really goes up
     }
+  });
+
+  it("starts from a walkable spot in front of the rock and tops out higher up", () => {
+    expect(pitch.top[1]).toBeGreaterThan(pitch.base[1] + 1.5);
+  });
+});
+
+describe("the mountain route", () => {
+  const mountain = PITCHES.find((p) => p.id === "mountain")!;
+
+  it("goes around the mountain, not straight up", () => {
+    const xs = mountain.route.holds.map((h) => h.x);
+    const aroundMeters = Math.max(...xs) - Math.min(...xs);
+    expect(aroundMeters).toBeGreaterThan(15);
+    // Some traverses go left, not only right.
+    const path = solveDirections(mountain.route, initClimb(mountain.route, 0))!;
+    expect(path).toContain("left");
+  });
+
+  it("starts on the shelf and ends at the summit", () => {
+    const first = mountain.route.holds[0]!;
+    const top = mountain.route.holds[mountain.route.top]!;
+    expect(first.y).toBeGreaterThan(SHELF_Y);
+    expect(top.y).toBeGreaterThan(SUMMIT_Y - 1);
+    expect(top.y).toBeLessThanOrEqual(SUMMIT_Y);
+  });
+
+  it("meets different faces on the way: slabs lean back, the overhang leans out", () => {
+    const leanAt = (y: number) => mountain.surface.frame(0, y).out[1]; // + = slab faces the sky, - = overhang faces the ground
+    expect(leanAt(18)).toBeGreaterThan(0.4); // slab
+    expect(leanAt(24.5)).toBeLessThan(-0.1); // dévers
+    expect(Math.abs(leanAt(11))).toBeLessThan(0.2); // near-vertical
+  });
+});
+
+describe("the mountain shape", () => {
+  it("is steeper than walkable (45°) everywhere except the shelf and the summit", () => {
+    for (let th = 0; th < Math.PI * 2; th += 0.1) {
+      for (let y = SHELF_Y + 0.5; y < SUMMIT_Y - 0.5; y += 0.5) {
+        const a = surfacePoint(th, y);
+        const b = surfacePoint(th, y + 0.5);
+        const horizontal = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        const slopeDeg = (Math.atan2(0.5, horizontal) * 180) / Math.PI;
+        expect(slopeDeg, `θ=${th.toFixed(1)} y=${y}`).toBeGreaterThan(45);
+      }
+    }
+  });
+
+  it("builds a closed, outward-facing mesh", () => {
+    const { positions, indices } = buildMountainMesh(32);
+    expect(indices.length % 3).toBe(0);
+    let outward = 0;
+    let checked = 0;
+    const P = (n: number) => ({ x: positions[n * 3]!, y: positions[n * 3 + 1]!, z: positions[n * 3 + 2]! });
+    for (let t = 0; t < indices.length; t += 3 * 7) {
+      const a = P(indices[t]!);
+      const b = P(indices[t + 1]!);
+      const c = P(indices[t + 2]!);
+      const u = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+      const v = { x: c.x - a.x, y: c.y - a.y, z: c.z - a.z };
+      const n = { x: u.y * v.z - u.z * v.y, y: u.z * v.x - u.x * v.z, z: u.x * v.y - u.y * v.x };
+      const away = { x: (a.x + b.x + c.x) / 3 - UPPER_CENTER[0], z: (a.z + b.z + c.z) / 3 - UPPER_CENTER[2] };
+      // Side faces point away from the axis; flat faces (shelf, summit) point up.
+      const flat = Math.abs(n.y) > Math.hypot(n.x, n.z) * 3;
+      const ok = flat ? n.y > 0 : n.x * away.x + n.z * away.z > 0;
+      if (ok) outward++;
+      checked++;
+    }
+    expect(outward / checked).toBeGreaterThan(0.98);
+  });
+
+  it("ends in a peak that leaves the summit landing clear", () => {
+    const top = PITCHES.find((p) => p.id === "mountain")!.top;
+    const fromCrag = Math.hypot(top[0] - SUMMIT_CRAG.center[0], top[2] - SUMMIT_CRAG.center[2]);
+    expect(fromCrag).toBeGreaterThan(SUMMIT_CRAG.radius + 1.5);
+    expect(Math.atan2(SUMMIT_CRAG.height, SUMMIT_CRAG.radius)).toBeGreaterThan(Math.PI / 4); // not walkable
+  });
+
+  it("keeps the bouldering wall's top flush with the shelf", () => {
+    expect(WALL.center[1] + WALL.size[1] / 2).toBeCloseTo(SHELF_Y, 5);
+    expect(profileRadius(SHELF_Y)).toBeGreaterThan(upperRadius(0, SUMMIT_Y));
+  });
+});
+
+describe("practice boulders", () => {
+  it.each(BOULDERS.map((b) => [b.id, b] as const))("%s: holds sit inside its face, the landing on its top", (id, b) => {
+    const pitch = PITCHES.find((p) => p.id === id)!;
+    for (const h of pitch.route.holds) {
+      expect(Math.abs(h.x)).toBeLessThan(b.width / 2 - 0.3);
+      expect(h.y).toBeGreaterThan(0.5);
+      expect(h.y).toBeLessThan(b.height);
+    }
+    // Landing: above the flat top, inside the hull's footprint.
+    expect(pitch.top[1]).toBeGreaterThan(b.height);
+    const hull = boulderVertices(b);
+    const xs = hull.map((v) => v[0]);
+    const zs = hull.map((v) => v[2]);
+    expect(pitch.top[0]).toBeGreaterThan(Math.min(...xs));
+    expect(pitch.top[0]).toBeLessThan(Math.max(...xs));
+    expect(pitch.top[2]).toBeGreaterThan(Math.min(...zs));
+    expect(pitch.top[2]).toBeLessThan(Math.max(...zs));
+    // Base: in front of the face, off the rock.
+    expect(Math.hypot(pitch.base[0] - b.center[0], pitch.base[2] - b.center[2])).toBeGreaterThan(b.depth / 2 + 1);
   });
 });

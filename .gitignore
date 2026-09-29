@@ -4,6 +4,8 @@ dist/
 
 # Private material: the repo is public (GitHub Pages). Design docs stay tracked.
 *.pdf
+# ...except the one CV published on purpose (linked from /resume). Name, city and email only.
+!public/Nathan_Boukobza_CV.pdf
 Docs/*
 !Docs/designs/
 
@@ -15,3 +17,4 @@ public/resume/
 public/fr/
 test-results/
 playwright-report/
+*.tsbuildinfo

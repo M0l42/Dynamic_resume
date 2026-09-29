@@ -1,5 +1,25 @@
 # TODOS
 
+## Gym (new building + mini-game)
+
+- **What:** A gym the visitor can walk into and work out in, as a new mini-game.
+- **Why:** Losing weight has been part of Nathan's journey since December 2025. It's a personal, true story that fits the hobbies side.
+- **Pros:** A human, relatable exhibit that isn't about code, and a natural home for a light fitness mini-game.
+- **Cons:** It's another mini-game to design and build. The first step is choosing its mechanic and where it sits (hobby side vs. a town).
+- **Context:** Nathan raised it on 2026-09-29 and wants to decide details after resting. It would be a new `place`/exhibit kind with its own lazy mini-game chunk (exhibit registry), following `logic.ts`/`view.tsx` (9A).
+- **Depends on / blocked by:** Nathan's go-ahead and mechanic choice; the M3 mini-game convention.
+
+## High school entry + hidden easter eggs
+
+- **What:** Add "Bac S, Sciences de l'ingénieur, option ISN" as a study, plus two hidden off-road spots:
+  - the robotic arm that opens and closes, driven by a NeuroSky MindWave headset
+  - the high school 3D game
+- **Why:** Rewards exploring the ring valley ("too linear" feedback), and these are Nathan's earliest builds.
+- **Pros:** Gives the off-road hills and footpaths a reason to be explored, and they're fun, memorable discoveries.
+- **Cons:** Hidden content needs a light hint (e.g. a trail of stones), or nobody finds it.
+- **Context:** Needs the school name, city and years. Easter eggs would be a new exhibit kind (`secret`) placed by `worldPlan.ts` in hill gaps, off the road.
+- **Depends on / blocked by:** Nathan's high school details.
+
 ## Stretch: race against the Sonic agent
 
 - **What:** Turn the Sonic cabinet from a footage player into a race. The visitor runs a simple original side-scroller track while a "ghost" replays the agent's recorded run (positions over time) alongside them.

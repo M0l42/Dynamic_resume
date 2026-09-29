@@ -148,7 +148,7 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
 
 1. **Cenareo:** RESOLVED (2026-09-28). Proceed as if it's OK, and ask Cenareo as a courtesy. Show the Cenareo name and generic DOOH "screens" playing resume slides. Don't recreate the player UI or show anything not publicly known. If Cenareo objects, rename the city and keep the screens unbranded.
 2. **LeaseMate:** what can be shown publicly? Ask the brother-in-law.
-3. **Source code:** RESOLVED. Snake-AI and Game of Life are JS/React, so they get duplicated or rewritten to fit `logic.ts`/`view.tsx` (9A); no port from another language is needed. Recorded Sonic agent footage exists.
+3. **Source code:** RESOLVED. Game of Life is JS/React (`M0l42/react_game_of_life`), so it gets rewritten into `logic.ts`/`view.tsx` (9A). The self-playing Snake is **Python/pyglet** (`M0l42/Snake_pyglet`, A* and Dijkstra), so its pathfinding is ported to TypeScript in M3; it's two small files. The React `snake` repo is the plain playable game. Recorded Sonic agent footage exists.
 4. **Language:** RESOLVED. FR + EN. Every user-facing string in `resume.json` is `{ en, fr }` (the Zod schema enforces both), the HUD has the FR/EN toggle (D4), and `/resume` is built in both languages (`/resume/` EN, `/fr/resume/` FR).
 5. **Avatar:** DECIDED (design review D15): a low-poly likeness of Nathan. See `DESIGN.md`.
 6. **Sound:** music and SFX are in scope for the polish milestone. Need a mute toggle and to respect autoplay rules.
@@ -181,6 +181,69 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
   - Tune signposting sight lines.
   - Exhibit registry with `loadExhibit()` retry, per-exhibit error boundaries and the new-version toast (5A).
   - WebGL context-loss handling (6A).
+  - **Status (2026-09-29): built, not yet committed.**
+    - **Layout, changed after playtest ("too linear"):** a **ring valley**. The mountain is in the middle, and a loop road (radius 80 m, ~500 m lap) circles it through the spawn plaza.
+      - Career towns run clockwise from spawn in date order, spread so the latest (Cenareo City, ~142°) sits on the far side and appears as you round the mountain.
+      - The workshop takes the east arc, the trail goes straight up to the climbing wall at the mountain's foot, and 12 rolling hills fill the gaps.
+      - `src/world/worldPlan.ts` generates it all from `resume.json`. Unit tests cover:
+        - one exhibit per entry
+        - clockwise timeline
+        - no overlaps with each other, the road or the mountain
+        - every sign faces its reading spot on the road
+        - hills clear of everything
+        - ten extra jobs still fitting the arc
+    - **Collision layer (2A):** `CoreColliders` covers ground, oriented building boxes, hills, the mountain (a trimesh from the same triangles as its mesh), the wall and the summit crag, always loaded.
+    - **Labels (D12):** signpost, town gates and exhibit signs (name → job title/degree → dates, "ongoing"/"en cours" when current; text shrinks, then wraps). Fonts are self-hosted (fontsource) for world text and UI (DT6). An E2E test fails on any third-party request.
+    - **Exhibits (5A, D5):** registry + lazy `ContentPanel` chunk, HTML dialog in the D5 order, focus trap, Esc (D12).
+      - A failed chunk shows "Out of order". Chrome caches a failed `import()`, so *Reload* keeps your position and reopens the exhibit.
+    - **Context loss (6A):** physics pauses and a "Tap to resume" card shows.
+    - **Playtest fixes:**
+      - walking 3.2 → 5.5 m/s (run 9)
+      - ecctrl `setMovement()` merges partial input, so "stop" must list every key. Otherwise the walker kept walking while reading, and a parked car kept "pressing" W after you stepped out.
+    - **Bugs found and fixed:** `lazy()` created inside `useMemo` suspended forever; the walker consumed its spawn anchor and resume point during a render that React then retried.
+    - **E2E tests** hold keys until movement happens and check physics speed rather than position (CI's software renderer stalls). They run at 800×450 (12 → 24 fps under SwiftShader).
+    - **2026-09-29 overnight (after "more buildings, a climbable mountain"):**
+      - **Content:**
+        - Bac S at Lycée Jean Perrin (Marseille, 2010–2013), so Marseille is now the first town.
+        - Every job has up to 3 **places**, one building per real achievement (Security HQ, Deploy Depot, Mentoring Café…).
+        - Five more projects with facts from their repos: Arduino shredder, wedding site, event manager, DataShare, DevForge.
+        - Two **secrets**, hidden off-road: the NeuroSky robotic arm and the high school 3D game.
+      - **World:**
+        - Building styles (office, shop, café, lab, garage, school, tower, chapel), each merged into ≤2 meshes.
+        - Every Cenareo building carries DOOH screens (facade + totem).
+        - 110 trees, 18 rocks, 30 hills, and trail boulders.
+      - **Mountain:** stacked cliff tiers, replaced the same day (see below).
+      - **Fixes found by tests:**
+        - Climbing lost key presses when several landed in one frame (stale React state).
+        - Walkers crept while reading on hitchy frames, so their velocity is now pinned.
+        - Draw calls 209 → 104 at spawn (instancing, distance-culled sign text, merged buildings).
+    - **2026-09-29, mountain v2 (after "doesn't look like a mountain; spamming Up works"):** one continuous rock mass from a single surface function (`src/world/mountain.ts`) that drives the mesh, the collider, hold placement and how the climber leans.
+      - Shape:
+        - a scree apron (walkable) at the foot
+        - the cliff band, with the bouldering wall bolted on
+        - **one shelf** at 8 m (the fighting mini-game arena)
+        - then a continuous upper body: vertical → ~55° slab ("easy" part) → dévers → near-vertical → final slab
+        - a flat summit with a snowy crag and a flag
+        - ridges and gullies, faces coloured by height and slope (grass, warm/cool rock bands, dark overhangs, snow above ~36 m)
+      - The route spirals around the mountain (>15 m sideways, both left and right). Traverse holds sit below the climber's center, so **spamming Up gets stuck**. Down is also a key now.
+      - Grab rule: the lower hand moves, unless the other hand is trailing by >0.5 m on a traverse.
+      - Unit tests (BFS over key presses) prove every pitch:
+        - is topped only with sideways moves
+        - never traps a keyboard player
+        - keeps holds on the rock
+        - has faces steeper than walkable, everywhere between the shelf and the summit
+      - E2E climbs wall → shelf → summit by following the solver's hints, and checks that the cliff and the upper faces can't be walked.
+    - **Practice boulders (climbable):** the two boulders by the trail are now pitches (`src/world/boulders.ts`). Each is a convex block with one flat face: a 22° slab facing east, and a 14° overhang facing west. The holds sit on that face, you top out onto a flat top, and the same hull drives the mesh and the collider. Shared climbing code moved to `climbing.ts`, and every pitch is listed in `pitches.ts`. The climbing camera comes in closer on short problems and never dips under the ground.
+    - **DOOH, varied and spread out:**
+      - Cenareo City's buildings cycle through three screen setups: built into the facade either side of the door, a shop window, or a facade screen with a freestanding totem. Only 1 building in 3 gets a totem.
+      - Standalone totems also stand at the spawn plaza, the trail entrance and the other towns' gates (`plan.totems`, solid, 2 draw calls for all of them).
+      - Town gate boards widen to fit long names (`gateWidth`).
+      - Workshop: most buildings get screens too (shop window, built-in or totem), plus a totem at its entrance.
+      - **Synced displays** (`screenMaterial.ts`): one animated shader and one clock drive every multi-screen display, so slides wipe across bezels and a disc travels from screen to screen, the way Cenareo's synced players acted as one. Content is frozen for reduced motion. It's used by:
+        - the towers' video walls (3-5 portrait screens side by side)
+        - a Celio-style ring of 16 screens around a pillar, inside Cenareo City
+        - a giant billboard (12×5 m on legs) before the Cenareo City gate, facing arrivals
+    - **Content:** Snake links the React app (`M0l42/snake`), whose A*/Dijkstra runs in a Python backend, so M3 ports it to TypeScript. The high school entry and its easter eggs are waiting on details (see TODOS.md).
 - **M2: VERTICAL SLICE, the first shareable moment.**
   - Career road towns from `career[]`.
   - `ScreenSurface` primitive (8A) with pre-rendered slides and a shared atlas (13A-perf).

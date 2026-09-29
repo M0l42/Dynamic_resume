@@ -4,6 +4,8 @@ import resume from "../src/content/resume.json" with { type: "json" };
 
 // The repo is public from the first push (D17). Fail on PDFs, phone numbers, and any
 // email address except the contact address deliberately published in resume.json.
+// The one allowed PDF is the CV that resume.json publishes (person.cvPdf), checked by path.
+const allowedPdfs = new Set(resume.person.cvPdf ? [`public/${resume.person.cvPdf}`] : []);
 const allowedEmails = new Set([resume.person.email, "noreply@github.com"]);
 const phone = /(?:\+33\s?|\b0)[1-9](?:[\s.-]?\d{2}){4}\b/;
 const email = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -16,7 +18,7 @@ const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
 
 const problems: string[] = [];
 for (const file of files) {
-  if (file.toLowerCase().endsWith(".pdf")) {
+  if (file.toLowerCase().endsWith(".pdf") && !allowedPdfs.has(file)) {
     problems.push(`${file}: PDFs are never committed (likely a CV with contact details)`);
     continue;
   }
