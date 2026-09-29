@@ -432,10 +432,13 @@
         "fr": "CaZa de Pinoy"
       },
       "fact": {
-        "en": "A live e-commerce store.",
-        "fr": "Une boutique en ligne, en production."
+        "en": "A live online shop bringing a little taste of the Philippines to France: Filipino and Asian products, from favorite childhood snacks to daily essentials, delivered to your door.",
+        "fr": "Une boutique en ligne en production qui apporte un petit goût des Philippines en France : des produits philippins et asiatiques, des snacks d'enfance préférés aux essentiels du quotidien, livrés chez vous."
       },
-      "stack": [],
+      "stack": [
+        "Django",
+        "jQuery"
+      ],
       "live": "https://caza-de-pinoy.com",
       "private": true,
       "style": "shop"

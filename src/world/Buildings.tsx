@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { prefersReducedMotion } from "../core/input";
 import {
@@ -14,11 +15,13 @@ import {
   SphereGeometry,
   Vector3,
   type BufferGeometry,
+  type Mesh,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { BuildingStyle } from "../content/schema";
 import { PALETTE } from "./Environment";
 import { addScreenCoords, syncScreenMaterial } from "./screenMaterial";
+import { KIT_SCALE, modelOffset, type ModelRef } from "./kits";
 import { BILLBOARD, RING_SCREEN, buildingTotemLocal, type Box, type Building, type DoohStyle, type Installation } from "./worldPlan";
 
 /**
@@ -41,6 +44,26 @@ const GLASS = "#3B4656";
 const SLATE = "#2B303A";
 
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+
+/** A tower's video wall: 3-5 portrait screens side by side, synced to play as one display. */
+function videoWallParts(w: number, h: number, d: number, f: 1 | -1): Part[] {
+  const out = (m: number) => (f * d) / 2 + f * m;
+  const count = w >= 9 ? 5 : 3;
+  const span = w * 0.78;
+  const gap = 0.12;
+  const sw = (span - gap * (count - 1)) / count;
+  const sh = Math.min(h * 0.42, sw * 2.2);
+  const y = h * 0.12;
+  return [
+    { geometry: box(span + 0.3, sh + 0.3, 0.1), at: [0, y, out(0.05)], color: SLATE },
+    ...Array.from({ length: count }, (_, k): Part => ({
+      geometry: box(sw, sh, 0.04),
+      at: [-span / 2 + sw / 2 + k * (sw + gap), y, out(0.12)],
+      color: PALETTE.career,
+      sync: true,
+    })),
+  ];
+}
 
 /** Style-specific parts, in building-local space: floor at -h/2, road-facing wall at z = f·d/2. */
 function styleParts(style: BuildingStyle, w: number, h: number, d: number, f: 1 | -1, accent: string): Part[] {
@@ -96,25 +119,8 @@ function styleParts(style: BuildingStyle, w: number, h: number, d: number, f: 1 
         { geometry: box(0.08, 3, 0.08), at: [w / 2 - 0.5, h / 2 + 1.5, out(-0.5)], color: TRIM },
         { geometry: box(0.9, 0.55, 0.04), at: [w / 2 - 0.05, h / 2 + 2.6, out(-0.5)], color: accent },
       ];
-    case "tower": {
-      // A video wall: 3-5 portrait screens side by side, synced to play as one display.
-      const count = w >= 9 ? 5 : 3;
-      const span = w * 0.78;
-      const gap = 0.12;
-      const sw = (span - gap * (count - 1)) / count;
-      const sh = Math.min(h * 0.42, sw * 2.2);
-      const y = h * 0.12;
-      return [
-        door,
-        { geometry: box(span + 0.3, sh + 0.3, 0.1), at: [0, y, out(0.05)], color: SLATE },
-        ...Array.from({ length: count }, (_, k): Part => ({
-          geometry: box(sw, sh, 0.04),
-          at: [-span / 2 + sw / 2 + k * (sw + gap), y, out(0.12)],
-          color: PALETTE.career,
-          sync: true,
-        })),
-      ];
-    }
+    case "tower":
+      return [door, ...videoWallParts(w, h, d, f)];
     case "chapel":
       return [
         door,
@@ -312,13 +318,50 @@ const glowMaterial = new MeshStandardMaterial({
   emissiveIntensity: 0.8,
 });
 
+/** URL of a packed kit (scripts/assets.ts), under the site's base path. */
+const kitUrl = (kit: string) => `${import.meta.env.BASE_URL}models/${kit}.glb`;
+
+/**
+ * One model from a packed kit, cloned (geometry and texture stay shared), scaled to meters
+ * and turned so its door faces the road. Meshopt-decoded locally; Draco stays off, since
+ * its decoder would come from a CDN.
+ */
+function KitModel({ model, height, front }: { model: ModelRef; height: number; front: 1 | -1 }) {
+  const gltf = useGLTF(kitUrl(model.kit), false, true);
+  const object = useMemo(() => {
+    const source = gltf.scene.getObjectByName(model.name);
+    if (!source) return null;
+    const clone = source.clone(true);
+    clone.traverse((o) => {
+      if ((o as Mesh).isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    return clone;
+  }, [gltf, model.name]);
+  const [ox, oy, oz] = modelOffset(model);
+  if (!object) return null;
+  return (
+    <group rotation-y={front > 0 ? 0 : Math.PI}>
+      <group position={[ox, -height / 2 + oy, oz]} scale={KIT_SCALE}>
+        <primitive object={object} />
+      </group>
+    </group>
+  );
+}
+
 export function BuildingMesh({ b }: { b: Building }) {
+  const [w, h, d] = b.box.size;
   const [solid, glow, sync] = useMemo(() => {
-    const [w, h, d] = b.box.size;
     const accent = b.zone === "workshop" ? PALETTE.workshop : PALETTE.career;
     const setPiece =
       b.display === "snake" ? snakeStatueParts(h, b.front) : b.display === "life" ? lifeGridParts(w, h) : b.display === "book" ? bookParts(h, b.front) : null;
-    const parts: Part[] = setPiece ?? [
+    // A final-art model brings its own walls, doors and windows: only the screens go on top.
+    const modelScreens = b.model
+      ? [...(b.style === "tower" ? videoWallParts(w, h, d, b.front) : []), ...(b.dooh ? doohParts(b.dooh, b.style, w, h, d, b.front) : [])]
+      : null;
+    const parts: Part[] = setPiece ?? modelScreens ?? [
       { geometry: box(w, h, d), at: [0, 0, 0], color: WALL[b.zone] },
       ...(b.zone === "workshop" && b.style !== "chapel"
         ? [{ geometry: box(w + 0.6, 0.6, d + 0.6), at: [0, h / 2 + 0.3, 0] as Vec3, color: PALETTE.workshop }]
@@ -328,9 +371,14 @@ export function BuildingMesh({ b }: { b: Building }) {
     ];
     const synced = merge(parts.filter((p) => p.sync));
     return [merge(parts.filter((p) => !p.glow && !p.sync)), merge(parts.filter((p) => p.glow)), synced && addScreenCoords(synced, "flat")];
-  }, [b]);
+  }, [b, w, h, d]);
   return (
     <group position={b.box.center} rotation-y={b.box.yaw}>
+      {b.model && (
+        <Suspense fallback={null}>
+          <KitModel model={b.model} height={h} front={b.front} />
+        </Suspense>
+      )}
       {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
       {glow && <mesh geometry={glow} material={glowMaterial} />}
       {sync && <mesh geometry={sync} material={syncScreenMaterial} />}

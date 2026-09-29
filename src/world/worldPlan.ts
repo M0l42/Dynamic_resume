@@ -1,6 +1,7 @@
 import type { BuildingStyle, Localized, Resume } from "../content/schema";
 import { BOULDERS, boulderRadius } from "./boulders";
 import { gateWidth } from "./fitText";
+import { cenareoModel, modelSize, type ModelRef } from "./kits";
 
 /**
  * World plan: turns resume.json into a ring valley around the mountain. Pure (no
@@ -143,6 +144,8 @@ export type Building = {
   display: ProjectDisplay;
   /** Which local Z face looks at the road (+1 or -1), for doors, awnings, windows. */
   front: 1 | -1;
+  /** Final-art model (M2); the box is sized to it. Without one, the blockout box is drawn. */
+  model?: ModelRef;
 };
 
 /** Decor: trees, rocks and trail boulders. Positions are ground level; all block movement. */
@@ -396,6 +399,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     const first = theta;
     const entryTheta = new Map<string, number>();
     const buildings: Building[] = [];
+    const modelUses: Partial<Record<BuildingStyle, number>> = {};
     const place = (
       id: string,
       kind: ExhibitKind,
@@ -406,7 +410,9 @@ export function worldPlan(resume: Resume): WorldPlan {
       dates?: { start: string; end: string | null },
     ) => {
       const side: 1 | -1 = sideToggle++ % 2 === 0 ? 1 : -1; // alternate sides of the road
-      const placed = besideRing(theta, side, size);
+      // Cenareo City is at final art (M2): a kit model, and the footprint is its real size.
+      const model = isLast ? cenareoModel(style, (modelUses[style] = (modelUses[style] ?? -1) + 1)) : null;
+      const placed = besideRing(theta, side, model ? modelSize(model) : size);
       colliders.push(placed.box);
       exhibits.push({
         id,
@@ -422,7 +428,7 @@ export function worldPlan(resume: Resume): WorldPlan {
       });
       const dooh = isLast ? DOOH_CYCLE[buildings.length % DOOH_CYCLE.length] : undefined;
       if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
-      buildings.push({ exhibitId: id, box: placed.box, zone: "career", tall: isLast, dooh, style, display: "building", front: placed.front });
+      buildings.push({ exhibitId: id, box: placed.box, zone: "career", tall: isLast, dooh, style, display: "building", front: placed.front, ...(model ? { model } : {}) });
     };
 
     entries.forEach((entry, i) => {

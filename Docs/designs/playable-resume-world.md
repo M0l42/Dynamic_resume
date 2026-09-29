@@ -181,7 +181,7 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
   - Tune signposting sight lines.
   - Exhibit registry with `loadExhibit()` retry, per-exhibit error boundaries and the new-version toast (5A).
   - WebGL context-loss handling (6A).
-  - **Status (2026-09-29): built, not yet committed.**
+  - **Status (2026-09-29): done and committed** (`cf10688`, `6e47cb6`, `6883fc8`). Only the proactive new-version toast (5A) is left, plus content Nathan will fill in (Sonic agent). Next: M2.
     - **Layout, changed after playtest ("too linear"):** a **ring valley**. The mountain is in the middle, and a loop road (radius 80 m, ~500 m lap) circles it through the spawn plaza.
       - Career towns run clockwise from spawn in date order, spread so the latest (Cenareo City, ~142°) sits on the far side and appears as you round the mountain.
       - The workshop takes the east arc, the trail goes straight up to the climbing wall at the mountain's foot, and 12 rolling hills fill the gaps.
@@ -277,6 +277,17 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
   - `ScreenSurface` primitive (8A) with pre-rendered slides and a shared atlas (13A-perf).
   - **Cenareo City block at final art**, run through the asset pipeline (D22), so the budgets (12A) are measured on real assets from now on.
   - **Polished `/resume`** design pass.
+  - **Decisions (2026-09-29):**
+    - No mockup round: iterate on the real thing with screenshots.
+    - Final art comes from **CC0 Kenney kits**, not hand-made Blender files, since Nathan doesn't use Blender. It's one consistent low-poly style, with no attribution needed and safe in a public repo. Bespoke pieces (mountain, set pieces, screens) stay procedural in code.
+  - **Status (step 1 of 4):**
+    - Asset pipeline done (`npm run assets`, `scripts/assets.ts`): `art/kenney/<kit>` → one merged, meshopt-compressed GLB per kit (one shared palette texture) → `public/models/`.
+    - It also writes `src/world/models.json`, each model's bounds, so the pure world plan sizes footprints to the real art.
+    - Deviation from D22: no KTX2 (the palette PNG is 11 KB).
+    - City Kit Commercial: 25 models, 660 KB.
+    - **Cenareo City is built from it** (`kits.ts` maps styles to models): skyscrapers for the jobs, offices, café, lab, garage and shop for the places. Colliders, signs and screen overlays follow each model's real size.
+    - Loaded with meshopt only (Draco off, since its decoder is a CDN fetch).
+    - Next: `ScreenSurface` slides on the screens, then the `/resume` polish, then kits for the other towns.
 - **M3: Workshop, part 1.** Snake + AI, Game of Life floor, website buildings, Sonic cabinet. Each game's rules go in `logic.ts` (9A).
 - **M4: Workshop, part 2.** Arduino shredder and laser, LeaseMate site, and `fetch-github.ts` (4A).
 - **M5: Hobby mountain.** Graded bouldering routes, the Smash target challenge, the LoL challenge.
@@ -410,7 +421,7 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
 
 ### Implementation Tasks
 
-- [ ] **T1 (P1, human: ~20min / CC: ~5min):** repo hygiene. Add `.gitignore`, unstage `.idea/`, add the CI privacy guard.
+- [x] **T1 (P1, human: ~20min / CC: ~5min):** repo hygiene. Add `.gitignore`, unstage `.idea/`, add the CI privacy guard.
   - Surfaced by: outside voice #7 / D17
   - Files: `.gitignore`, `.github/workflows/`
   - Verify: `git status` shows no `.idea/` and no PDFs.
@@ -418,39 +429,39 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
   - Surfaced by: D18
   - Files: `Docs/designs/playable-resume-world.md`
   - Verify: the checklist is ticked.
-- [ ] **T3 (P1, human: ~1d / CC: ~30min):** core. Mode FSM with transition tests and the body handoff.
+- [x] **T3 (P1, human: ~1d / CC: ~30min):** core. Mode FSM with transition tests and the body handoff.
   - Surfaced by: 1A, D19
   - Files: `src/core/modeMachine.ts`, `src/controllers/`
   - Verify: `vitest core/modeMachine`
-- [ ] **T4 (P1, human: ~1h / CC: ~10min):** ecctrl vehicle spike and a `DriveController` interface.
+- [x] **T4 (P1, human: ~1h / CC: ~10min):** ecctrl vehicle spike and a `DriveController` interface.
   - Surfaced by: D19
   - Files: `src/controllers/drive/`
   - Verify: drive E2E
-- [ ] **T5 (P1, human: ~3h / CC: ~15min):** Zod schema and cross-reference validation.
+- [x] **T5 (P1, human: ~3h / CC: ~15min):** Zod schema and cross-reference validation.
   - Surfaced by: 7A
   - Files: `src/content/schema.ts`, `scripts/validate.ts`
   - Verify: `npm run validate` fails on the bad fixtures.
-- [ ] **T6 (P1, human: ~1d / CC: ~30min):** `build-resume.ts`, multi-page Vite, `url()` helper, dist crawl.
+- [x] **T6 (P1, human: ~1d / CC: ~30min):** `build-resume.ts`, multi-page Vite, `url()` helper, dist crawl.
   - Surfaced by: 3A
   - Files: `scripts/`, `vite.config.ts`
   - Verify: `/resume` E2E with WebGL off.
-- [ ] **T7 (P1, human: ~1d / CC: ~30min):** boot shell and PerformanceMonitor tiers.
+- [x] **T7 (P1, human: ~1d / CC: ~30min):** boot shell and PerformanceMonitor tiers.
   - Surfaced by: 11A
   - Files: `index.html`, `src/core/quality.ts`
   - Verify: lite-card E2E
-- [ ] **T8 (P1, human: ~1d / CC: ~1h):** CI with validate → Vitest → build → Playwright → deploy, plus size-limit and the asset checks.
+- [x] **T8 (P1, human: ~1d / CC: ~1h):** CI with validate → Vitest → build → Playwright → deploy, plus size-limit and the asset checks.
   - Surfaced by: 13A, 12A
   - Files: `.github/workflows/deploy.yml`, `.size-limit.json`
   - Verify: a green run deploys.
-- [ ] **T9 (P1, human: ~1d / CC: ~30min):** core collision layer and zone streaming placeholders.
+- [x] **T9 (P1, human: ~1d / CC: ~30min):** core collision layer and zone streaming placeholders.
   - Surfaced by: 2A
   - Files: `src/world/`
   - Verify: teleport + drive E2E
-- [ ] **T10 (P1, human: ~4h / CC: ~20min):** `loadExhibit` retry, error boundary, new-version toast, sessionStorage position.
+- [~] **T10 (P1, human: ~4h / CC: ~20min):** `loadExhibit` retry, error boundary, new-version toast, sessionStorage position. *(done except the proactive new-version toast; a failed chunk offers a reload that keeps your position)*
   - Surfaced by: 5A
   - Files: `src/core/loadExhibit.ts`
   - Verify: chunk-404 E2E
-- [ ] **T11 (P2, human: ~3h / CC: ~15min):** WebGL context-loss handling.
+- [x] **T11 (P2, human: ~3h / CC: ~15min):** WebGL context-loss handling.
   - Surfaced by: 6A
   - Files: `src/core/contextLoss.ts`
   - Verify: `WEBGL_lose_context` E2E
@@ -470,7 +481,7 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
   - Surfaced by: 9A
   - Files: `eslint.config.js`, `src/games/`
   - Verify: lint fails if three.js is imported in `logic.ts`.
-- [ ] **T16 (P2, human: ~4h / CC: ~15min):** free-driving guard rails (respawn, boundary, reset key) and the rails fallback exit test.
+- [x] **T16 (P2, human: ~4h / CC: ~15min):** free-driving guard rails (respawn, boundary, reset key) and the rails fallback exit test.
   - Surfaced by: D20
   - Files: `src/controllers/drive/`
   - Verify: flip/respawn E2E
@@ -585,19 +596,19 @@ This review ran text-only, because the gstack designer has no OpenAI key; mockup
 
 ### Design implementation tasks
 
-- [ ] **DT1 (P1, human: ~3h / CC: ~15min):** HUD. Persistent corner HUD (name, role, Resume, Contact, mute, FR/EN), a skippable flyover, and the portrait ☰ fold.
+- [~] **DT1 (P1, human: ~3h / CC: ~15min):** HUD. Persistent corner HUD (name, role, Resume, Contact, mute, FR/EN), a skippable flyover, and the portrait ☰ fold. *(name, role, Resume, Contact, FR/EN done; mute and the flyover pending)*
   - Surfaced by: D4, D13
   - Files: `src/ui/Hud.tsx`
   - Verify: E2E, the HUD is visible in the shell, the flyover and the world at 375px and 1280px.
-- [ ] **DT2 (P1, human: ~1d / CC: ~30min):** ExhibitPanel. The fixed D5 order, side sheet or bottom sheet, `role=dialog`, focus trap.
+- [x] **DT2 (P1, human: ~1d / CC: ~30min):** ExhibitPanel. The fixed D5 order, side sheet or bottom sheet, `role=dialog`, focus trap.
   - Surfaced by: D5, D12, D13
   - Files: `src/ui/ExhibitPanel.tsx`
   - Verify: axe + a keyboard E2E.
-- [ ] **DT3 (P1, human: ~1d / CC: ~30min):** Prompts. Contextual input-aware prompts and the Esc/Back chip.
+- [x] **DT3 (P1, human: ~1d / CC: ~30min):** Prompts. Contextual input-aware prompts and the Esc/Back chip.
   - Surfaced by: D8
   - Files: `src/ui/Prompt.tsx`, `src/core/inputDevice.ts`
   - Verify: E2E, the spawn hint fades after moving and the drive prompt shows near the car.
-- [ ] **DT4 (P2, human: ~2d / CC: ~1h):** States. Implement the D7 state table.
+- [~] **DT4 (P2, human: ~2d / CC: ~1h):** States. Implement the D7 state table. *(loading, error and context-lost states done; mini-game result states come with M3/M5)*
   - Surfaced by: D7
   - Files: `src/ui/`, `src/zones/`
   - Verify: one E2E assertion per row.
@@ -605,15 +616,15 @@ This review ran text-only, because the gstack designer has no OpenAI key; mockup
   - Surfaced by: D9
   - Files: `src/zones/hobby/`, `src/zones/spawn/`
   - Verify: E2E, the postcard opens and copying the email works.
-- [ ] **DT6 (P1, human: ~1h / CC: ~10min):** Tokens. CSS variables and self-hosted font subsets from `DESIGN.md`, shared by the HUD, panels and `/resume`.
+- [x] **DT6 (P1, human: ~1h / CC: ~10min):** Tokens. CSS variables and self-hosted font subsets from `DESIGN.md`, shared by the HUD, panels and `/resume`.
   - Surfaced by: D11
   - Files: `src/ui/tokens.css`, `scripts/build-resume.ts`
   - Verify: no default font stack in the computed styles.
-- [ ] **DT7 (P1, human: ~1d / CC: ~30min):** Accessibility. Reduced-motion mode, the skip link, the canvas label, 44px targets.
+- [~] **DT7 (P1, human: ~1d / CC: ~30min):** Accessibility. Reduced-motion mode, the skip link, the canvas label, 44px targets. *(canvas label and reduced motion for the camera and screens done; skip link and a 44 px audit pending)*
   - Surfaced by: D12
   - Files: `src/core/motion.ts`, `index.html`
   - Verify: an E2E run with `reducedMotion: reduce` + axe.
-- [ ] **DT8 (P2, human: ~2d / CC: ~1h):** World look. Golden-hour lighting, fog and the palette in the M0 graybox, plus the mountain anchor silhouette in the M1 blockout.
+- [x] **DT8 (P2, human: ~2d / CC: ~1h):** World look. Golden-hour lighting, fog and the palette in the M0 graybox, plus the mountain anchor silhouette in the M1 blockout.
   - Surfaced by: D10, D6
   - Files: `src/world/lighting.ts`
   - Verify: manual check against `DESIGN.md`.

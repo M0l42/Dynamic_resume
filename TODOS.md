@@ -47,18 +47,6 @@
 - **Context:** v1 ships footage + reward curve only (exhibit table). Keep the race track original and unbranded, because playable Sonic assets carry much more takedown risk than footage (see the D23 accepted risk).
 - **Depends on / blocked by:** The M3 Sonic cabinet shipped as footage first, the `logic.ts`/`view.tsx` convention (9A), and a per-frame position export from the training runs.
 
-## Visual mockups before M2
-
-- **What:** Run `~/.claude/skills/gstack/design/dist/design setup` (it needs an OpenAI API key). Then generate 3 variants each of three screens and approve them on a comparison board:
-  - the spawn view (golden hour, mountain anchor, corner HUD)
-  - the exhibit panel (slate panel, D5 content order)
-  - `/resume` (DESIGN.md tokens)
-- **Why:** `/plan-design-review` ran text-only because the designer had no API key, so AI slop and design-system alignment stopped at 8/10. M2 locks the art style.
-- **Pros:** Catches problems like "the slate panel feels heavy over golden hour" before any 3D art exists.
-- **Cons:** Needs an API key and costs a little per generation.
-- **Context:** The briefs come straight from D10, D11 and D13 in `Docs/designs/playable-resume-world.md` and from `DESIGN.md`. Save outputs to `~/.gstack/projects/Dynamic_resume/designs/`.
-- **Depends on / blocked by:** An API key. It must happen before M2.
-
 ## Zone-reach analytics
 
 - **What:** Send anonymous `zone-entered` (career / workshop / hobby) and `exhibit-opened` (exhibit id) events, using privacy-friendly static-site analytics such as GoatCounter (no cookies).
