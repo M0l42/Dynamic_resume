@@ -294,7 +294,14 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
     - Deviation from 8A: one shared shader, not a per-screen `ScreenSurface` with frustum gating. Nothing uploads per screen, so there's nothing to gate.
     - The M3 Sonic button can swap the atlas for a video texture (`setScreenAtlas`).
     - Test hook: `screenAtlas()` (E2E checks it's drawn and changes with the language) and `setWalkYaw()` (heading without keyboard timing; it fixed a load-dependent flake in the world-edge test).
-  - Next: the `/resume` polish, then kits for the other towns and the workshop.
+  - **Step 3, `/resume` polish:**
+    - Self-hosted fonts (the build copies four woff2 into `fonts/`, with no third-party requests).
+    - Readable dates everywhere (`formatRange`: "Oct 2025 – Jul 2026", shared with the signs and panels).
+    - "Play the 3D version" leads the page in a quiet callout (no hero), and the language switch sits top right.
+    - Course projects are listed under their course.
+    - TODO drafts stay off the page; in the world, their panel says "More soon".
+    - Print stylesheet.
+  - Next: kits for the other towns and the workshop.
 - **M3: Workshop, part 1.** Snake + AI, Game of Life floor, website buildings, Sonic cabinet. Each game's rules go in `logic.ts` (9A).
 - **M4: Workshop, part 2.** Arduino shredder and laser, LeaseMate site, and `fetch-github.ts` (4A).
 - **M5: Hobby mountain.** Graded bouldering routes, the Smash target challenge, the LoL challenge.

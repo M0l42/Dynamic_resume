@@ -48,6 +48,27 @@ describe("renderResume", () => {
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
   });
 
+  it("keeps drafts (TODO placeholders) off the page", () => {
+    const html = renderResume(resume, "en", "/");
+    expect(html).not.toMatch(/\bTODO\b/);
+  });
+
+  it("lists course projects under their course, not with the personal projects", () => {
+    const html = renderResume(resume, "en", "/");
+    const course = resume.projects.find((p) => p.course)!;
+    const studies = html.slice(html.indexOf("<h2>Studies</h2>"), html.indexOf("<h2>Projects</h2>"));
+    const projects = html.slice(html.indexOf("<h2>Projects</h2>"), html.indexOf("<h2>Hobbies</h2>"));
+    expect(studies).toContain(course.title.en);
+    expect(projects).not.toContain(course.title.en);
+  });
+
+  it("names months and self-hosts its fonts under the base path", () => {
+    const html = renderResume(resume, "fr", "/x/");
+    expect(html).toContain("déc. 2022");
+    expect(html).toContain("url(/x/fonts/");
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)/);
+  });
+
   it("maps languages to paths", () => {
     expect(resumePath("en")).toBe("resume/");
     expect(resumePath("fr")).toBe("fr/resume/");

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { formatRange } from "../content/format";
+import { formatRange, isDraft } from "../content/format";
 import type { Localized } from "../content/schema";
 import { useGame } from "../core/store";
 import { STRINGS } from "../ui/strings";
@@ -85,9 +85,10 @@ function contentFor(id: string, lang: "en" | "fr"): Content | null {
     return {
       heading: l(project.title),
       meta: meta || undefined,
-      fact: l(project.fact),
+      // A draft (TODO placeholder in resume.json) never shows its placeholder to visitors.
+      fact: isDraft(l(project.fact)) ? t.soon : l(project.fact),
       bullets: [],
-      stack: project.stack,
+      stack: project.stack.filter((item) => !isDraft(item)),
       links: [
         ...(project.repo ? [{ label: t.code, href: project.repo }] : []),
         ...(project.live ? [{ label: t.live, href: project.live }] : []),

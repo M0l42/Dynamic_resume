@@ -15,6 +15,7 @@ Docs/*
 # Generated at build time from src/content/resume.json
 public/resume/
 public/fr/
+public/fonts/
 test-results/
 playwright-report/
 *.tsbuildinfo
