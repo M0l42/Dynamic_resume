@@ -1,7 +1,7 @@
 import type { BuildingStyle, Localized, Resume } from "../content/schema";
 import { BOULDERS, boulderRadius } from "./boulders";
 import { gateWidth } from "./fitText";
-import { cenareoModel, modelSize, type ModelRef } from "./kits";
+import { modelSize, townModel, workshopModel, type ModelRef, type TownLook } from "./kits";
 
 /**
  * World plan: turns resume.json into a ring valley around the mountain. Pure (no
@@ -318,6 +318,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     title: string | Localized;
     role?: Localized;
     display: ProjectDisplay;
+    model?: ModelRef;
   }[] = [];
 
   /**
@@ -396,6 +397,9 @@ export function worldPlan(resume: Resume): WorldPlan {
   let sideToggle = 0;
   const towns: Town[] = orderedTowns.map(({ town, entries }, townIndex) => {
     const isLast = townIndex === orderedTowns.length - 1;
+    // Each town wears one look (kits.ts): the DOOH city, a campus, or suburban streets.
+    const look: TownLook = isLast ? "cenareo" : entries.every((e) => e.kind === "study") ? "campus" : "suburban";
+    const nextModel = (style: BuildingStyle) => townModel(look, style, (modelUses[style] = (modelUses[style] ?? -1) + 1));
     const first = theta;
     const entryTheta = new Map<string, number>();
     const buildings: Building[] = [];
@@ -411,7 +415,8 @@ export function worldPlan(resume: Resume): WorldPlan {
     ) => {
       const side: 1 | -1 = sideToggle++ % 2 === 0 ? 1 : -1; // alternate sides of the road
       // Cenareo City is at final art (M2): a kit model, and the footprint is its real size.
-      const model = isLast ? cenareoModel(style, (modelUses[style] = (modelUses[style] ?? -1) + 1)) : null;
+      // Final art: a kit model, and the footprint is its real size (`size` is the blockout fallback).
+      const model = nextModel(style);
       const placed = besideRing(theta, side, model ? modelSize(model) : size);
       colliders.push(placed.box);
       exhibits.push({
@@ -458,7 +463,7 @@ export function worldPlan(resume: Resume): WorldPlan {
         .filter((pl) => !droppable(pl.kind))
         .forEach((p, j) => {
           const theta = entryTheta.get(entry.id)! + step((j + 0.5) * BACK_ROW_SPACING);
-          pendingBackRow.push({ theta, into: buildings, zone: "career", id: p.id, style: p.style, title: p.title, role: p.subtitle, display: "building" });
+          pendingBackRow.push({ theta, into: buildings, zone: "career", id: p.id, style: p.style, title: p.title, role: p.subtitle, display: "building", model: nextModel(p.style) });
         });
     }
 
@@ -485,7 +490,8 @@ export function worldPlan(resume: Resume): WorldPlan {
       const t = WORKSHOP_START - (i * PROJECT_SPACING) / RING.radius;
       const side: 1 | -1 = i % 2 === 0 ? -1 : 1; // inside first (toward the mountain)
       const display = p.display ?? "building";
-      const placed = besideRing(t, side, footprintOf(display, p.style));
+      const model = display === "building" ? workshopModel(p.style ?? "lab", i) : null;
+      const placed = besideRing(t, side, model ? modelSize(model) : footprintOf(display, p.style));
       if (display === "life") placed.box.walkable = true;
       colliders.push(placed.box);
       exhibits.push({
@@ -501,24 +507,26 @@ export function worldPlan(resume: Resume): WorldPlan {
       // Screens here too (most buildings, not all): the DOOH years spill into the workshop.
       const dooh = p.style === "chapel" || display !== "building" ? undefined : WORKSHOP_DOOH[i % WORKSHOP_DOOH.length];
       if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
-      return { exhibitId: p.id, box: placed.box, zone: "workshop" as const, tall: false, dooh, style: p.style ?? "lab", display, front: placed.front };
+      return { exhibitId: p.id, box: placed.box, zone: "workshop" as const, tall: false, dooh, style: p.style ?? "lab", display, front: placed.front, ...(model ? { model } : {}) };
     });
   // Off-road side projects: tucked in a back row behind the workshop, down a footpath.
   workshopProjects
     .filter((p) => p.offRoad)
     .forEach((p, i) => {
       const theta = WORKSHOP_START - ((i * 2 + 1) * PROJECT_SPACING) / RING.radius;
-      pendingBackRow.push({ theta, into: workshop, zone: "workshop", id: p.id, style: p.style ?? "lab", title: p.title, display: p.display ?? "building" });
+      const display = p.display ?? "building";
+      const model = display === "building" ? workshopModel(p.style ?? "lab", i + 5) : null;
+      pendingBackRow.push({ theta, into: workshop, zone: "workshop", id: p.id, style: p.style ?? "lab", title: p.title, display, ...(model ? { model } : {}) });
     });
 
   // --- Back rows, now that every roadside building stands ---------------------------
   for (const b of pendingBackRow) {
-    const spot = backRowSpot(b.theta, b.display === "building" ? [6, 5, 6] : footprintOf(b.display));
+    const spot = backRowSpot(b.theta, b.model ? modelSize(b.model) : b.display === "building" ? [6, 5, 6] : footprintOf(b.display));
     if (b.display === "life") spot.box.walkable = true;
     colliders.push(spot.box);
     footpaths.push(spot.footpath);
     exhibits.push({ id: b.id, zone: b.zone, kind: "project", position: spot.sign, approach: spot.approach, facing: spot.facing, radius: SIGN_RADIUS, title: b.title, role: b.role });
-    b.into.push({ exhibitId: b.id, box: spot.box, zone: b.zone, tall: false, style: b.style, display: b.display, front: spot.front });
+    b.into.push({ exhibitId: b.id, box: spot.box, zone: b.zone, tall: false, style: b.style, display: b.display, front: spot.front, ...(b.model ? { model: b.model } : {}) });
   }
 
   // --- Hobbies: signs along the trail toward the mountain ------------------------------

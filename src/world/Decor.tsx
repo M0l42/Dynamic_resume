@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
@@ -6,11 +6,14 @@ import { BOULDERS, boulderVertices, type Boulder } from "./boulders";
 import { SHELF_TREES } from "./mountain";
 import { PALETTE } from "./Environment";
 import { PLAN } from "./plan";
+import { KitInstances } from "./kitModels";
+import { modelSize } from "./kits";
 import type { Prop } from "./worldPlan";
 
 /**
- * Decor: trees and rocks drawn with instancing (one draw call per
- * mesh kind instead of one per prop, which keeps the ~150 draw-call budget, 12A).
+ * Decor: trees and rocks drawn with instancing (one draw call per mesh kind instead of
+ * one per prop, which keeps the ~150 draw-call budget, 12A). Final art comes from the
+ * nature kit; the code-built cones and blobs below remain as the loading fallback.
  * Collisions for props live in CoreColliders.
  */
 
@@ -73,6 +76,58 @@ function Rocks({ rocks }: { rocks: Prop[] }) {
   );
 }
 
+// --- Final art (M2): Kenney nature-kit trees and stones, recolored to the world palette ---
+
+/** Tree species, used in turn; `height` is the model's height in kit units (models.json). */
+const TREE_KINDS = ["tree_pineRoundB", "tree_pineTallA", "tree_default", "tree_oak"] as const;
+const STONE_KINDS = ["stone_largeA", "stone_tallA", "stone_largeC"] as const;
+
+/** One world matrix per prop: at its spot, turned, scaled so the model reads at `size`. */
+function propMatrices(props: Prop[], kind: string, fit: (p: Prop, size: [number, number, number]) => number): Matrix4[] {
+  const [sx, sy, sz] = modelSize({ kit: "nature", name: kind }, 1);
+  return props.map((p) =>
+    new Matrix4().compose(
+      new Vector3(p.position[0], p.position[1], p.position[2]),
+      new Quaternion().setFromAxisAngle(up, p.yaw),
+      new Vector3(1, 1, 1).multiplyScalar(fit(p, [sx, sy, sz])),
+    ),
+  );
+}
+
+/** Trees at their old silhouette (≈ 3.7 × size tall), so colliders and spacing still fit. */
+function KitTrees({ trees }: { trees: Prop[] }) {
+  const groups = useMemo(
+    () =>
+      TREE_KINDS.map((kind, k) => {
+        const mine = trees.filter((_, i) => (i * 7 + 3) % TREE_KINDS.length === k);
+        return { kind, transforms: propMatrices(mine, kind, (p, [, h]) => (p.size * 3.7) / h) };
+      }),
+    [trees],
+  );
+  return (
+    <>
+      {groups.map((g) => g.transforms.length > 0 && <KitInstances key={g.kind} kit="nature" name={g.kind} transforms={g.transforms} />)}
+    </>
+  );
+}
+
+/** Rocks about as wide as their old footprint (size × 1.6), half sunk into the ground. */
+function KitRocks({ rocks }: { rocks: Prop[] }) {
+  const groups = useMemo(
+    () =>
+      STONE_KINDS.map((kind, k) => {
+        const mine = rocks.filter((_, i) => (i * 5 + 1) % STONE_KINDS.length === k);
+        return { kind, transforms: propMatrices(mine, kind, (p, [w, , d]) => (p.size * 1.6) / Math.max(w, d)) };
+      }),
+    [rocks],
+  );
+  return (
+    <>
+      {groups.map((g) => g.transforms.length > 0 && <KitInstances key={g.kind} kit="nature" name={g.kind} transforms={g.transforms} />)}
+    </>
+  );
+}
+
 /**
  * Practice boulders by the trail: convex blocks with one flat climbing face (boulders.ts).
  * Their holds are drawn with every other route's (StaticHolds), so they sit on the face.
@@ -117,8 +172,11 @@ export function Decor() {
   const secrets = useMemo(() => PLAN.exhibits.filter((e) => e.kind === "secret"), []);
   return (
     <>
-      <Trees trees={trees} />
-      <Rocks rocks={rocks} />
+      {/* The code-built trees and rocks stand in while the nature kit loads. */}
+      <Suspense fallback={<><Trees trees={trees} /><Rocks rocks={rocks} /></>}>
+        <KitTrees trees={trees} />
+        <KitRocks rocks={rocks} />
+      </Suspense>
       {BOULDERS.map((b) => (
         <BoulderMesh key={b.id} b={b} />
       ))}

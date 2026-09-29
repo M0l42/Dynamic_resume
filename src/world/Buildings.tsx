@@ -1,5 +1,4 @@
 import { Suspense, useEffect, useMemo } from "react";
-import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { prefersReducedMotion } from "../core/input";
 import {
@@ -17,7 +16,6 @@ import {
   SphereGeometry,
   Vector3,
   type BufferGeometry,
-  type Mesh,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { BuildingStyle } from "../content/schema";
@@ -27,7 +25,7 @@ import { ATLAS_SIZE, drawAtlas, slideDecks } from "../render/slides";
 import { useGame } from "../core/store";
 import { bodies } from "../core/bodies";
 import { resume as RESUME } from "./plan";
-import { KIT_SCALE, modelOffset, type ModelRef } from "./kits";
+import { KitModel } from "./kitModels";
 import { BILLBOARD, RING_SCREEN, buildingTotemLocal, type Box, type Building, type DoohStyle, type Installation } from "./worldPlan";
 
 /**
@@ -368,39 +366,6 @@ const glowMaterial = new MeshStandardMaterial({
   emissive: new Color(PALETTE.career),
   emissiveIntensity: 0.8,
 });
-
-/** URL of a packed kit (scripts/assets.ts), under the site's base path. */
-const kitUrl = (kit: string) => `${import.meta.env.BASE_URL}models/${kit}.glb`;
-
-/**
- * One model from a packed kit, cloned (geometry and texture stay shared), scaled to meters
- * and turned so its door faces the road. Meshopt-decoded locally; Draco stays off, since
- * its decoder would come from a CDN.
- */
-function KitModel({ model, height, front }: { model: ModelRef; height: number; front: 1 | -1 }) {
-  const gltf = useGLTF(kitUrl(model.kit), false, true);
-  const object = useMemo(() => {
-    const source = gltf.scene.getObjectByName(model.name);
-    if (!source) return null;
-    const clone = source.clone(true);
-    clone.traverse((o) => {
-      if ((o as Mesh).isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
-    return clone;
-  }, [gltf, model.name]);
-  const [ox, oy, oz] = modelOffset(model);
-  if (!object) return null;
-  return (
-    <group rotation-y={front > 0 ? 0 : Math.PI}>
-      <group position={[ox, -height / 2 + oy, oz]} scale={KIT_SCALE}>
-        <primitive object={object} />
-      </group>
-    </group>
-  );
-}
 
 export function BuildingMesh({ b }: { b: Building }) {
   const [w, h, d] = b.box.size;

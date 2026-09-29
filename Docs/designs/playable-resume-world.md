@@ -303,7 +303,17 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
     - Print stylesheet.
   - **Budgets on real assets (12A):** the draw-call E2E now stands at exhibits the plan places (Marseille, campus, three Cenareo spots, workshop), so it follows the layout. Measured on the GPU: spawn 120, Cenareo City 58–72, busiest 125, all under 150. Core bundle 1.26 MB gzipped; the Cenareo kit loads separately (660 KB).
   - **M2 done (2026-09-29).** Also closed the M1 leftover: the new-version toast (5A). The build writes `version.json` and bakes its id into the app; a newer deploy shows "A new version is out · Reload", and the reload keeps the visitor's position.
-  - Carried to M6 (art pass): kits for the other towns, the workshop, the car and the trees. The pipeline is ready (add a kit to `scripts/assets.ts`, map styles in `kits.ts`).
+  - **Kit pass, pulled into M2 (Nathan agreed: kits make art cheap, and a mixed look isn't shareable):**
+    - Each town wears a look picked from its content (`kits.ts`: the latest career town is the DOOH city, a studies-only town is a campus, older career towns are suburban streets).
+    - Marseille uses City Kit Suburban houses, with roofs repainted terracotta in the palette by the pipeline. The campus and course projects use low commercial blocks. Workshop projects are houses, with a shopfront for the shop; the chapel and the set pieces stay code-built.
+    - The car is the Kenney sports sedan, drawn on the unchanged physics car. Its own wheels are fitted to the physics wheels, so they spin and steer.
+    - Trees and stones come from the nature kit, recolored to the world palette and instanced per species (`KitInstances`).
+    - Pipeline additions: palette-region and material recoloring; every material forced non-metallic (the nature kit exported everything as metal, which rendered black).
+    - Kits: city-commercial 660 KB, city-suburban 490 KB, nature 63 KB, car 41 KB.
+    - Fixed along the way:
+      - The privacy guard's phone pattern flagged a licence date; it now needs one consistent separator, and there are unit tests.
+      - A software-renderer drive test now waits on distance for up to 40 s (the heavier world is slower on CPU rendering; it was never broken).
+  - Still for M6: lighting and post-processing polish, sound, the loading intro, the avatar.
 - **M3: Workshop, part 1.** Snake + AI, Game of Life floor, website buildings, Sonic cabinet. Each game's rules go in `logic.ts` (9A).
 - **M4: Workshop, part 2.** Arduino shredder and laser, LeaseMate site, and `fetch-github.ts` (4A).
 - **M5: Hobby mountain.** Graded bouldering routes, the Smash target challenge, the LoL challenge.

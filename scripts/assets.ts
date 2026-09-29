@@ -21,10 +21,70 @@ import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, getBounds, meshopt, mergeDocuments, prune, unpartition, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
+import sharp from "sharp";
 
-/** `skip`: source models left out of the kit until the world needs them (each costs download size). */
-type Kit = { name: string; source: string; skip?: RegExp };
-const KITS: Kit[] = [{ name: "city-commercial", source: "art/kenney/city-kit-commercial", skip: /^low-detail-/ }];
+/**
+ * `skip`: source models left out of the kit until the world needs them (each costs download size).
+ * `recolorTexture`: palette swatches (pixel rects in the kit's palette PNG) repainted to a
+ *   color, keeping each pixel's shading. Kenney kits color everything from one palette.
+ * `recolorMaterials`: flat material colors by name (kits without a palette texture).
+ */
+type Kit = {
+  name: string;
+  source: string;
+  skip?: RegExp;
+  recolorTexture?: { rect: [number, number, number, number]; to: string }[];
+  recolorMaterials?: Record<string, string>;
+};
+const KITS: Kit[] = [
+  { name: "city-commercial", source: "art/kenney/city-kit-commercial", skip: /^low-detail-/ },
+  // Marseille's houses: terracotta roofs instead of the kit's green.
+  { name: "city-suburban", source: "art/kenney/city-kit-suburban", recolorTexture: [{ rect: [0, 128, 64, 128], to: "#C9704A" }] },
+  { name: "car", source: "art/kenney/car-kit" },
+  // Trees and rocks in the world palette (sage leaves, warm bark, slate stone), not the kit's teal.
+  {
+    name: "nature",
+    source: "art/kenney/nature-kit",
+    recolorMaterials: {
+      leafsGreen: "#6F8F4E",
+      leafsDark: "#4E6B3A",
+      leafsFall: "#B98A3E",
+      woodBark: "#7A5238",
+      woodBarkDark: "#5E3F2C",
+      stone: "#7C8391",
+      dirt: "#8C6A4F",
+      grass: "#7E9A68",
+    },
+  },
+];
+
+/** "#RRGGBB" → linear 0..1 RGB (glTF base colors are linear). */
+function linear(hex: string): [number, number, number] {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+}
+
+/** Repaints palette rects to a color, keeping each pixel's shading relative to the rect's average. */
+async function recolorPalette(png: Uint8Array, edits: NonNullable<Kit["recolorTexture"]>): Promise<Uint8Array> {
+  const image = sharp(png).ensureAlpha();
+  const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
+  for (const { rect, to } of edits) {
+    const [x0, y0, w, h] = rect;
+    const target = [1, 3, 5].map((i) => parseInt(to.slice(i, i + 2), 16));
+    const lum = (i: number) => 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
+    let sum = 0;
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) sum += lum((y * info.width + x) * 4);
+    const mean = sum / (w * h) || 1;
+    for (let y = y0; y < y0 + h; y++) {
+      for (let x = x0; x < x0 + w; x++) {
+        const i = (y * info.width + x) * 4;
+        const k = lum(i) / mean;
+        for (let c = 0; c < 3; c++) data[i + c] = Math.max(0, Math.min(255, Math.round(target[c]! * k)));
+      }
+    }
+  }
+  return new Uint8Array(await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer());
+}
 
 type Bounds = { size: [number, number, number]; min: [number, number, number] };
 const round = (v: number) => Math.round(v * 1000) / 1000;
@@ -55,6 +115,23 @@ for (const kit of KITS) {
     const root = target.createNode(name);
     for (const child of sourceScene.listChildren()) root.addChild(map.get(child) as typeof root);
     scene.addChild(root);
+  }
+  if (kit.recolorTexture) {
+    for (const texture of target.getRoot().listTextures()) {
+      const image = texture.getImage();
+      if (image) texture.setImage(await recolorPalette(image, kit.recolorTexture));
+    }
+  }
+  // Kenney's nature kit exports every material fully metallic: with no environment map
+  // to reflect, metal renders near-black. Nothing in these kits is metal: make it all matte.
+  for (const material of target.getRoot().listMaterials()) {
+    if (!material.getMetallicRoughnessTexture()) material.setMetallicFactor(0).setRoughnessFactor(1);
+  }
+  if (kit.recolorMaterials) {
+    for (const material of target.getRoot().listMaterials()) {
+      const hex = kit.recolorMaterials[material.getName()];
+      if (hex) material.setBaseColorFactor([...linear(hex), 1]);
+    }
   }
   // Drop the scenes the merge brought along: only ours is kept.
   for (const s of target.getRoot().listScenes()) if (s !== scene) s.dispose();

@@ -1,16 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import resume from "../src/content/resume.json" with { type: "json" };
+import { EMAIL, PHONE } from "./privacyPatterns";
 
 // The repo is public from the first push (D17). Fail on PDFs, phone numbers, and any
 // email address except the contact address deliberately published in resume.json.
 // The one allowed PDF is the CV that resume.json publishes (person.cvPdf), checked by path.
 const allowedPdfs = new Set(resume.person.cvPdf ? [`public/${resume.person.cvPdf}`] : []);
 const allowedEmails = new Set([resume.person.email, "noreply@github.com"]);
-const phone = /(?:\+33\s?|\b0)[1-9](?:[\s.-]?\d{2}){4}\b/;
-const email = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const phone = PHONE;
+const email = EMAIL;
 const textFile = /\.(ts|tsx|js|json|md|html|css|yml|yaml|txt)$/;
-const ignored = /(^|\/)(package-lock\.json)$/;
+// privacyPatterns(.test).ts hold made-up example numbers to test the pattern itself.
+const ignored = /(^|\/)(package-lock\.json|privacyPatterns(\.test)?\.ts)$/;
 
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" })
   .split("\n")

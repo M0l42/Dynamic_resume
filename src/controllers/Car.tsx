@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider } from "@react-three/rapier";
 import { EcctrlVehicle, ShapeCastWheel, type EcctrlVehicleHandle } from "ecctrl/vehicle";
-import { Quaternion, Vector3 } from "three";
+import { Box3, Quaternion, Vector3 } from "three";
 import { bodies } from "../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, joystick } from "../core/input";
 import { CAR_PARK } from "../world/layout";
+import { useKitObject } from "../world/kitModels";
+import { modelOffset, modelSize } from "../world/kits";
 import { BOUNDARY_RADIUS, VALLEY_CENTER } from "../world/worldPlan";
 
 const parkQuat = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), CAR_PARK.yaw);
@@ -45,12 +47,70 @@ const torque = new Vector3();
 // (the default 16 bounced while parked).
 const WHEEL = { rayShapeR: 0.35, wheelModelRadius: 0.35, rayLength: 0.45, springK: 300, dampingC: 40 } as const;
 
-function WheelMesh() {
+function PlainWheel() {
   return (
     <mesh rotation-z={Math.PI / 2} castShadow>
       <cylinderGeometry args={[WHEEL.rayShapeR, WHEEL.rayShapeR, 0.25, 10]} />
       <meshStandardMaterial color="#2B303A" flatShading />
     </mesh>
+  );
+}
+
+// Final art (M2): the Kenney sports sedan (car kit), scaled so its length matches the
+// 3.6 m collider. Physics is unchanged: the body is only drawn on top of it.
+const CAR_MODEL = { kit: "car", name: "sedan-sports" } as const;
+const CAR_SCALE = 3.6 / modelSize(CAR_MODEL, 1)[2];
+
+/** The car body, without its wheels (the physics wheels draw those, so they spin and steer). */
+function KitCarBody() {
+  const body = useKitObject(CAR_MODEL.kit, CAR_MODEL.name, /^wheel-/);
+  const [ox, , oz] = modelOffset(CAR_MODEL, CAR_SCALE);
+  if (!body) return null;
+  // The model's feet (y = 0) go on the ground: wheel centers at -0.35, radius 0.35.
+  return <primitive object={body} position={[ox, -0.7, oz]} scale={CAR_SCALE} />;
+}
+
+/**
+ * One of the model's own wheels, fitted to the physics wheel: measured, scaled so its
+ * diameter is exactly the physics wheel's, and centered on it.
+ */
+function KitWheel({ side }: { side: "left" | "right" }) {
+  const wheel = useKitObject(CAR_MODEL.kit, `wheel-front-${side}`);
+  const fitted = useMemo(() => {
+    if (!wheel) return null;
+    wheel.position.set(0, 0, 0);
+    wheel.scale.setScalar(1);
+    wheel.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(wheel);
+    const size = box.getSize(new Vector3());
+    const k = (WHEEL.rayShapeR * 2) / Math.max(size.y, size.z, 1e-6);
+    wheel.scale.setScalar(k);
+    wheel.position.copy(box.getCenter(new Vector3())).multiplyScalar(-k);
+    return wheel;
+  }, [wheel]);
+  return fitted ? <primitive object={fitted} /> : null;
+}
+
+function WheelMesh({ side }: { side: "left" | "right" }) {
+  return (
+    <Suspense fallback={<PlainWheel />}>
+      <KitWheel side={side} />
+    </Suspense>
+  );
+}
+
+function PlainBody() {
+  return (
+    <>
+      <mesh castShadow>
+        <boxGeometry args={[1.8, 0.7, 3.6]} />
+        <meshStandardMaterial color="#D6453D" flatShading />
+      </mesh>
+      <mesh position={[0, 0.55, -0.3]} castShadow>
+        <boxGeometry args={[1.5, 0.45, 1.8]} />
+        <meshStandardMaterial color="#FFF4D6" flatShading />
+      </mesh>
+    </>
   );
 }
 
@@ -146,27 +206,22 @@ export function Car({ driving }: { driving: boolean }) {
   return (
     <EcctrlVehicle ref={ref} position={CAR_PARK.position} rotation={[0, CAR_PARK.yaw, 0]} name="car">
       <CuboidCollider args={[0.9, 0.35, 1.8]} massProperties={MASS_PROPS} />
-      <mesh castShadow>
-        <boxGeometry args={[1.8, 0.7, 3.6]} />
-        <meshStandardMaterial color="#D6453D" flatShading />
-      </mesh>
-      <mesh position={[0, 0.55, -0.3]} castShadow>
-        <boxGeometry args={[1.5, 0.45, 1.8]} />
-        <meshStandardMaterial color="#FFF4D6" flatShading />
-      </mesh>
+      <Suspense fallback={<PlainBody />}>
+        <KitCarBody />
+      </Suspense>
       {wheelsReady && (
         <>
           <ShapeCastWheel position={[0.85, -0.35, 1.25]} {...WHEEL} driveWheel steerWheel brakeWheel>
-            <WheelMesh />
+            <WheelMesh side="left" />
           </ShapeCastWheel>
           <ShapeCastWheel position={[-0.85, -0.35, 1.25]} {...WHEEL} driveWheel steerWheel brakeWheel>
-            <WheelMesh />
+            <WheelMesh side="right" />
           </ShapeCastWheel>
           <ShapeCastWheel position={[0.85, -0.35, -1.25]} {...WHEEL} driveWheel brakeWheel>
-            <WheelMesh />
+            <WheelMesh side="left" />
           </ShapeCastWheel>
           <ShapeCastWheel position={[-0.85, -0.35, -1.25]} {...WHEEL} driveWheel brakeWheel>
-            <WheelMesh />
+            <WheelMesh side="right" />
           </ShapeCastWheel>
         </>
       )}

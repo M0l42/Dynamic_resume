@@ -107,7 +107,8 @@ test("walk to the car, drive it, and step out beside it", async ({ page }) => {
     const end = await page.evaluate(() => window.__game.carPosition()!);
     return Math.hypot(end[0] - start[0], end[2] - start[2]);
   };
-  expect(await holdUntil(page, "KeyW", async () => (await driven()) > 3)).toBe(true);
+  // Distance, not time: on a loaded software renderer physics covers little per real second.
+  expect(await holdUntil(page, "KeyW", async () => (await driven()) > 3, 40_000)).toBe(true);
 
   await page.keyboard.press("Escape");
   await expect.poll(() => mode(page)).toBe("walk");
