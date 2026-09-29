@@ -102,7 +102,16 @@ async function recolorPalette(png: Uint8Array, edits: NonNullable<Kit["recolorTe
 const roundFront = (m: ReturnType<typeof measureFront>) => ({
   front: round(m.front),
   ...(m.screen
-    ? { screen: { y0: round(m.screen.y0), y1: round(m.screen.y1), x0: round(m.screen.x0), x1: round(m.screen.x1), z: round(m.screen.z) } }
+    ? {
+        screen: {
+          face: m.screen.face,
+          y0: round(m.screen.y0),
+          y1: round(m.screen.y1),
+          u0: round(m.screen.u0),
+          u1: round(m.screen.u1),
+          inset: round(m.screen.inset),
+        },
+      }
     : {}),
 });
 
@@ -124,8 +133,10 @@ function listNodes(scene: Scene): Node[] {
  *   wall (see the grid below), with its own wall depth. The big facade screen goes there,
  *   off-center if a porch roof or an eave takes one side.
  */
-type ScreenBand = { y0: number; y1: number; x0: number; x1: number; z: number };
-function measureFront(scene: Scene, min: vec3, max: vec3): { front: number; screen?: ScreenBand } {
+type ScreenFace = "front" | "right" | "left";
+/** A plain-wall rectangle on one face: y and u (along the face) spans, and how far behind the face's bound. */
+type ScreenRect = { face: ScreenFace; y0: number; y1: number; u0: number; u1: number; inset: number; area: number };
+function measureFront(scene: Scene, min: vec3, max: vec3): { front: number; screen?: ScreenRect } {
   const tris: number[][] = [];
   for (const node of listNodes(scene)) {
     const mesh = node.getMesh();
@@ -158,38 +169,81 @@ function measureFront(scene: Scene, min: vec3, max: vec3): { front: number; scre
   const finite = wallHits.filter(Number.isFinite);
   const front = finite.length ? median(finite) : max[2];
 
-  // A grid over the facade, above the ground floor: a cell is "wall" when its ray hits
-  // within ±0.03 units (~0.2 m) of its row's wall. Window frames stick out ~0.14 m and
-  // pass; eaves, porch roofs and roof slopes are much further off (or missed) and don't.
+  // Where the big facade screen can go: the front if it has a plain patch, else a side.
+  const screen = plainRect(tris, min, max, "front") ?? largest(plainRect(tris, min, max, "right"), plainRect(tris, min, max, "left"));
+  return screen ? { front, screen } : { front };
+}
+
+const largest = (a: ScreenRect | null, b: ScreenRect | null) => (!a ? b : !b ? a : a.area >= b.area ? a : b);
+
+/**
+ * The largest rectangle of PLAIN wall on one face of a building, above the ground floor.
+ * A grid of rays is fired straight at the face. The wall plane is the front-most depth
+ * that a good share of rays hit (window glass sits behind it, frames and floor trims stick
+ * out a little, eaves and porch roofs a lot). A cell counts only if its ray lands on that
+ * plane within ~8 cm, so the screen avoids windows, trims and roofs. Kit units.
+ */
+function plainRect(tris: number[][], min: vec3, max: vec3, face: ScreenFace): ScreenRect | null {
+  // Depth axis (d) and the face's horizontal axis (u): front = +Z (u = X), right = +X / left = -X (u = Z).
+  const [dAxis, uAxis, sign] = face === "front" ? [2, 0, 1] : face === "right" ? [0, 2, 1] : [0, 2, -1];
+  const bound = sign > 0 ? max[dAxis]! : -min[dAxis]!;
+  const [u0, u1] = [min[uAxis]!, max[uAxis]!];
+  const h = max[1] - min[1];
+  const depthAt = (u: number, y: number) => {
+    let best = -Infinity;
+    for (const t of tris) {
+      const d = rayDepth(u, y, t, uAxis, dAxis);
+      if (d !== null && sign * d > best) best = sign * d;
+    }
+    return bound - best; // how far behind the face's bounding plane (Infinity = missed)
+  };
   const ROWS = 36;
   const COLS = 15;
-  const xs = Array.from({ length: COLS }, (_, i) => min[0] + w * (0.08 + (0.84 * i) / (COLS - 1)));
-  const grid = Array.from({ length: ROWS }, (_, r) => {
-    const y = min[1] + h * (0.28 + (0.68 * r) / (ROWS - 1));
-    const hits = xs.map((x) => firstHit(x, y));
-    const finite = hits.filter(Number.isFinite);
-    const z = finite.length ? median(finite) : -Infinity;
-    return { y, z, wall: hits.map((hz) => Number.isFinite(hz) && Math.abs(hz - z) < 0.03) };
-  });
-  // Largest rectangle of wall cells (rows at a similar depth, one shared column run).
-  let best: { y0: number; y1: number; x0: number; x1: number; z: number; area: number } | undefined;
+  const us = Array.from({ length: COLS }, (_, i) => u0 + (u1 - u0) * (0.06 + (0.88 * i) / (COLS - 1)));
+  const ys = Array.from({ length: ROWS }, (_, r) => min[1] + h * (0.28 + (0.68 * r) / (ROWS - 1)));
+  const depth = ys.map((y) => us.map((u) => depthAt(u, y)));
+  // The wall plane: the front-most depth with at least 15% of the hits (±0.012).
+  const all = depth.flat().filter(Number.isFinite).sort((a, b) => a - b);
+  if (!all.length) return null;
+  let plane = all[0]!;
+  for (const d of all) {
+    if (all.filter((x) => Math.abs(x - d) < 0.012).length >= all.length * 0.15) {
+      plane = d;
+      break;
+    }
+  }
+  const wall = depth.map((row) => row.map((d) => Math.abs(d - plane) < 0.012));
+  let best: ScreenRect | null = null;
   for (let i = 0; i < ROWS; i++) {
     for (let j = i; j < ROWS; j++) {
-      if (Math.abs(grid[j]!.z - grid[i]!.z) > 0.03) break;
-      const common = xs.map((_, c) => grid.slice(i, j + 1).every((row) => row.wall[c]));
+      const common = us.map((_, c) => wall.slice(i, j + 1).every((row) => row[c]));
+      if (!common.some(Boolean)) break;
       for (let c0 = 0; c0 < COLS; c0++) {
         if (!common[c0]) continue;
         let c1 = c0;
         while (c1 + 1 < COLS && common[c1 + 1]) c1++;
-        const area = (grid[j]!.y - grid[i]!.y) * (xs[c1]! - xs[c0]!);
-        if (c1 - c0 >= 4 && (!best || area > best.area)) {
-          best = { y0: grid[i]!.y, y1: grid[j]!.y, x0: xs[c0]!, x1: xs[c1]!, z: median(grid.slice(i, j + 1).map((row) => row.z)), area };
+        const area = (ys[j]! - ys[i]!) * (us[c1]! - us[c0]!);
+        if (c1 - c0 >= 3 && ys[j]! - ys[i]! > h * 0.1 && (!best || area > best.area)) {
+          best = { face, y0: ys[i]!, y1: ys[j]!, u0: us[c0]!, u1: us[c1]!, inset: plane, area };
         }
         c0 = c1;
       }
     }
   }
-  return best && best.y1 - best.y0 > h * 0.1 ? { front, screen: { y0: best.y0, y1: best.y1, x0: best.x0, x1: best.x1, z: best.z } } : { front };
+  return best;
+}
+
+/** Where the line through (u, y) along the depth axis crosses a triangle: its depth (null if it misses). */
+function rayDepth(u: number, y: number, t: number[], uAxis: number, dAxis: number): number | null {
+  const P = (k: number) => [t[k * 3 + uAxis]!, t[k * 3 + 1]!, t[k * 3 + dAxis]!] as const;
+  const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = [P(0), P(1), P(2)];
+  const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+  if (Math.abs(det) < 1e-12) return null;
+  const l1 = ((by - cy) * (u - cx) + (cx - bx) * (y - cy)) / det;
+  const l2 = ((cy - ay) * (u - cx) + (ax - cx) * (y - cy)) / det;
+  const l3 = 1 - l1 - l2;
+  if (l1 < 0 || l2 < 0 || l3 < 0) return null;
+  return l1 * az + l2 * bz + l3 * cz;
 }
 
 /** Where the vertical line (x, y) crosses a triangle, as its z (null if it misses). */
@@ -209,8 +263,8 @@ type Bounds = {
   size: [number, number, number];
   min: [number, number, number];
   front?: number;
-  /** Buildings: the largest clear rectangle of flat wall for the facade screen (kit units). */
-  screen?: { y0: number; y1: number; x0: number; x1: number; z: number };
+  /** Buildings: where the facade screen goes, a plain-wall rectangle on the front or a side (kit units). */
+  screen?: { face: "front" | "right" | "left"; y0: number; y1: number; u0: number; u1: number; inset: number };
 };
 const round = (v: number) => Math.round(v * 1000) / 1000;
 

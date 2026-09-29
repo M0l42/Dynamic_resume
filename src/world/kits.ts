@@ -110,7 +110,10 @@ export function workshopModel(style: BuildingStyle, index: number): ModelRef | n
 
 function pieceBounds(kit: KitName, name: string) {
   const b = (
-    models[kit] as Record<string, { size: number[]; min: number[]; front?: number; screen?: { y0: number; y1: number; x0: number; x1: number; z: number } }>
+    models[kit] as Record<
+      string,
+      { size: number[]; min: number[]; front?: number; screen?: { face: ScreenFace; y0: number; y1: number; u0: number; u1: number; inset: number } }
+    >
   )[name];
   if (!b) throw new Error(`model ${kit}/${name} is not in models.json (run npm run assets)`);
   return b;
@@ -175,13 +178,18 @@ export function modelWallInset(ref: ModelRef): number {
 /** Doors top out around here: the facade screen stays above them. */
 const DOOR_TOP = 2.4;
 
+export type ScreenFace = "front" | "right" | "left";
+
 /**
- * Where the big facade screen goes on a kit model (meters): the measured band of flat
- * front wall (no eaves, porch roofs or ledges across it), above the doors, and that band's
- * own inset behind the footprint's face. Null when no band is tall enough: that building
- * keeps its other screens (window, built-in, totem) and skips the facade one.
+ * Where the big facade screen goes on a kit model (meters): the largest rectangle of plain
+ * wall (no windows, trims, eaves or porch roofs across it) the pipeline found, on the front
+ * or, when the front has none, a side. Kept above the doors. `center` runs along the face
+ * (model X on the front, model Z on a side), from the footprint's center; `inset` is how
+ * far that wall sits behind the footprint's side. Null: no plain wall, no facade screen.
  */
-export function modelScreenBand(ref: ModelRef): { bottom: number; top: number; center: number; width: number; inset: number } | null {
+export function modelScreenBand(
+  ref: ModelRef,
+): { face: ScreenFace; bottom: number; top: number; center: number; width: number; inset: number } | null {
   if (COMPOSITES[ref.name]) return null;
   const b = pieceBounds(ref.kit, ref.name);
   if (!b.screen) return null;
@@ -189,13 +197,14 @@ export function modelScreenBand(ref: ModelRef): { bottom: number; top: number; c
   const bottom = Math.max((b.screen.y0 - b.min[1]!) * k, DOOR_TOP);
   const top = (b.screen.y1 - b.min[1]!) * k;
   if (top - bottom < 0.9) return null;
-  // x relative to the footprint's center (models are centered on it, see modelOffset).
-  const mid = b.min[0]! + b.size[0]! / 2;
+  const axis = b.screen.face === "front" ? 0 : 2;
+  const mid = b.min[axis]! + b.size[axis]! / 2;
   return {
+    face: b.screen.face,
     bottom,
     top,
-    center: ((b.screen.x0 + b.screen.x1) / 2 - mid) * k,
-    width: (b.screen.x1 - b.screen.x0) * k,
-    inset: Math.max(0, (b.min[2]! + b.size[2]! - b.screen.z) * k),
+    center: ((b.screen.u0 + b.screen.u1) / 2 - mid) * k,
+    width: (b.screen.u1 - b.screen.u0) * k,
+    inset: b.screen.inset * k,
   };
 }

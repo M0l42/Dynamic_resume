@@ -312,7 +312,8 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
     - Pipeline additions: palette-region and material recoloring; every material forced non-metallic (the nature kit exported everything as metal, which rendered black).
     - **Screens mounted, not floating (Nathan: "they look like they're floating"):** kit buildings' bounding boxes are set by ledges, sills and eaves, so the pipeline measures each facade with a grid of rays:
       - `front`: the real wall, 0.14–0.7 m behind the box. Built-in, window and video-wall screens mount on it.
-      - `screen`: the largest plain-wall rectangle above the doors (no eave, porch roof or slope across it), with its own depth. The big facade screen is centered there, off-center if a porch takes one side, or skipped when the model has none.
+      - `screen`: the largest rectangle of *plain* wall above the doors. The wall plane is the front-most depth most rays hit, and cells must land within ~8 cm of it, so windows, frames, floor trims, eaves and porch roofs are all excluded. The front is preferred, else a side wall. The big facade screen goes there, or is skipped when there's none.
+      - Buildings with shop-window screens don't get the big facade screen too (Nathan).
       - Facade screens also get a slate bezel ("cadre").
     - Kits: city-commercial 660 KB, city-suburban 490 KB, nature 63 KB, car 41 KB.
     - Fixed along the way:

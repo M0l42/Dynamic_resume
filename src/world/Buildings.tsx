@@ -181,7 +181,7 @@ function totemParts(at: Vec3, yaw = 0): Part[] {
  * `band`: where the facade screen goes on a kit model (measured flat wall, above the
  * doors; null = this model has none). Without a model, the blockout default.
  */
-type FacadeBand = { bottom: number; top: number; center: number; width: number; inset: number } | null | undefined;
+type FacadeBand = ReturnType<typeof modelScreenBand> | undefined;
 
 function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, d: number, f: 1 | -1, inset = 0, band?: FacadeBand): Part[] {
   const floor = -h / 2;
@@ -191,15 +191,28 @@ function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, 
   const facadeW = w * 0.6;
   const facadeScreen = (): Part[] => {
     if (band === null) return [];
+    // Shop-window screens already dress a kit building's front: no big one on top (Nathan).
+    if (band && dooh === "window") return [];
     const height = band ? Math.min(1.6, band.top - band.bottom - 0.3) : 1.6;
     const width = band ? Math.min(facadeW, band.width - 0.4) : facadeW;
-    // The band's center is in the model's own frame; the model is turned half-way round when f = -1.
-    const x = band ? band.center * f : 0;
     const y = band ? floor + (band.bottom + band.top) / 2 : floor + Math.min(h - 1.2, 4.2);
-    const z = (m: number) => (band ? f * (d / 2 - band.inset) + f * m : out(m));
+    if (!band || band.face === "front") {
+      // The band's center is in the model's own frame; the model is turned half-way round when f = -1.
+      const x = band ? band.center * f : 0;
+      const z = (m: number) => (band ? f * (d / 2 - band.inset) + f * m : out(m));
+      return [
+        { geometry: box(width + 0.3, height + 0.3, 0.14), at: [x, y, z(0.07)], color: SLATE },
+        { geometry: box(width, height, 0.04), at: [x, y, z(0.16)], color: PALETTE.career, screen: "panel", face: f },
+      ];
+    }
+    // On a side wall: its outward normal is ±X in the model, which the half turn flips with f.
+    const n = (band.face === "right" ? 1 : -1) * f;
+    const x = (m: number) => n * (w / 2 - band.inset) + n * m;
+    const z = band.center * f;
+    const turn: Vec3 = [0, (n * Math.PI) / 2, 0];
     return [
-      { geometry: box(width + 0.3, height + 0.3, 0.14), at: [x, y, z(0.07)], color: SLATE },
-      { geometry: box(width, height, 0.04), at: [x, y, z(0.16)], color: PALETTE.career, screen: "panel", face: f },
+      { geometry: box(width + 0.3, height + 0.3, 0.14), at: [x(0.07), y, z], rotation: turn, color: SLATE },
+      { geometry: box(width, height, 0.04), at: [x(0.16), y, z], rotation: turn, color: PALETTE.career, screen: "panel", face: 1 },
     ];
   };
   const facade: Part[] = style === "tower" ? [] : facadeScreen(); // towers carry a video wall instead
