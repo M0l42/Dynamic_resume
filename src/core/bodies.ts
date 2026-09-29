@@ -29,6 +29,8 @@ export const bodies = {
   drawCalls: 0,
   /** The three.js scene (test hook only: draw-call breakdowns). */
   scene: null as unknown,
+  /** The DOOH slide atlas once drawn (render/slides.ts), for the test hook. */
+  screenAtlas: null as HTMLCanvasElement | null,
   /**
    * Where to continue after a reload (5A/6A), read once at startup in main.tsx, outside React.
    * The walker peeks at it while rendering and clears it once mounted.

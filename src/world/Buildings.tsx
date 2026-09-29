@@ -1,10 +1,12 @@
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { prefersReducedMotion } from "../core/input";
 import {
   BoxGeometry,
   BufferAttribute,
+  CanvasTexture,
+  SRGBColorSpace,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -20,7 +22,11 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { BuildingStyle } from "../content/schema";
 import { PALETTE } from "./Environment";
-import { addScreenCoords, syncScreenMaterial } from "./screenMaterial";
+import { addGroupCoords, addPanelCoords, addScreenCoords, screenMaterial, setScreenAtlas } from "./screenMaterial";
+import { ATLAS_SIZE, drawAtlas, slideDecks } from "../render/slides";
+import { useGame } from "../core/store";
+import { bodies } from "../core/bodies";
+import { resume as RESUME } from "./plan";
 import { KIT_SCALE, modelOffset, type ModelRef } from "./kits";
 import { BILLBOARD, RING_SCREEN, buildingTotemLocal, type Box, type Building, type DoohStyle, type Installation } from "./worldPlan";
 
@@ -35,8 +41,21 @@ import { BILLBOARD, RING_SCREEN, buildingTotemLocal, type Box, type Building, ty
  */
 
 type Vec3 = [number, number, number];
-/** glow: a lit placeholder screen. sync: part of a synchronized display (animated, one image across screens). */
-type Part = { geometry: BufferGeometry; at: Vec3; rotation?: Vec3; color: string; glow?: boolean; sync?: boolean };
+/**
+ * screen: a DOOH screen (screenMaterial). "panel" plays on its own, with its own timing;
+ * "sync" is one panel of a display that plays as one (video wall, ring, billboard).
+ * glow: lit but not a screen (the life grid's cells).
+ */
+type Part = {
+  geometry: BufferGeometry;
+  at: Vec3;
+  rotation?: Vec3;
+  color: string;
+  glow?: boolean;
+  screen?: "panel" | "sync";
+  /** A screen's visible side along its local Z: -1 when it faces back (its image is flipped to read right). */
+  face?: 1 | -1;
+};
 
 const WALL = { career: "#D9CBB4", workshop: "#CFC3B2", hobby: PALETTE.rock } as const;
 const TRIM = "#6B5344";
@@ -60,7 +79,8 @@ function videoWallParts(w: number, h: number, d: number, f: 1 | -1): Part[] {
       geometry: box(sw, sh, 0.04),
       at: [-span / 2 + sw / 2 + k * (sw + gap), y, out(0.12)],
       color: PALETTE.career,
-      sync: true,
+      screen: "sync",
+      face: f,
     })),
   ];
 }
@@ -143,8 +163,8 @@ function totemParts(at: Vec3, yaw = 0): Part[] {
   return [
     { geometry: box(1.1, 0.3, 0.6), at: local(0, 0.15, 0), rotation: r, color: SLATE },
     { geometry: box(0.9, 2.3, 0.35), at: local(0, 1.45, 0), rotation: r, color: SLATE },
-    { geometry: box(0.75, 1.9, 0.04), at: local(0, 1.55, 0.19), rotation: r, color: PALETTE.career, glow: true },
-    { geometry: box(0.75, 1.9, 0.04), at: local(0, 1.55, -0.19), rotation: r, color: PALETTE.career, glow: true },
+    { geometry: box(0.75, 1.9, 0.04), at: local(0, 1.55, 0.19), rotation: r, color: PALETTE.career, screen: "panel", face: 1 },
+    { geometry: box(0.75, 1.9, 0.04), at: local(0, 1.55, -0.19), rotation: r, color: PALETTE.career, screen: "panel", face: -1 },
   ];
 }
 
@@ -161,7 +181,7 @@ function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, 
   const facade: Part[] =
     style === "tower" // towers already carry a big facade screen
       ? []
-      : [{ geometry: box(w * 0.6, 1.6, 0.1), at: [0, floor + Math.min(h - 1.2, 4.2), out(0.06)], color: PALETTE.career, glow: true }];
+      : [{ geometry: box(w * 0.6, 1.6, 0.1), at: [0, floor + Math.min(h - 1.2, 4.2), out(0.06)], color: PALETTE.career, screen: "panel", face: f }];
   switch (dooh) {
     case "totem":
       const [tx, tz] = buildingTotemLocal([w, h, d], f);
@@ -170,14 +190,14 @@ function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, 
       // Flush in the wall, framed in slate: the "integrated" totem.
       return [-1.45, 1.45].flatMap((x): Part[] => [
         { geometry: box(1.05, 2.5, 0.12), at: [x, floor + 1.35, out(0.06)], color: SLATE },
-        { geometry: box(0.8, 2.1, 0.04), at: [x, floor + 1.4, out(0.13)], color: PALETTE.career, glow: true },
+        { geometry: box(0.8, 2.1, 0.04), at: [x, floor + 1.4, out(0.13)], color: PALETTE.career, screen: "panel", face: f },
       ]);
     case "window":
       return [
         ...facade,
         ...[-w * 0.3, w * 0.3].flatMap((x): Part[] => [
           { geometry: box(1.7, 1.15, 0.08), at: [x, floor + 1.45, out(0.08)], color: SLATE },
-          { geometry: box(1.45, 0.9, 0.04), at: [x, floor + 1.45, out(0.13)], color: PALETTE.career, glow: true },
+          { geometry: box(1.45, 0.9, 0.04), at: [x, floor + 1.45, out(0.13)], color: PALETTE.career, screen: "panel", face: f },
         ]),
       ];
   }
@@ -310,6 +330,37 @@ function merge(parts: Part[]): BufferGeometry | null {
   return mergeGeometries(baked);
 }
 
+/**
+ * All the screens of one object merged into a single mesh on the shared screen material:
+ * each "panel" keeps its own face coordinates and timing (phase), and the "sync" panels
+ * are laid out together as one display ("flat" or wrapped around a "ring").
+ */
+function mergeScreens(parts: Part[], phaseSeed: number, syncMode: "flat" | "ring" = "flat"): BufferGeometry | null {
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const one = new Vector3(1, 1, 1);
+  const place = (p: Part, g: BufferGeometry) =>
+    g.applyMatrix4(m.compose(new Vector3(...p.at), q.setFromEuler(new Euler(...(p.rotation ?? [0, 0, 0]))), one));
+  const flat = (g: BufferGeometry) => (g.index ? g.toNonIndexed() : g.clone());
+  const panels = parts
+    .filter((p) => p.screen === "panel")
+    .map((p, i) => place(p, addPanelCoords(flat(p.geometry), phaseSeed + i * 2.3, p.face ?? 1)));
+  const syncParts = parts.filter((p) => p.screen === "sync");
+  let group: BufferGeometry[] = [];
+  if (syncParts.length && syncMode === "ring") {
+    group = [addScreenCoords(mergeGeometries(syncParts.map((p) => place(p, flat(p.geometry)))), "ring")];
+  } else if (syncParts.length) {
+    // One display across all the panels; each panel reads its side's way round.
+    const placed = syncParts.map((p) => ({ g: place(p, flat(p.geometry)), face: p.face ?? 1 }));
+    group = addGroupCoords(placed);
+  }
+  const all = [...panels, ...group];
+  return all.length ? mergeGeometries(all) : null;
+}
+
+/** A stable phase from an id, so neighboring screens change slides at different moments. */
+const phaseOf = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) * 0.37;
+
 // Shared materials: one of each for every building in the world.
 const solidMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true });
 const glowMaterial = new MeshStandardMaterial({
@@ -353,7 +404,7 @@ function KitModel({ model, height, front }: { model: ModelRef; height: number; f
 
 export function BuildingMesh({ b }: { b: Building }) {
   const [w, h, d] = b.box.size;
-  const [solid, glow, sync] = useMemo(() => {
+  const [solid, glow, screens] = useMemo(() => {
     const accent = b.zone === "workshop" ? PALETTE.workshop : PALETTE.career;
     const setPiece =
       b.display === "snake" ? snakeStatueParts(h, b.front) : b.display === "life" ? lifeGridParts(w, h) : b.display === "book" ? bookParts(h, b.front) : null;
@@ -369,8 +420,11 @@ export function BuildingMesh({ b }: { b: Building }) {
       ...styleParts(b.style, w, h, d, b.front, accent),
       ...(b.dooh ? doohParts(b.dooh, b.style, w, h, d, b.front) : []),
     ];
-    const synced = merge(parts.filter((p) => p.sync));
-    return [merge(parts.filter((p) => !p.glow && !p.sync)), merge(parts.filter((p) => p.glow)), synced && addScreenCoords(synced, "flat")];
+    return [
+      merge(parts.filter((p) => !p.glow && !p.screen)),
+      merge(parts.filter((p) => p.glow)),
+      mergeScreens(parts, phaseOf(b.exhibitId)),
+    ];
   }, [b, w, h, d]);
   return (
     <group position={b.box.center} rotation-y={b.box.yaw}>
@@ -381,21 +435,21 @@ export function BuildingMesh({ b }: { b: Building }) {
       )}
       {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
       {glow && <mesh geometry={glow} material={glowMaterial} />}
-      {sync && <mesh geometry={sync} material={syncScreenMaterial} />}
+      {screens && <mesh geometry={screens} material={screenMaterial} />}
     </group>
   );
 }
 
 /** Every freestanding totem outside Cenareo City, merged: two draw calls for all of them. */
 export function Totems({ totems }: { totems: Box[] }) {
-  const [solid, glow] = useMemo(() => {
+  const [solid, screens] = useMemo(() => {
     const parts = totems.flatMap((t) => totemParts([t.center[0], 0, t.center[2]], t.yaw));
-    return [merge(parts.filter((p) => !p.glow)), merge(parts.filter((p) => p.glow))];
+    return [merge(parts.filter((p) => !p.screen)), mergeScreens(parts, 3.1)];
   }, [totems]);
   return (
     <group name="totems">
       {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
-      {glow && <mesh geometry={glow} material={glowMaterial} />}
+      {screens && <mesh geometry={screens} material={screenMaterial} />}
     </group>
   );
 }
@@ -417,7 +471,7 @@ function ringParts(): Part[] {
         at: [Math.sin(phi) * radius, bottom + height / 2, Math.cos(phi) * radius],
         rotation: [0, phi, 0],
         color: PALETTE.career,
-        sync: true,
+        screen: "sync",
       };
     }),
   ];
@@ -430,7 +484,7 @@ function billboardParts(): Part[] {
   return [
     ...[-1, 1].map((k): Part => ({ geometry: box(0.5, mid, 0.5), at: [(k * legSpread) / 2, mid / 2, 0], color: SLATE })),
     { geometry: box(width + 0.5, height + 0.5, 0.45), at: [0, mid, 0], color: SLATE },
-    ...[-1, 1].map((k): Part => ({ geometry: box(width, height, 0.04), at: [0, mid, k * 0.25], color: PALETTE.career, sync: true })),
+    ...[-1, 1].map((k): Part => ({ geometry: box(width, height, 0.04), at: [0, mid, k * 0.25], color: PALETTE.career, screen: "sync", face: k < 0 ? -1 : 1 })),
   ];
 }
 
@@ -439,8 +493,7 @@ export function Installations({ installations }: { installations: Installation[]
     () =>
       installations.map((i) => {
         const parts = i.kind === "ring" ? ringParts() : billboardParts();
-        const screens = merge(parts.filter((p) => p.sync))!;
-        return { i, solid: merge(parts.filter((p) => !p.sync)), screens: addScreenCoords(screens, i.kind === "ring" ? "ring" : "flat") };
+        return { i, solid: merge(parts.filter((p) => !p.screen)), screens: mergeScreens(parts, 0, i.kind === "ring" ? "ring" : "flat")! };
       }),
     [installations],
   );
@@ -449,18 +502,43 @@ export function Installations({ installations }: { installations: Installation[]
       {built.map(({ i, solid, screens }) => (
         <group key={i.kind} position={i.center} rotation-y={i.yaw}>
           {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
-          <mesh geometry={screens} material={syncScreenMaterial} />
+          <mesh geometry={screens} material={screenMaterial} />
         </group>
       ))}
     </group>
   );
 }
 
-/** Advances every synced display together (frozen for reduced motion). */
+/**
+ * Drives every screen: one clock for all (frozen for reduced motion), and the slide atlas,
+ * drawn once the web fonts are ready and redrawn when the language changes.
+ */
 export function ScreenClock() {
   const reduced = useMemo(prefersReducedMotion, []);
+  const lang = useGame((s) => s.lang);
+  useEffect(() => {
+    let cancelled = false;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = ATLAS_SIZE;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    document.fonts.ready.then(() => {
+      if (cancelled) return;
+      drawAtlas(ctx, slideDecks(RESUME, lang));
+      texture.needsUpdate = true;
+      setScreenAtlas(texture);
+      bodies.screenAtlas = canvas;
+    });
+    return () => {
+      cancelled = true;
+      texture.dispose();
+    };
+  }, [lang]);
   useFrame(({ clock }) => {
-    syncScreenMaterial.uniforms.uTime!.value = reduced ? 1.5 : clock.elapsedTime;
+    screenMaterial.uniforms.uTime!.value = reduced ? 1.5 : clock.elapsedTime;
   });
   return null;
 }

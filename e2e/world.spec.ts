@@ -219,18 +219,46 @@ test("totems and signs are solid: walking into them stops you", async ({ page })
 
 test("the rim hills stop you at the world's edge, with open meadow before them", async ({ page }) => {
   await openWorld(page);
-  // 200 m south of the valley center (the valley is centered at z = -80), walking south
-  // (heading π) toward the rim at ~250 m.
+  // 195 m south of the valley center (the valley is centered at z = -80), facing south
+  // (heading π), toward the rim at ~250 m.
   await page.evaluate(() => window.__game.teleport(0, 1.5, 115));
-  await holdUntil(page, "KeyD", async () => {
-    const yaw = await page.evaluate(() => window.__game.walkYaw());
-    return Math.abs(Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI))) < 0.1;
-  });
-  await holdUntil(page, "KeyW", async () => false, 12_000);
-  const [, y, z] = await focus(page);
-  expect(z + 80).toBeGreaterThan(200); // it walked out into the meadow...
-  expect(z + 80).toBeLessThan(250); // ...and the rim stopped it
+  await page.evaluate(() => window.__game.setWalkYaw(Math.PI));
+  // Walk until the walker stops making progress (the rim), whatever the frame rate.
+  const fromCenter = async () => {
+    const [x, , z] = await focus(page);
+    return Math.hypot(x, z + 80);
+  };
+  // Wait for the teleport to land before walking.
+  await expect.poll(fromCenter).toBeGreaterThan(190);
+  const start = await fromCenter();
+  let last = start;
+  let still = 0;
+  await holdUntil(
+    page,
+    "KeyW",
+    async () => {
+      const d = await fromCenter();
+      // Only a stop *after* moving counts: slow frames can delay the first steps.
+      still = d - start > 3 && d - last < 0.05 ? still + 1 : 0;
+      last = d;
+      return still >= 10; // ~1 s without progress
+    },
+    60_000,
+  );
+  const [, y] = await focus(page);
+  expect(last).toBeGreaterThan(200); // it walked out into the meadow...
+  expect(last).toBeLessThan(250); // ...and the rim stopped it
   expect(y).toBeLessThan(15); // without climbing over
+});
+
+test("the DOOH screens show slides drawn from the resume, in both languages", async ({ page }) => {
+  await openWorld(page);
+  // The atlas is drawn once the web fonts are ready.
+  await expect.poll(() => page.evaluate(() => window.__game.screenAtlas() !== null), { timeout: 15_000 }).toBe(true);
+  const en = (await page.evaluate(() => window.__game.screenAtlas()))!;
+  expect(en.length).toBeGreaterThan(20_000); // a real picture, not a blank canvas
+  await page.getByRole("button", { name: "FR" }).click();
+  await expect.poll(async () => (await page.evaluate(() => window.__game.screenAtlas())) !== en).toBe(true);
 });
 
 test("the mountain can't be walked up: its faces only give way to climbing", async ({ page }) => {

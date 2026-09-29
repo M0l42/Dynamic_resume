@@ -30,6 +30,8 @@ export function installTestHook() {
         return c ? (solveDirections(c.route, c.state())?.[0] ?? null) : null;
       },
       drawCalls: () => bodies.drawCalls,
+      /** The drawn slide atlas as a PNG data URL (null until the fonts load and it's drawn). */
+      screenAtlas: () => bodies.screenAtlas?.toDataURL("image/png") ?? null,
       scene: () => bodies.scene,
       wallBase: () => pitchById.get("wall")!.base,
       pitchBase: (id: string) => pitchById.get(id)?.base ?? null,
@@ -38,6 +40,10 @@ export function installTestHook() {
       exhibit: (id: string) => exhibitById.get(id)?.position ?? null,
       exhibitApproach: (id: string) => exhibitById.get(id)?.approach ?? null,
       walkYaw: () => bodies.walkYaw,
+      /** Faces the walker a heading (radians, 0 = north), so tests don't steer by keyboard timing. */
+      setWalkYaw: (yaw: number) => {
+        bodies.walkYaw = yaw;
+      },
       /** Horizontal speed (m/s) of the walker's physics body: unaffected by frame stalls. */
       walkerSpeed: () => {
         const v = bodies.walker?.currLinVel;

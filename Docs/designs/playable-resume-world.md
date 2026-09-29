@@ -287,7 +287,14 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
     - City Kit Commercial: 25 models, 660 KB.
     - **Cenareo City is built from it** (`kits.ts` maps styles to models): skyscrapers for the jobs, offices, café, lab, garage and shop for the places. Colliders, signs and screen overlays follow each model's real size.
     - Loaded with meshopt only (Draco off, since its decoder is a CDN fetch).
-    - Next: `ScreenSurface` slides on the screens, then the `/resume` polish, then kits for the other towns.
+  - **Step 2, screens (8A / 13A-perf):**
+    - Every DOOH screen shares one material (`screenMaterial.ts`) that samples one slide atlas (`render/slides.ts`: 4 landscape + 4 portrait slides drawn from `resume.json`, redrawn on language change).
+    - Screens pick a deck by shape and crop slides to fit (text stays in a centered safe area). The ring repeats its slide around, and panels seen from behind read the right way round.
+    - Single screens get their own phase; video walls, the ring and the billboard play one image across their panels, in step.
+    - Deviation from 8A: one shared shader, not a per-screen `ScreenSurface` with frustum gating. Nothing uploads per screen, so there's nothing to gate.
+    - The M3 Sonic button can swap the atlas for a video texture (`setScreenAtlas`).
+    - Test hook: `screenAtlas()` (E2E checks it's drawn and changes with the language) and `setWalkYaw()` (heading without keyboard timing; it fixed a load-dependent flake in the world-edge test).
+  - Next: the `/resume` polish, then kits for the other towns and the workshop.
 - **M3: Workshop, part 1.** Snake + AI, Game of Life floor, website buildings, Sonic cabinet. Each game's rules go in `logic.ts` (9A).
 - **M4: Workshop, part 2.** Arduino shredder and laser, LeaseMate site, and `fetch-github.ts` (4A).
 - **M5: Hobby mountain.** Graded bouldering routes, the Smash target challenge, the LoL challenge.
