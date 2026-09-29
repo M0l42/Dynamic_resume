@@ -109,7 +109,9 @@ export function workshopModel(style: BuildingStyle, index: number): ModelRef | n
 }
 
 function pieceBounds(kit: KitName, name: string) {
-  const b = (models[kit] as Record<string, { size: number[]; min: number[] }>)[name];
+  const b = (
+    models[kit] as Record<string, { size: number[]; min: number[]; front?: number; screen?: { y0: number; y1: number; x0: number; x1: number; z: number } }>
+  )[name];
   if (!b) throw new Error(`model ${kit}/${name} is not in models.json (run npm run assets)`);
   return b;
 }
@@ -157,4 +159,43 @@ export function modelSize(ref: ModelRef, scale = scaleOf(ref)): Vec3 {
 export function modelOffset(ref: ModelRef, scale = scaleOf(ref)): Vec3 {
   const { size, min } = bounds(ref);
   return [-(min[0]! + size[0]! / 2) * scale, -min[1]! * scale, -(min[2]! + size[2]! / 2) * scale];
+}
+
+/**
+ * How far (meters) the model's real front wall sits behind its footprint's face: ledges,
+ * sills and eaves set the bounding box, the pipeline measured the wall (models.json
+ * `front`). Screens mount on the wall, not in mid-air. 0 when unmeasured.
+ */
+export function modelWallInset(ref: ModelRef): number {
+  if (COMPOSITES[ref.name]) return 0;
+  const b = pieceBounds(ref.kit, ref.name);
+  return b.front === undefined ? 0 : Math.max(0, (b.min[2]! + b.size[2]! - b.front) * scaleOf(ref));
+}
+
+/** Doors top out around here: the facade screen stays above them. */
+const DOOR_TOP = 2.4;
+
+/**
+ * Where the big facade screen goes on a kit model (meters): the measured band of flat
+ * front wall (no eaves, porch roofs or ledges across it), above the doors, and that band's
+ * own inset behind the footprint's face. Null when no band is tall enough: that building
+ * keeps its other screens (window, built-in, totem) and skips the facade one.
+ */
+export function modelScreenBand(ref: ModelRef): { bottom: number; top: number; center: number; width: number; inset: number } | null {
+  if (COMPOSITES[ref.name]) return null;
+  const b = pieceBounds(ref.kit, ref.name);
+  if (!b.screen) return null;
+  const k = scaleOf(ref);
+  const bottom = Math.max((b.screen.y0 - b.min[1]!) * k, DOOR_TOP);
+  const top = (b.screen.y1 - b.min[1]!) * k;
+  if (top - bottom < 0.9) return null;
+  // x relative to the footprint's center (models are centered on it, see modelOffset).
+  const mid = b.min[0]! + b.size[0]! / 2;
+  return {
+    bottom,
+    top,
+    center: ((b.screen.x0 + b.screen.x1) / 2 - mid) * k,
+    width: (b.screen.x1 - b.screen.x0) * k,
+    inset: Math.max(0, (b.min[2]! + b.size[2]! - b.screen.z) * k),
+  };
 }

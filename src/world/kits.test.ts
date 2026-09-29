@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import raw from "../content/resume.json" with { type: "json" };
 import { Resume } from "../content/schema";
 import { BUILDING_STYLES } from "../content/schema";
-import { COMPOSITES, cenareoModel, modelOffset, modelSize, townModel, workshopModel } from "./kits";
+import { COMPOSITES, cenareoModel, modelOffset, modelSize, modelWallInset, townModel, workshopModel } from "./kits";
 import { worldPlan } from "./worldPlan";
 
 const plan = worldPlan(Resume.parse(raw));
@@ -45,6 +45,14 @@ describe("final-art kits", () => {
     const door = parts.find((p) => p.name === "wall-doorway-round")!;
     expect(door.turn).toBe(3); // +Z: the side that faces the road
     expect(Math.max(...parts.map((p) => p.cell[2]))).toBe(door.cell[2]); // the door is the front-most cell
+  });
+
+  it("knows where each building's real front wall is, so screens mount on it (not on the ledges)", () => {
+    const house = workshopModel("lab", 0)!;
+    const inset = modelWallInset(house);
+    expect(inset).toBeGreaterThan(0.1); // sills and ledges stick out in front of the wall
+    expect(inset).toBeLessThan(modelSize(house)[2] / 3); // but the wall is still near the front
+    expect(modelWallInset(workshopModel("chapel", 0)!)).toBe(0); // composites: their own walls
   });
 
   it("centers each model on its footprint, feet on the ground", () => {

@@ -26,6 +26,7 @@ import { useGame } from "../core/store";
 import { bodies } from "../core/bodies";
 import { resume as RESUME } from "./plan";
 import { KitModel } from "./kitModels";
+import { modelScreenBand, modelWallInset } from "./kits";
 import { BILLBOARD, RING_SCREEN, buildingTotemLocal, type Box, type Building, type DoohStyle, type Installation } from "./worldPlan";
 
 /**
@@ -63,8 +64,8 @@ const SLATE = "#2B303A";
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 
 /** A tower's video wall: 3-5 portrait screens side by side, synced to play as one display. */
-function videoWallParts(w: number, h: number, d: number, f: 1 | -1): Part[] {
-  const out = (m: number) => (f * d) / 2 + f * m;
+function videoWallParts(w: number, h: number, d: number, f: 1 | -1, inset = 0): Part[] {
+  const out = (m: number) => f * (d / 2 - inset) + f * m;
   const count = w >= 9 ? 5 : 3;
   const span = w * 0.78;
   const gap = 0.12;
@@ -172,14 +173,37 @@ function totemParts(at: Vec3, yaw = 0): Part[] {
  * portrait screens built into the facade either side of the door; or screens behind the
  * shop window. Lit placeholders until M2.
  */
-function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, d: number, f: 1 | -1): Part[] {
+/**
+ * `inset`: how far the real front wall sits behind the footprint's face (kit models:
+ * ledges and sills stick out, see kits.ts modelWallInset). Screens mount on the wall.
+ */
+/**
+ * `band`: where the facade screen goes on a kit model (measured flat wall, above the
+ * doors; null = this model has none). Without a model, the blockout default.
+ */
+type FacadeBand = { bottom: number; top: number; center: number; width: number; inset: number } | null | undefined;
+
+function doohParts(dooh: DoohStyle, style: BuildingStyle, w: number, h: number, d: number, f: 1 | -1, inset = 0, band?: FacadeBand): Part[] {
   const floor = -h / 2;
-  const face = (f * d) / 2;
+  const face = f * (d / 2 - inset);
   const out = (m: number) => face + f * m;
-  const facade: Part[] =
-    style === "tower" // towers already carry a big facade screen
-      ? []
-      : [{ geometry: box(w * 0.6, 1.6, 0.1), at: [0, floor + Math.min(h - 1.2, 4.2), out(0.06)], color: PALETTE.career, screen: "panel", face: f }];
+  // The big facade screen, in a slate bezel fixed to the wall (a "cadre", like real DOOH).
+  const facadeW = w * 0.6;
+  const facadeScreen = (): Part[] => {
+    if (band === null) return [];
+    const height = band ? Math.min(1.6, band.top - band.bottom - 0.3) : 1.6;
+    const width = band ? Math.min(facadeW, band.width - 0.4) : facadeW;
+    // The band's center is in the model's own frame; the model is turned half-way round when f = -1.
+    const x = band ? band.center * f : 0;
+    const y = band ? floor + (band.bottom + band.top) / 2 : floor + Math.min(h - 1.2, 4.2);
+    const z = (m: number) => (band ? f * (d / 2 - band.inset) + f * m : out(m));
+    return [
+      { geometry: box(width + 0.3, height + 0.3, 0.14), at: [x, y, z(0.07)], color: SLATE },
+      { geometry: box(width, height, 0.04), at: [x, y, z(0.16)], color: PALETTE.career, screen: "panel", face: f },
+    ];
+  };
+  const facade: Part[] = style === "tower" ? [] : facadeScreen(); // towers carry a video wall instead
+
   switch (dooh) {
     case "totem":
       const [tx, tz] = buildingTotemLocal([w, h, d], f);
@@ -375,7 +399,10 @@ export function BuildingMesh({ b }: { b: Building }) {
       b.display === "snake" ? snakeStatueParts(h, b.front) : b.display === "life" ? lifeGridParts(w, h) : b.display === "book" ? bookParts(h, b.front) : null;
     // A final-art model brings its own walls, doors and windows: only the screens go on top.
     const modelScreens = b.model
-      ? [...(b.style === "tower" ? videoWallParts(w, h, d, b.front) : []), ...(b.dooh ? doohParts(b.dooh, b.style, w, h, d, b.front) : [])]
+      ? [
+          ...(b.style === "tower" ? videoWallParts(w, h, d, b.front, modelWallInset(b.model)) : []),
+          ...(b.dooh ? doohParts(b.dooh, b.style, w, h, d, b.front, modelWallInset(b.model), modelScreenBand(b.model)) : []),
+        ]
       : null;
     const parts: Part[] = setPiece ?? modelScreens ?? [
       { geometry: box(w, h, d), at: [0, 0, 0], color: WALL[b.zone] },
