@@ -181,7 +181,7 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
   - Tune signposting sight lines.
   - Exhibit registry with `loadExhibit()` retry, per-exhibit error boundaries and the new-version toast (5A).
   - WebGL context-loss handling (6A).
-  - **Status (2026-09-29): done and committed** (`cf10688`, `6e47cb6`, `6883fc8`). Only the proactive new-version toast (5A) is left, plus content Nathan will fill in (Sonic agent). Next: M2.
+  - **Status (2026-09-29): done and committed** (`cf10688`, `6e47cb6`, `6883fc8`), with the new-version toast (5A) closed in M2. Content still to fill in: the Sonic agent.
     - **Layout, changed after playtest ("too linear"):** a **ring valley**. The mountain is in the middle, and a loop road (radius 80 m, ~500 m lap) circles it through the spawn plaza.
       - Career towns run clockwise from spawn in date order, spread so the latest (Cenareo City, ~142°) sits on the far side and appears as you round the mountain.
       - The workshop takes the east arc, the trail goes straight up to the climbing wall at the mountain's foot, and 12 rolling hills fill the gaps.
@@ -301,7 +301,9 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
     - Course projects are listed under their course.
     - TODO drafts stay off the page; in the world, their panel says "More soon".
     - Print stylesheet.
-  - Next: kits for the other towns and the workshop.
+  - **Budgets on real assets (12A):** the draw-call E2E now stands at exhibits the plan places (Marseille, campus, three Cenareo spots, workshop), so it follows the layout. Measured on the GPU: spawn 120, Cenareo City 58–72, busiest 125, all under 150. Core bundle 1.26 MB gzipped; the Cenareo kit loads separately (660 KB).
+  - **M2 done (2026-09-29).** Also closed the M1 leftover: the new-version toast (5A). The build writes `version.json` and bakes its id into the app; a newer deploy shows "A new version is out · Reload", and the reload keeps the visitor's position.
+  - Carried to M6 (art pass): kits for the other towns, the workshop, the car and the trees. The pipeline is ready (add a kit to `scripts/assets.ts`, map styles in `kits.ts`).
 - **M3: Workshop, part 1.** Snake + AI, Game of Life floor, website buildings, Sonic cabinet. Each game's rules go in `logic.ts` (9A).
 - **M4: Workshop, part 2.** Arduino shredder and laser, LeaseMate site, and `fetch-github.ts` (4A).
 - **M5: Hobby mountain.** Graded bouldering routes, the Smash target challenge, the LoL challenge.
@@ -471,7 +473,7 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
   - Surfaced by: 2A
   - Files: `src/world/`
   - Verify: teleport + drive E2E
-- [~] **T10 (P1, human: ~4h / CC: ~20min):** `loadExhibit` retry, error boundary, new-version toast, sessionStorage position. *(done except the proactive new-version toast; a failed chunk offers a reload that keeps your position)*
+- [x] **T10 (P1, human: ~4h / CC: ~20min):** `loadExhibit` retry, error boundary, new-version toast, sessionStorage position.
   - Surfaced by: 5A
   - Files: `src/core/loadExhibit.ts`
   - Verify: chunk-404 E2E
@@ -479,7 +481,7 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
   - Surfaced by: 6A
   - Files: `src/core/contextLoss.ts`
   - Verify: `WEBGL_lose_context` E2E
-- [ ] **T12 (P2, human: ~1d / CC: ~30min):** `ScreenSurface` with slide/canvas/video/image sources, the atlas and pre-rendered slides.
+- [x] **T12 (P2, human: ~1d / CC: ~30min):** `ScreenSurface` with slide/canvas/video/image sources, the atlas and pre-rendered slides.
   - Surfaced by: 8A, 13A-perf
   - Files: `src/render/ScreenSurface.tsx`
   - Verify: unit tests + Cenareo draw-call E2E
@@ -487,7 +489,7 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
   - Surfaced by: 4A
   - Files: `scripts/fetch-github.ts`
   - Verify: unit tests with a mocked fetch.
-- [ ] **T14 (P2, human: ~2d / CC: ~1h):** asset pipeline script and the first final-art Cenareo block.
+- [x] **T14 (P2, human: ~2d / CC: ~1h):** asset pipeline script and the first final-art Cenareo block.
   - Surfaced by: D22
   - Files: `scripts/assets.ts`, `art/`, `public/models/`
   - Verify: the asset CI check passes.

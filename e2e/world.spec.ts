@@ -300,18 +300,20 @@ test("shadows follow the player far from spawn", async ({ page }) => {
     .toBeLessThan(1);
 });
 
-test("stays within the draw-call budget at spawn and around the ring (12A)", async ({ page }) => {
+test("stays within the draw-call budget at spawn and in every busy stretch (12A)", async ({ page }) => {
   await openWorld(page);
   const drawCalls = () => page.evaluate(() => window.__game.drawCalls());
   await page.waitForTimeout(500);
   expect(await drawCalls()).toBeGreaterThan(0);
   expect(await drawCalls()).toBeLessThanOrEqual(150);
-  // Busiest stretches: Marseille, Cenareo City, the workshop.
-  for (const deg of [30, 125, -40]) {
-    const t = (deg * Math.PI) / 180;
-    await page.evaluate(([x, z]) => window.__game.teleport(x, 1.5, z), [-80 * Math.sin(t), -80 + 80 * Math.cos(t)] as [number, number]);
-    await page.waitForTimeout(800);
-    expect(await drawCalls(), `draw calls at ${deg}°`).toBeLessThanOrEqual(150);
+  // Busiest stretches, found through the plan so the test follows the layout: Marseille,
+  // the campus, Cenareo City (final-art models + every kind of screen: M2 measures the
+  // budget on real assets), the workshop.
+  for (const id of ["lycee-jean-perrin", "software-architect", "cenareo", "screen-control-room", "cenareo-tech-lead", "the-book"]) {
+    const spot = (await page.evaluate((id) => window.__game.exhibitApproach(id), id))!;
+    await page.evaluate(([x, , z]) => window.__game.teleport(x, 1.5, z), spot);
+    await page.waitForTimeout(1200); // lets the kit models stream in
+    expect(await drawCalls(), `draw calls at ${id}`).toBeLessThanOrEqual(150);
   }
 });
 

@@ -4,6 +4,7 @@ import { useGame } from "./store";
 import { solveDirections } from "../games/climb/logic";
 import { CAR_PARK } from "../world/layout";
 import { pitchById } from "../world/pitches";
+import { versionCheck } from "../ui/UpdateToast";
 import { exhibitById } from "../world/plan";
 
 /**
@@ -40,6 +41,8 @@ export function installTestHook() {
       exhibit: (id: string) => exhibitById.get(id)?.position ?? null,
       exhibitApproach: (id: string) => exhibitById.get(id)?.approach ?? null,
       walkYaw: () => bodies.walkYaw,
+      /** Runs the new-version check now (5A); resolves true when a newer deploy was found. */
+      checkVersion: () => versionCheck.run(),
       /** Faces the walker a heading (radians, 0 = north), so tests don't steer by keyboard timing. */
       setWalkYaw: (yaw: number) => {
         bodies.walkYaw = yaw;

@@ -36,6 +36,7 @@ export const STRINGS = {
     privateCode: "Code is private",
     courseProject: "Course project",
     soon: "More about this one soon.",
+    newVersion: "A new version is out",
   },
   fr: {
     resume: "CV",
@@ -71,6 +72,7 @@ export const STRINGS = {
     privateCode: "Code privé",
     courseProject: "Projet de formation",
     soon: "Plus de détails très bientôt.",
+    newVersion: "Une nouvelle version est en ligne",
   },
 } satisfies Record<Lang, Record<string, string>>;
 

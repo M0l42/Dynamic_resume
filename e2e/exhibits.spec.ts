@@ -110,6 +110,31 @@ test("a failed exhibit download shows 'Out of order'; Reload brings you back to 
   expect(Math.hypot(x1 - x0, z1 - z0)).toBeLessThan(1.5);
 });
 
+test("a new deploy while you play shows a toast; Reload keeps your position (5A)", async ({ page }) => {
+  await openWorld(page);
+  // No toast while this build is the deployed one.
+  expect(await page.evaluate(() => window.__game.checkVersion())).toBe(false);
+  await expect(page.locator(".update-toast")).toHaveCount(0);
+
+  await page.evaluate(() => window.__game.teleport(40, 1.5, 0));
+  await expect.poll(async () => (await focus(page))[0]).toBeGreaterThan(38);
+  const [x0, , z0] = await focus(page);
+  // A newer build goes live.
+  await page.route(/version\.json/, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "a-newer-build" }) }));
+  expect(await page.evaluate(() => window.__game.checkVersion())).toBe(true);
+  const toast = page.locator(".update-toast");
+  await expect(toast).toContainText("A new version is out");
+
+  await page.unroute(/version\.json/);
+  await toast.getByRole("button", { name: "Reload" }).click();
+  await expect(page.locator("#shell")).toHaveClass(/ready/, { timeout: 30_000 });
+  await expect.poll(async () => {
+    const [x1, , z1] = await focus(page);
+    return Math.hypot(x1 - x0, z1 - z0);
+  }).toBeLessThan(1.5);
+  await expect(page.locator(".update-toast")).toHaveCount(0);
+});
+
 test("a lost WebGL context shows the resume card and recovers when restored (6A)", async ({ page }) => {
   await openWorld(page);
   // Keep the extension handle: once the context is lost, getExtension() returns null.

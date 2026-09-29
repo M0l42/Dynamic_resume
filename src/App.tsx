@@ -19,6 +19,7 @@ import { DrawCallProbe } from "./world/DrawCallProbe";
 import { FpsCap, readFpsCap } from "./world/FpsCap";
 import { ContextLossGuard } from "./world/ContextLossGuard";
 import { ContextLostCard } from "./ui/ContextLostCard";
+import { UpdateToast } from "./ui/UpdateToast";
 import { ExhibitHost } from "./exhibits/ExhibitHost";
 
 const fpsCap = readFpsCap();
@@ -91,6 +92,7 @@ export function App() {
       <TouchControls />
       <ExhibitHost />
       <ContextLostCard />
+      <UpdateToast />
     </>
   );
 }

@@ -19,6 +19,7 @@ export type GameApi = {
   exhibit: (id: string) => Vec3 | null;
   exhibitApproach: (id: string) => Vec3 | null;
   walkYaw: () => number;
+  checkVersion: () => Promise<boolean>;
   setWalkYaw: (yaw: number) => void;
   walkerSpeed: () => number | null;
   shadowCenter: () => Vec3;
