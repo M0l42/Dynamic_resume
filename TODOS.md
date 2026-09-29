@@ -25,7 +25,7 @@
 - **What:** Three workshop projects become interactive set pieces instead of plain buildings:
   - **Snake:** a snake statue on a pedestal with a button. Press it and a live snake leaves the statue and roams the whole valley, using A* to path to apples (the project's own algorithm). Press again to send it home.
     - **Apples (decided 2026-09-29):** many at once (around 12–20 across the valley, since it's big), not one at a time. The snake goes for the nearest by *path* length, and a new apple replaces each one eaten.
-    - **Drop an apple:** while the snake is out, E drops an apple at the player's feet and the snake paths to it. A* is shown live around buildings, trees and the mountain.
+    - **Drop apples:** while the snake is out, each E press drops an apple at the player's feet, as many as they like: lay a trail and the snake follows it. Dropped apples are ordinary targets (nearest by path wins). A cap (e.g. 20 dropped at once, the oldest vanishing first) keeps spam from piling up. A* is shown live around buildings, trees and the mountain.
     - A count of 1 gives the classic one-apple game (same code).
   - **Game of Life:** a large grid set in the ground (walkable). Its button starts or pauses the simulation, and it reseeds itself when the pattern dies out or stabilizes.
   - **Sonic agent:** its button plays the agent's footage on *every* screen in the world at once (ring, video walls, billboard, totems). It reuses the shared synced-screen clock (`screenMaterial.ts`), the way Cenareo's synced players worked.
