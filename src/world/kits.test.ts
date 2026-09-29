@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import raw from "../content/resume.json" with { type: "json" };
 import { Resume } from "../content/schema";
 import { BUILDING_STYLES } from "../content/schema";
-import { cenareoModel, modelOffset, modelSize, townModel, workshopModel } from "./kits";
+import { COMPOSITES, cenareoModel, modelOffset, modelSize, townModel, workshopModel } from "./kits";
 import { worldPlan } from "./worldPlan";
 
 const plan = worldPlan(Resume.parse(raw));
@@ -32,11 +32,19 @@ describe("final-art kits", () => {
         modelSize(b.model!).forEach((v, i) => expect(b.box.size[i]).toBeCloseTo(v, 6));
       }
     }
-    // The workshop too, except the code-built chapel and the set pieces.
-    for (const b of plan.workshop) {
-      const expectModel = b.display === "building" && b.style !== "chapel";
-      expect(Boolean(b.model), b.exhibitId).toBe(expectModel);
-    }
+    // The workshop too (the chapel is assembled from kit pieces), except the set pieces.
+    for (const b of plan.workshop) expect(Boolean(b.model), b.exhibitId).toBe(b.display === "building");
+  });
+
+  it("assembles the chapel from kit pieces: a tower in front, taller than the nave, door to the road", () => {
+    const chapel = workshopModel("chapel", 0)!;
+    const [w, h, d] = modelSize(chapel);
+    expect(d).toBeGreaterThan(w * 2); // a long nave behind the tower
+    expect(h).toBeGreaterThan(10); // the spire
+    const parts = COMPOSITES.chapel!.parts;
+    const door = parts.find((p) => p.name === "wall-doorway-round")!;
+    expect(door.turn).toBe(3); // +Z: the side that faces the road
+    expect(Math.max(...parts.map((p) => p.cell[2]))).toBe(door.cell[2]); // the door is the front-most cell
   });
 
   it("centers each model on its footprint, feet on the ground", () => {

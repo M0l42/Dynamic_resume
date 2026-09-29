@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
-import { Matrix4, type InstancedMesh, type Mesh, type Object3D } from "three";
-import { KIT_SCALE, modelOffset, type KitName, type ModelRef } from "./kits";
+import { BufferGeometry, Float32BufferAttribute, Matrix4, Mesh as ThreeMesh, type BufferAttribute, type InstancedMesh, type Mesh, type Object3D } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { COMPOSITES, modelOffset, partAngle, scaleOf, type KitName, type ModelRef } from "./kits";
 
 /** URL of a packed kit (scripts/assets.ts), under the site's base path. */
 export const kitUrl = (kit: KitName) => `${import.meta.env.BASE_URL}models/${kit}.glb`;
@@ -32,18 +33,74 @@ export function useKitObject(kit: KitName, name: string, drop: RegExp | null = n
   }, [gltf, name, drop]);
 }
 
-/** A building-sized kit model, scaled to meters, centered on its footprint, door to the road. */
+/** A building-sized kit model (or composite), scaled to meters, centered on its footprint, door to the road. */
 export function KitModel({ model, height, front }: { model: ModelRef; height: number; front: 1 | -1 }) {
-  const object = useKitObject(model.kit, model.name);
   const [ox, oy, oz] = modelOffset(model);
-  if (!object) return null;
   return (
     <group rotation-y={front > 0 ? 0 : Math.PI}>
-      <group position={[ox, -height / 2 + oy, oz]} scale={KIT_SCALE}>
-        <primitive object={object} />
+      <group position={[ox, -height / 2 + oy, oz]} scale={scaleOf(model)}>
+        {COMPOSITES[model.name] ? <KitComposite name={model.name} /> : <KitPiece model={model} />}
       </group>
     </group>
   );
+}
+
+function KitPiece({ model }: { model: ModelRef }) {
+  const object = useKitObject(model.kit, model.name);
+  return object ? <primitive object={object} /> : null;
+}
+
+/**
+ * A float copy of a geometry. The kits are meshopt-quantized: positions are normalized
+ * 16-bit integers in -1..1, expanded by the node's scale. Baking a transform straight into
+ * those would clip everything outside -1..1, so composites bake into plain floats.
+ */
+function floatCopy(source: BufferGeometry): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const [name, attr] of Object.entries(source.attributes)) {
+    const a = attr as BufferAttribute;
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = a.getComponent(i, c);
+    g.setAttribute(name, new Float32BufferAttribute(out, a.itemSize));
+  }
+  return g;
+}
+
+/**
+ * A building assembled from a modular kit's pieces (kits.ts COMPOSITES), merged into ONE
+ * mesh: the pieces share the kit's palette material, so the whole building is a single
+ * draw call however many pieces it has.
+ */
+function KitComposite({ name }: { name: string }) {
+  const { kit, parts } = COMPOSITES[name]!;
+  const gltf = useGLTF(kitUrl(kit), false, true);
+  const mesh = useMemo(() => {
+    const geometries: BufferGeometry[] = [];
+    let material: Mesh["material"] | null = null;
+    const place = new Matrix4();
+    for (const part of parts) {
+      const source = gltf.scene.getObjectByName(part.name);
+      if (!source) continue;
+      source.updateMatrixWorld(true);
+      const rootInverse = new Matrix4().copy(source.matrixWorld).invert();
+      place.makeRotationY(partAngle(part.turn)).setPosition(...part.cell);
+      source.traverse((o) => {
+        const m = o as Mesh;
+        if (!m.isMesh) return;
+        material ??= m.material;
+        const local = new Matrix4().multiplyMatrices(rootInverse, m.matrixWorld);
+        const g = floatCopy(m.geometry.index ? m.geometry.toNonIndexed() : m.geometry);
+        geometries.push(g.applyMatrix4(new Matrix4().multiplyMatrices(place, local)));
+      });
+    }
+    const merged = geometries.length ? mergeGeometries(geometries) : null;
+    if (!merged || !material) return null;
+    const out = new ThreeMesh(merged, material);
+    out.castShadow = true;
+    out.receiveShadow = true;
+    return out;
+  }, [gltf, parts]);
+  return mesh ? <primitive object={mesh} /> : null;
 }
 
 /**

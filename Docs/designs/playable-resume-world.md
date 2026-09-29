@@ -305,7 +305,8 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
   - **M2 done (2026-09-29).** Also closed the M1 leftover: the new-version toast (5A). The build writes `version.json` and bakes its id into the app; a newer deploy shows "A new version is out · Reload", and the reload keeps the visitor's position.
   - **Kit pass, pulled into M2 (Nathan agreed: kits make art cheap, and a mixed look isn't shareable):**
     - Each town wears a look picked from its content (`kits.ts`: the latest career town is the DOOH city, a studies-only town is a campus, older career towns are suburban streets).
-    - Marseille uses City Kit Suburban houses, with roofs repainted terracotta in the palette by the pipeline. The campus and course projects use low commercial blocks. Workshop projects are houses, with a shopfront for the shop; the chapel and the set pieces stay code-built.
+    - Marseille uses City Kit Suburban houses, with roofs repainted terracotta in the palette by the pipeline. The campus and course projects use low commercial blocks. Workshop projects are houses, with a shopfront for the shop; the set pieces stay code-built.
+    - The wedding site's chapel is **assembled** from the Fantasy Town kit's modular pieces (`kits.ts` COMPOSITES: a bell tower with an arched door and spire, a three-cell nave, repainted cream and terracotta). It's merged into one mesh (one draw call). Composites bake float copies of the pieces: the kits' quantized int16 positions would clip.
     - The car is the Kenney sports sedan, drawn on the unchanged physics car. Its own wheels are fitted to the physics wheels, so they spin and steer.
     - Trees and stones come from the nature kit, recolored to the world palette and instanced per species (`KitInstances`).
     - Pipeline additions: palette-region and material recoloring; every material forced non-metallic (the nature kit exported everything as metal, which rendered black).

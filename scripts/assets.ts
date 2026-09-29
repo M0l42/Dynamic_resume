@@ -56,6 +56,17 @@ const KITS: Kit[] = [
       grass: "#7E9A68",
     },
   },
+  // Modular pieces the wedding chapel is assembled from (kits.ts COMPOSITES): cream stone
+  // instead of the kit's lavender, terracotta roofs like Marseille's instead of red/teal.
+  {
+    name: "fantasy-town",
+    source: "art/kenney/fantasy-town-kit",
+    recolorTexture: [
+      { rect: [64, 256, 64, 128], to: "#E9DFCD" },
+      { rect: [0, 384, 64, 128], to: "#C9704A" },
+      { rect: [64, 384, 64, 128], to: "#B5623F" },
+    ],
+  },
 ];
 
 /** "#RRGGBB" → linear 0..1 RGB (glTF base colors are linear). */
