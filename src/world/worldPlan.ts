@@ -539,7 +539,9 @@ export function worldPlan(resume: Resume): WorldPlan {
         title: p.title,
       });
       // Screens here too (most buildings, not all): the DOOH years spill into the workshop.
-      const dooh = p.style === "chapel" || display !== "building" ? undefined : WORKSHOP_DOOH[i % WORKSHOP_DOOH.length];
+      // A website's building always has a screen to show its site on: a totem if nothing else.
+      const cycled = p.style === "chapel" || display !== "building" ? undefined : WORKSHOP_DOOH[i % WORKSHOP_DOOH.length];
+      const dooh = cycled ?? (p.screenshot && display === "building" ? ("totem" as const) : undefined);
       if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
       return {
         exhibitId: p.id,

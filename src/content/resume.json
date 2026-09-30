@@ -390,6 +390,7 @@
         "JavaScript"
       ],
       "repo": "https://github.com/M0l42/caza-wedding",
+      "screenshot": "media/wedding-invitation.webp",
       "style": "chapel"
     },
     {
@@ -407,6 +408,7 @@
         "JavaScript"
       ],
       "private": true,
+      "screenshot": "media/caza-events.webp",
       "style": "cafe"
     },
     {
@@ -424,6 +426,7 @@
         "JavaScript"
       ],
       "private": true,
+      "screenshot": "media/leasemate.webp",
       "style": "office"
     },
     {

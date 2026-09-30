@@ -53,7 +53,7 @@
   - Life: a 24×24 torus opening on a pulsar and four gliders. It runs at 6 generations/s and reseeds after a short loop or 60 stale generations.
   - Both are covered by `e2e/toys.spec.ts`. `games/purity.test.ts` keeps each `logic.ts` free of three/react imports; it stands in for the ESLint rule.
   - Sonic: done. The project's `video` field (WebM VP9 first, H.264 MP4 fallback, 640×336, ~4.5 MB each, lazy on the first press) puts a button in front of the building. It plays on every screen via `setScreenVideo`, and pressing again gives the screens back to the slides. The source recording was cropped to the game (its title bar and desktop taskbar are gone).
-- **Website buildings:** a project's `screenshot` (full-page capture in `public/media/`) replaces the slides on that building's own screens: fit to the width, scrolled down and back like someone browsing (`pageScreenMaterial`, same program). Its panel shows the capture linked to the live site. Done for CaZa de Pinoy; waiting on captures for LeaseMate, CaZa Events and the wedding site.
+- **Website buildings:** a project's `screenshot` (full-page capture in `public/media/`) replaces the slides on that building's own screens: fit to the width, scrolled down and back like someone browsing (`pageScreenMaterial`, same program). Its panel shows the capture linked to the live site. Done for all four (CaZa de Pinoy, LeaseMate, CaZa Events, the wedding site). A website building without a screen gets a totem for it. Captures are redacted before they go in (the repo is public): LeaseMate's welcome email is covered, and the invitation's guest name, date and venue are blurred.
 
 ## Stretch: race against the Sonic agent
 
