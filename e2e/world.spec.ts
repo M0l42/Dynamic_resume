@@ -325,3 +325,32 @@ test("the text resume renders in both languages", async ({ page }) => {
   await expect(page).toHaveURL(/\/fr\/resume\/$/);
   await expect(page.locator("h2", { hasText: "Parcours" })).toBeVisible();
 });
+
+test("the bloc park: a quick climber sends N5 (Nathan's grade), a slow one pumps off N7 (M5)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openWorld(page);
+  const go = async (id: string) => {
+    const base = (await page.evaluate((id) => window.__game.pitchBase(id), id))!;
+    await page.evaluate(([x, y, z]) => window.__game.teleport(x, y, z), base);
+    await expect.poll(() => nearby(page)).toBe(`pitch:${id}`);
+  };
+  await go("bloc-n5");
+  await expect(page.locator(".prompt", { hasText: "Climb · N5 boulder · Nathan's latest send" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".prompt .grip")).toBeVisible();
+  await climbWithHints(page, 40);
+  await expect.poll(() => mode(page), { timeout: 5_000 }).toBe("walk");
+  await expect(page.locator(".climb-note")).toContainText(/Sent N5 in .*a new best.*That's Nathan's best grade/);
+
+  // Too slow on N7: the grip runs out and you're off the wall.
+  await go("bloc-n7");
+  await page.keyboard.press("KeyE");
+  await expect.poll(() => mode(page)).toBe("climb");
+  for (let i = 0; i < 12 && (await mode(page)) === "climb"; i++) {
+    const hint = await page.evaluate(() => window.__game.climbHint());
+    if (hint) await page.keyboard.press({ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[hint]);
+    await page.waitForTimeout(1300);
+  }
+  await expect.poll(() => mode(page), { timeout: 10_000 }).toBe("walk");
+  await expect(page.locator(".climb-note")).toContainText("Pumped off N7");
+});

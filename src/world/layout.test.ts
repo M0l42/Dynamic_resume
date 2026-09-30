@@ -23,7 +23,8 @@ import { VALLEY_CENTER } from "./worldPlan";
 describe.each(PITCHES.map((p) => [p.id, p] as const))("pitch %s", (_id, pitch) => {
   const route = pitch.route;
 
-  it("can't be climbed by spamming Up: it needs sideways moves", () => {
+  // The bloc park's graded problems have their own rules (N1 is a plain climb straight up): blocPark.test.ts.
+  it.skipIf(pitch.grade?.name === "N1")("can't be climbed by spamming Up: it needs sideways moves", () => {
     let s = initClimb(route, 0);
     for (let i = 0; i < route.holds.length; i++) {
       const pick = pickInDirection(route, s, CLIMB_DIRECTIONS.up);
@@ -33,7 +34,7 @@ describe.each(PITCHES.map((p) => [p.id, p] as const))("pitch %s", (_id, pitch) =
     expect(s.finishedAt).toBeNull();
   });
 
-  it("can be topped with the keyboard, using sideways moves", () => {
+  it.skipIf(pitch.grade?.name === "N1")("can be topped with the keyboard, using sideways moves", () => {
     const path = solveDirections(route, initClimb(route, 0));
     expect(path).not.toBeNull();
     expect(path!.some((d) => d === "left" || d === "right")).toBe(true);

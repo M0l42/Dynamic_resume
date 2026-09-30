@@ -1,5 +1,15 @@
 # TODOS
 
+## M5: the bloc park (done 2026-09-30; tune by playing)
+
+- Seven boulders graded N1–N7 in a ring west of the trail, faces turned inward, each in its own circuit color, the old circuit colors of Nathan's gym: yellow, green, blue, red, white, orange, purple (he isn't sure of the order of the last two).
+- Each problem is a chain of holds climbed in order (`Route.sequence`), so a grade's moves are its moves: 3 for N1 up to 15 for N7. Sideways holds sit below your center, so they need ←/→; Down can't traverse.
+- A grip meter (`games/climb/grip.ts`): hanging drains it, faster on harder, steeper problems; every move costs a little; jugs (the bigger holds) give it back. Run out and you fall.
+- Tuned by test: a slow climber (0.9 s a move) tops N4, a steady one (0.6 s) tops N5 (Nathan's grade), and only a quick one resting on jugs sends N6–N7.
+- Nathan's story is on each prompt: N1–N4 "he climbs these", N5 "his first, on 28 Sept 2026", N6–N7 "his next projects". Your best time per problem is kept in your browser, and sending N5 or above says how it compares to Nathan.
+- All boulders are one mesh (2 draw calls with shadows); their holds are the mountain's StaticHolds.
+- The mountain, the wall and the practice boulders are unchanged (no grip).
+
 ## M5 facts from Nathan (2026-09-30)
 
 - **Climbing:** his gym grades blocks N1 to N7 (maybe up to N9/N10). He climbs N4s and sent his first N5 on Monday 2026-09-28. The mountain's routes can use that scale:

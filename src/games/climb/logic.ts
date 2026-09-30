@@ -23,6 +23,11 @@ export type Route = {
   top: number;
   /** Max distance from the body center to a grabbable hold. */
   reach: number;
+  /**
+   * A graded problem (the bloc park): its holds are climbed in order, so the only hold you
+   * can grab is the one after the highest you hold. No shortcuts: a grade's moves are its moves.
+   */
+  sequence?: boolean;
 };
 
 export type ClimbState = {
@@ -52,6 +57,11 @@ export function bodyCenter(route: Route, state: ClimbState): Hold {
 export function reachableHolds(route: Route, state: ClimbState): number[] {
   if (state.finishedAt !== null) return [];
   const c = bodyCenter(route, state);
+  if (route.sequence) {
+    const next = Math.max(state.left, state.right) + 1;
+    const h = route.holds[next];
+    return h && Math.hypot(h.x - c.x, h.y - c.y) <= route.reach ? [next] : [];
+  }
   return route.holds.flatMap((h, i) => {
     if (i === state.left || i === state.right) return [];
     return Math.hypot(h.x - c.x, h.y - c.y) <= route.reach ? [i] : [];
@@ -92,6 +102,8 @@ export function pickInDirection(route: Route, state: ClimbState, dir: Hold): num
     const dist = Math.hypot(dx, dy);
     const along = (dx * dir.x + dy * dir.y) / len;
     if (dist === 0 || along <= 0) continue;
+    // A graded problem wants the right key: within 60° of the move (Down won't traverse).
+    if (route.sequence && along / dist < 0.5) continue;
     const score = along / dist + along * 0.1;
     if (best === null || score > bestScore) {
       best = i;

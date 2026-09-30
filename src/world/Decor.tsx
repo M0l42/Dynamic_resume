@@ -1,8 +1,9 @@
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Color, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
+import { Color, Float32BufferAttribute, Matrix4, Quaternion, Vector3, type BufferGeometry, type Group, type InstancedMesh } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
-import { BOULDERS, boulderVertices, type Boulder } from "./boulders";
+import { BOULDERS, boulderVertices } from "./boulders";
 import { SHELF_TREES } from "./mountain";
 import { PALETTE } from "./Environment";
 import { PLAN } from "./plan";
@@ -128,15 +129,28 @@ function KitRocks({ rocks }: { rocks: Prop[] }) {
   );
 }
 
+
+/** Paints a geometry one color (vertex colors), so everything merges into one mesh. */
+function painted(g: BufferGeometry, color: Color): BufferGeometry {
+  const out = g.index ? g.toNonIndexed() : g;
+  out.deleteAttribute("uv");
+  out.setAttribute("color", new Float32BufferAttribute(Array.from({ length: out.getAttribute("position").count }, () => [color.r, color.g, color.b]).flat(), 3));
+  return out;
+}
+
 /**
- * Practice boulders by the trail: convex blocks with one flat climbing face (boulders.ts).
- * Their holds are drawn with every other route's (StaticHolds), so they sit on the face.
+ * Every boulder (the two practice ones, the bloc park's seven) in one mesh: two draw calls
+ * with its shadow, whatever the count. Spawn and Marseille look this way (draw-call budget,
+ * 12A). Their holds are the mountain's StaticHolds (one instanced mesh for every route).
  */
-function BoulderMesh({ b }: { b: Boulder }) {
-  const geometry = useMemo(() => new ConvexGeometry(boulderVertices(b).map((v) => new Vector3(...v))), [b]);
+function BoulderField() {
+  const geometry = useMemo(
+    () => mergeGeometries(BOULDERS.map((b) => painted(new ConvexGeometry(boulderVertices(b).map((v) => new Vector3(...v))), new Color(b.grade ? "#8A7C74" : "#7A6A62")))),
+    [],
+  );
   return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial color="#7A6A62" flatShading />
+    <mesh name="boulders" geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors flatShading />
     </mesh>
   );
 }
@@ -177,9 +191,7 @@ export function Decor() {
         <KitTrees trees={trees} />
         <KitRocks rocks={rocks} />
       </Suspense>
-      {BOULDERS.map((b) => (
-        <BoulderMesh key={b.id} b={b} />
-      ))}
+      <BoulderField />
       {secrets.map((s) => (
         <SecretMarker key={s.id} position={s.position} />
       ))}

@@ -18,6 +18,9 @@ export type FightHud = {
   result: "won" | "lost" | "gave-up" | null;
 };
 
+export type ClimbNote =
+  | { kind: "sent"; grade: string; seconds: number; best: number; improved: boolean }
+  | { kind: "fell"; grade: string };
 export type GauntletHud = { attention: number; stones: number; locked: number; charged: boolean; recharge: number };
 
 type GameState = {
@@ -49,6 +52,9 @@ type GameState = {
   /** The gauntlet's HUD while you wear it (a secret, games/gauntlet), and a count of snaps (each flashes the screen). */
   gauntlet: GauntletHud | null;
   snaps: number;
+  /** What just happened on a graded boulder (the bloc park): sent (time, best) or fell. Fades on its own. */
+  climbNote: ClimbNote | null;
+  setClimbNote: (note: ClimbNote | null) => void;
   /** The shredder & laser cutter's state, for its prompt (games/shredder). */
   shredder: { phase: string; sheets: number } | null;
   setShredder: (shredder: { phase: string; sheets: number } | null) => void;
@@ -111,6 +117,8 @@ export const useGame = create<GameState>((set, get) => ({
   gauntlet: null,
   snaps: 0,
   shredder: null,
+  climbNote: null,
+  setClimbNote: (climbNote) => set({ climbNote }),
   setShredder: (shredder) => set({ shredder }),
   setGauntlet: (gauntlet) => set({ gauntlet }),
   addSnap: () => set((s) => ({ snaps: s.snaps + 1 })),

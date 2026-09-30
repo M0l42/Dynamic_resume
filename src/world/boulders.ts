@@ -1,4 +1,6 @@
+import { BLOC_PARK, type Grade } from "./blocPark";
 import { flatSurface, makeRoute, norm, type Pitch, type RouteSegment, type Vec3 } from "./climbing";
+import type { Route } from "../games/climb/logic";
 
 /**
  * Practice boulders beside the trail: short problems to warm up on before the wall.
@@ -22,11 +24,15 @@ export type Boulder = {
   /** Route segments, starting at the face's bottom middle. */
   startX: number;
   segments: RouteSegment[];
+  /** The bloc park's boulders are graded (N1–N7): colored holds, grip, jugs. */
+  grade?: Grade;
+  /** A hand-laid problem (the bloc park's); otherwise the route is built from `segments`. */
+  route?: Route;
 };
 
 const DEG = Math.PI / 180;
 
-export const BOULDERS: Boulder[] = [
+const PRACTICE: Boulder[] = [
   {
     id: "boulder-slab",
     label: { en: "Practice boulder: slab", fr: "Bloc d'échauffement : dalle" },
@@ -60,6 +66,9 @@ export const BOULDERS: Boulder[] = [
     ],
   },
 ];
+
+/** Every boulder: the two practice ones by the trail, and the bloc park's seven. */
+export const BOULDERS: Boulder[] = [...PRACTICE, ...BLOC_PARK];
 
 /** Local (unrotated, footprint-centered) point → world. */
 function toWorld(b: Boulder, [x, y, z]: Vec3): Vec3 {
@@ -102,10 +111,15 @@ function boulderPitch(b: Boulder): Pitch {
   const up = norm(toWorld({ ...b, center: [0, 0, 0] }, [0, Math.cos(b.lean), -Math.sin(b.lean)]));
   const right = norm(toWorld({ ...b, center: [0, 0, 0] }, [1, 0, 0]));
   const faceBottom = toWorld(b, [0, 0, faceZ(b, 0)]);
+  const route = b.route ?? makeRoute(b.startX, 0.9, b.segments);
+  // Jugs: every `jugEvery`-th hold after the start (never the top one), to rest on.
+  const every = b.grade?.jugEvery ?? 0;
+  const jugs = every > 0 ? route.holds.flatMap((_, i) => (i >= 2 && i !== route.top && (i - 1) % every === 0 ? [i] : [])) : [];
   return {
     id: b.id,
     label: b.label,
-    route: makeRoute(b.startX, 0.9, b.segments),
+    ...(b.grade ? { grade: b.grade, jugs } : {}),
+    route,
     surface: flatSurface(faceBottom, right, up, out),
     base: toWorld(b, [0, 1.5, faceZ(b, 0) + 2.2]),
     top: toWorld(b, [0, b.height + 1.2, (faceZ(b, b.height) + backTopZ(b)) / 2]),

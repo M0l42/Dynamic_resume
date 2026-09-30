@@ -3,8 +3,9 @@ import { isTouchDevice } from "../core/input";
 import { markModeSeen, nearbyExhibitId, nearbyPitchId, nearbyToyId, useGame } from "../core/store";
 import { pitchById } from "../world/pitches";
 import { PLAN, exhibitById } from "../world/plan";
-import { climbClock, climbSeconds } from "../controllers/Climber";
-import { STRINGS } from "./strings";
+import { bestTime, climbClock, climbSeconds } from "../controllers/Climber";
+import type { ClimbNote } from "../core/store";
+import { STRINGS, type Strings } from "./strings";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
@@ -13,7 +14,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart
  * prompt near things you can use, a one-time controls line per mode, and a Back chip.
  */
 export function Prompts() {
-  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins, shredder } = useGame();
+  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins, shredder, climbNote } = useGame();
   const snakeOut = PLAN.toys.some((toy) => toy.display === "snake" && toysOn[toy.id]);
   const t = STRINGS[lang];
   const touch = isTouchDevice();
@@ -25,6 +26,13 @@ export function Prompts() {
     const id = setInterval(() => tick((n) => n + 1), 100);
     return () => clearInterval(id);
   }, [mode.kind]);
+
+  // A bloc park note (sent / fell) fades on its own.
+  useEffect(() => {
+    if (!climbNote) return;
+    const id = setTimeout(() => useGame.getState().setClimbNote(null), 5000);
+    return () => clearTimeout(id);
+  }, [climbNote]);
 
   // The controls line stays for this visit to the mode; it is gone next time.
   useEffect(() => () => markModeSeen(mode.kind), [mode.kind]);
@@ -64,7 +72,9 @@ export function Prompts() {
         : nearby === "car"
         ? t.drive
         : pitch
-          ? `${t.climb} · ${pitch.label[lang]}`
+          ? pitch.grade
+            ? [`${t.climb} · ${pitch.label[lang]}`, pitch.grade.nathan[lang], ...(bestTime(pitch.id) !== null ? [`${t.yourBest} ${fmt(bestTime(pitch.id)!)}`] : [])].join(" · ")
+            : `${t.climb} · ${pitch.label[lang]}`
           : exhibit?.kind === "secret"
             ? `${t.inspect} · ?`
             : `${t.read} · ${title}`;
@@ -90,14 +100,33 @@ export function Prompts() {
         {mode.kind === "drive" && firstVisit && !touch && (
           <div className="prompt"><kbd>W/S</kbd> <kbd>A/D</kbd> <kbd>R</kbd> {t.driveHelp}</div>
         )}
+        {climbNote && mode.kind === "walk" && <div className="prompt climb-note">{noteText(climbNote, t)}</div>}
         {mode.kind === "climb" && (
           <div className="prompt">
             {climbClock.finishedAt !== null ? `${t.topped} ` : ""}
             <span className="time">{fmt(climbSeconds(performance.now()))}</span>
+            {climbClock.grip !== null && (
+              // The grip meter (graded boulders): drains as you hang, jugs give it back.
+              <span className="grip" aria-label={`${t.grip} ${Math.round(climbClock.grip * 100)}%`}>
+                {t.grip}
+                <span className="grip-bar">
+                  <span style={{ width: `${climbClock.grip * 100}%`, background: climbClock.grip < 0.3 ? "#e5392f" : climbClock.grip < 0.6 ? "#f2d32c" : "#4cc46a" }} />
+                </span>
+              </span>
+            )}
             {firstVisit && <> · {touch ? t.climbHelpTouch : t.climbHelpKeys}</>}
           </div>
         )}
       </div>
     </>
   );
+}
+
+/** What just happened on a graded boulder, with Nathan's grade for scale (he sent his first N5 on 2026-09-28). */
+function noteText(note: ClimbNote, t: Strings): string {
+  if (note.kind === "fell") return t.fellOff.replace("{grade}", note.grade);
+  const n = Number(note.grade.slice(1));
+  const vsNathan = n === 5 ? t.matchedNathan : n > 5 ? t.beatNathan : "";
+  const best = note.improved ? t.newBest : `${t.yourBest} ${fmt(note.best)}`;
+  return [t.sent.replace("{grade}", note.grade).replace("{time}", fmt(note.seconds)), best, vsNathan].filter(Boolean).join(" · ");
 }

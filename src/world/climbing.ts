@@ -1,4 +1,5 @@
 import type { Localized } from "../content/schema";
+import type { Grade } from "./blocPark";
 import type { Hold, Route } from "../games/climb/logic";
 
 /**
@@ -91,5 +92,8 @@ export type Pitch = {
   base: Vec3;
   /** Where the walker stands after topping out. */
   top: Vec3;
+  /** Graded (the bloc park): the grade (grip, hold color), and which holds are jugs. */
+  grade?: Grade;
+  jugs?: number[];
 };
 

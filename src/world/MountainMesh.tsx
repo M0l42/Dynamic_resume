@@ -127,7 +127,8 @@ export function MountainColliders() {
 }
 
 /**
- * Holds on routes you're not climbing, so the line up the rock is visible from below.
+ * Holds on routes you're not climbing, so the line up the rock is visible from below
+ * (the bloc park's in their circuit colors).
  * One instanced draw call (12A); the route being climbed is drawn by the Climber instead.
  */
 function StaticHolds({ except }: { except: string | null }) {
@@ -141,11 +142,15 @@ function StaticHolds({ except }: { except: string | null }) {
     const hold = new Color(PALETTE.career);
     let i = 0;
     for (const p of PITCHES) {
+      // The bloc park's problems wear their circuit color, jugs bigger (world/blocPark).
+      const circuit = p.grade ? new Color(p.grade.color) : null;
+      const jugs = new Set(p.jugs ?? []);
       p.route.holds.forEach((h, j) => {
         const [x, y, z] = p.surface.point(h.x, h.y, 0.12);
-        const scale = p.id === except ? 0 : 1; // hidden holds collapse instead of changing the count
+        const size = jugs.has(j) ? 1.7 : 1;
+        const scale = p.id === except ? 0 : size; // hidden holds collapse instead of changing the count
         mesh.setMatrixAt(i, m.makeScale(scale, scale, scale).setPosition(x, y, z));
-        mesh.setColorAt(i, j === p.route.top ? top : hold);
+        mesh.setColorAt(i, circuit ?? (j === p.route.top ? top : hold));
         i++;
       });
     }
