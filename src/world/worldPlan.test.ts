@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "../content/resume.json" with { type: "json" };
 import { Resume } from "../content/schema";
-import { BILLBOARD, BOUNDARY_RADIUS, footprintOf, SIGN_CLEARANCE, FOOTPATH_WIDTH, distToFootpath, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
+import { BARRIER_ARENA, BILLBOARD, BOUNDARY_RADIUS, footprintOf, SIGN_CLEARANCE, FOOTPATH_WIDTH, distToFootpath, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
 
 const resume = Resume.parse(raw);
 const plan = worldPlan(resume);
@@ -114,6 +114,40 @@ describe("worldPlan: ring valley (real resume.json)", () => {
       expect(b.box.size).toEqual(footprintOf(pr.display!));
       // The grid is set in the ground: you walk across it. The statue and the book are solid.
       expect(Boolean(b.box.walkable)).toBe(pr.display === "life");
+    }
+  });
+
+  it("gives every toy a button you can reach: clear of buildings, totems and signs, and a footage button for each video", () => {
+    const withVideo = resume.projects.filter((p) => p.video && !p.course).map((p) => p.id);
+    expect(withVideo.length).toBeGreaterThan(0);
+    expect(plan.toys.filter((t) => t.display === "video").map((t) => t.id).sort()).toEqual(withVideo.sort());
+    /** How far a ground point sits outside a box's footprint (negative: inside). */
+    const outside = (at: Vec3, b: Box) => {
+      const [dx, dz] = [at[0] - b.center[0], at[2] - b.center[2]];
+      const [c, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+      const [x, z] = [dx * c - dz * sn, dx * sn + dz * c];
+      return Math.hypot(Math.max(0, Math.abs(x) - b.size[0] / 2), Math.max(0, Math.abs(z) - b.size[2] / 2)) || -1;
+    };
+    const solid = [...plan.colliders.filter((b) => !b.walkable), ...plan.exhibits.filter((e) => e.kind !== "secret").map(signCollider)];
+    for (const t of plan.toys.filter((t) => t.building)) {
+      for (const b of solid) expect(outside(t.button, b), `${t.id}'s button vs box at ${b.center}`).toBeGreaterThan(0.5);
+      // Beside its own set piece or building, not the neighbor's.
+      const nearest = allBuildings(plan).sort((a, b) => flat(t.button, a.box.center) - flat(t.button, b.box.center))[0]!;
+      expect(nearest.exhibitId).toBe(t.id);
+    }
+  });
+
+  it("stands the high school game's barrier beside its secret, hidden, with room around it to fight", () => {
+    const secrets = (resume.secrets ?? []).filter((sc) => sc.game === "barrier");
+    expect(secrets.length).toBeGreaterThan(0);
+    for (const sc of secrets) {
+      const toy = plan.toys.find((t) => t.id === `${sc.id}-barrier`)!;
+      expect(toy.display).toBe("barrier");
+      const secret = plan.exhibits.find((e) => e.id === sc.id)!;
+      expect(flat(toy.button, secret.position)).toBeCloseTo(5, 5);
+      expect(Math.abs(fromCenter(plan, toy.button) - plan.ring.radius)).toBeGreaterThan(plan.ring.width / 2 + SECRET_ROAD_CLEARANCE);
+      for (const p of plan.props) expect(flat(p.position, toy.button), `${p.kind} at ${p.position}`).toBeGreaterThan(BARRIER_ARENA - 0.5);
+      for (const b of plan.colliders) expect(flat(b.center, toy.button) - boxRadius(b)).toBeGreaterThan(2);
     }
   });
 

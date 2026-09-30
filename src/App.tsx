@@ -25,6 +25,7 @@ import { ExhibitHost } from "./exhibits/ExhibitHost";
 const fpsCap = readFpsCap();
 import { Hud } from "./ui/Hud";
 import { Prompts } from "./ui/Prompts";
+import { FightHud } from "./ui/FightHud";
 import { TouchControls } from "./ui/TouchControls";
 import { STRINGS } from "./ui/strings";
 import { useQuality } from "./core/quality";
@@ -89,6 +90,7 @@ export function App() {
         </Suspense>
       </Canvas>
       <Prompts />
+      <FightHud />
       <TouchControls />
       <ExhibitHost />
       <ContextLostCard />

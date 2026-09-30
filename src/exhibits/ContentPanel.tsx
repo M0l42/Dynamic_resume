@@ -19,6 +19,8 @@ type Content = {
   bullets: string[];
   stack: string[];
   links: { label: string; href: string }[];
+  /** A website's capture, shown under the fact (linked to the live site when there is one). */
+  image?: { src: string; alt: string; href?: string };
   accent: "career" | "workshop" | "hobby" | "secret";
 };
 
@@ -93,6 +95,9 @@ function contentFor(id: string, lang: "en" | "fr"): Content | null {
         ...(project.repo ? [{ label: t.code, href: project.repo }] : []),
         ...(project.live ? [{ label: t.live, href: project.live }] : []),
       ],
+      ...(project.screenshot
+        ? { image: { src: import.meta.env.BASE_URL + project.screenshot, alt: `${t.screenshotOf} ${l(project.title)}`, href: project.live } }
+        : {}),
       accent: "workshop",
     };
   }
@@ -154,6 +159,16 @@ export default function ContentPanel({ id, onExit }: ExhibitComponentProps) {
       <h2 id="panel-heading" className="panel-heading">{content.heading}</h2>
       {content.meta && <p className="panel-meta">{content.meta}</p>}
       <p className="panel-fact">{content.fact}</p>
+      {content.image &&
+        (content.image.href ? (
+          <a className="panel-shot" href={content.image.href} target="_blank" rel="noopener noreferrer">
+            <img src={content.image.src} alt={content.image.alt} loading="lazy" />
+          </a>
+        ) : (
+          <span className="panel-shot">
+            <img src={content.image.src} alt={content.image.alt} loading="lazy" />
+          </span>
+        ))}
       {content.bullets.length > 0 && (
         <ul className="panel-bullets">
           {content.bullets.map((b) => (

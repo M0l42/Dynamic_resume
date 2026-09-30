@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { bodies } from "../core/bodies";
 import { KEYS, TOUCH, buttonDown, installKeyboard, takePressed } from "../core/input";
-import { nearbyExhibitId, nearbyPitchId, useGame, type Nearby } from "../core/store";
+import { nearbyExhibitId, nearbyPitchId, nearbyToyId, useGame, type Nearby } from "../core/store";
 import { resetCar } from "../controllers/Car";
-import { NEAR_CAR, NEAR_PITCH } from "./layout";
+import { NEAR_BARRIER, NEAR_CAR, NEAR_PITCH, NEAR_TOY } from "./layout";
 import { PITCHES } from "./pitches";
 import { CLIMB_DIRECTIONS } from "../games/climb/logic";
 import { PLAN } from "./plan";
@@ -51,7 +51,18 @@ export function InputRouter() {
         const pitch =
           p &&
           PITCHES.find((pt) => Math.abs(p.y - pt.base[1]) < 1.8 && Math.hypot(p.x - pt.base[0], p.z - pt.base[2]) < NEAR_PITCH);
+        // A toy's button wins when you stand right at it (it's small; the sign is nearby).
+        // The barrier is only a "button" while it stands dormant: mid-fight it's coming at you.
+        const toy =
+          p &&
+          PLAN.toys.find(
+            (tb) =>
+              p.y < 4 &&
+              Math.hypot(p.x - tb.button[0], p.z - tb.button[2]) < (tb.display === "barrier" ? NEAR_BARRIER : NEAR_TOY) &&
+              !(tb.display === "barrier" && game.toys[tb.id]),
+          );
         if (p && car && p.distanceTo(car) < NEAR_CAR) nearby = "car";
+        else if (toy) nearby = `toy:${toy.id}`;
         else if (pitch) nearby = `pitch:${pitch.id}`;
         else if (p) {
           // Closest exhibit sign within its radius (the plan guarantees signs don't overlap).
@@ -67,7 +78,11 @@ export function InputRouter() {
         game.setNearby(nearby);
         const exhibitId = nearbyExhibitId(nearby);
         const pitchId = nearbyPitchId(nearby);
+        const toyId = nearbyToyId(nearby);
         if (actionPressed && nearby === "car") game.dispatch({ type: "ENTER_CAR" });
+        else if (actionPressed && toyId) game.toggleToy(toyId);
+        // With the snake out and nothing else at hand, E drops an apple at your feet.
+        else if (actionPressed && !nearby && p && bodies.snake) bodies.snake.drop(p.x, p.z);
         else if (actionPressed && pitchId) game.dispatch({ type: "START_CLIMB", pitch: pitchId });
         else if (actionPressed && exhibitId) game.dispatch({ type: "OPEN_EXHIBIT", id: exhibitId });
         break;

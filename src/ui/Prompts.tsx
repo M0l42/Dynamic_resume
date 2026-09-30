@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { isTouchDevice } from "../core/input";
-import { markModeSeen, nearbyExhibitId, nearbyPitchId, useGame } from "../core/store";
+import { markModeSeen, nearbyExhibitId, nearbyPitchId, nearbyToyId, useGame } from "../core/store";
 import { pitchById } from "../world/pitches";
-import { exhibitById } from "../world/plan";
+import { PLAN, exhibitById } from "../world/plan";
 import { climbClock, climbSeconds } from "../controllers/Climber";
 import { STRINGS } from "./strings";
 
@@ -13,7 +13,8 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart
  * prompt near things you can use, a one-time controls line per mode, and a Back chip.
  */
 export function Prompts() {
-  const { mode, nearby, hasMoved, seenModes, lang } = useGame();
+  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins } = useGame();
+  const snakeOut = PLAN.toys.some((toy) => toy.display === "snake" && toysOn[toy.id]);
   const t = STRINGS[lang];
   const touch = isTouchDevice();
   const firstVisit = !seenModes.has(mode.kind);
@@ -34,8 +35,21 @@ export function Prompts() {
     const title = exhibit && (typeof exhibit.title === "string" ? exhibit.title : exhibit.title[lang]);
     // Secrets keep their name until opened: the prompt only says there's something here.
     const pitch = pitchById.get(nearbyPitchId(nearby) ?? "");
+    const toyId = nearbyToyId(nearby);
+    const toy = toyId ? exhibitById.get(toyId) : null;
+    const toyTitle = toy && (typeof toy.title === "string" ? toy.title : toy.title[lang]);
+    const footage = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "video");
+    const barrier = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "barrier");
     const label =
-      nearby === "car"
+      toyId
+        ? barrier
+          ? fightWins > 0
+            ? t.fightAgain
+            : t.fightBarrier
+          : footage
+          ? `${toysOn[toyId] ? t.backToSlides : t.playEverywhere} · ${toyTitle}`
+          : `${toysOn[toyId] ? t.stop : t.start} · ${toyTitle}`
+        : nearby === "car"
         ? t.drive
         : pitch
           ? `${t.climb} · ${pitch.label[lang]}`
@@ -43,6 +57,8 @@ export function Prompts() {
             ? `${t.inspect} · ?`
             : `${t.read} · ${title}`;
     context = touch ? label : <><kbd>E</kbd> {label}</>;
+  } else if (mode.kind === "walk" && snakeOut) {
+    context = touch ? t.dropApple : <><kbd>E</kbd> {t.dropApple}</>;
   }
 
   return (

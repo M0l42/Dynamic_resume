@@ -3,10 +3,20 @@ import type { Lang } from "../content/schema";
 import { initialMode, transition, type Anchor, type Mode, type ModeEvent } from "./modeMachine";
 
 /** What the player can interact with right now (drives the context prompt and the action key). */
-export type Nearby = "car" | `pitch:${string}` | `exhibit:${string}` | null;
+export type Nearby = "car" | `pitch:${string}` | `exhibit:${string}` | `toy:${string}` | null;
 
 export const nearbyExhibitId = (n: Nearby) => (n?.startsWith("exhibit:") ? n.slice("exhibit:".length) : null);
 export const nearbyPitchId = (n: Nearby) => (n?.startsWith("pitch:") ? n.slice("pitch:".length) : null);
+export const nearbyToyId = (n: Nearby) => (n?.startsWith("toy:") ? n.slice("toy:".length) : null);
+
+export type FightHud = {
+  round: number;
+  playerHp: number;
+  maxHp: number;
+  /** Each barrier's HP, 0..1 (0: down). */
+  barriers: number[];
+  result: "won" | "lost" | "gave-up" | null;
+};
 
 type GameState = {
   mode: Mode;
@@ -24,6 +34,18 @@ type GameState = {
   dispatch: (event: ModeEvent) => boolean;
   setNearby: (nearby: Nearby) => void;
   setLang: (lang: Lang) => void;
+  /** Which toys (M3 set pieces: the snake, the life grid) are switched on, by id. */
+  toys: Readonly<Record<string, boolean>>;
+  toggleToy: (id: string) => void;
+  setToy: (id: string, on: boolean) => void;
+  /**
+   * The barrier fight's HUD (a secret, games/barrier): your HP and each barrier's, while it
+   * lasts; then how it ended, until the banner fades. `wins` counts this visit's victories.
+   */
+  fight: FightHud | null;
+  fightWins: number;
+  setFight: (fight: FightHud | null) => void;
+  winFight: () => void;
   markMoved: () => void;
   takeAnchor: () => Anchor | null;
 };
@@ -69,6 +91,13 @@ export const useGame = create<GameState>((set, get) => ({
     set({ lang });
   },
   markMoved: () => !get().hasMoved && set({ hasMoved: true }),
+  toys: {},
+  toggleToy: (id) => set((s) => ({ toys: { ...s.toys, [id]: !s.toys[id] } })),
+  setToy: (id, on) => Boolean(get().toys[id]) !== on && set((s) => ({ toys: { ...s.toys, [id]: on } })),
+  fight: null,
+  fightWins: 0,
+  setFight: (fight) => set({ fight }),
+  winFight: () => set((s) => ({ fightWins: s.fightWins + 1 })),
   takeAnchor() {
     const anchor = get().pendingAnchor;
     if (anchor) set({ pendingAnchor: null });

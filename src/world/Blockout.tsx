@@ -9,6 +9,10 @@ import { MountainMesh } from "./MountainMesh";
 import { PLAN } from "./plan";
 import { hillCenter } from "./hills";
 import { BuildingMesh, Installations, ScreenClock, Totems } from "./Buildings";
+import { LifeFloor } from "../games/life/view";
+import { SnakeToy } from "../games/snake/view";
+import { ScreenFootage } from "./ScreenFootage";
+import { BarrierToy } from "../games/barrier/view";
 import { Decor } from "./Decor";
 import { DistanceCull } from "./DistanceCull";
 
@@ -238,6 +242,17 @@ export function Blockout() {
         ))}
       <Decor />
       <Totems totems={PLAN.totems} />
+      {PLAN.toys.map((t) =>
+        t.display === "life" ? (
+          <LifeFloor key={t.id} toy={t} />
+        ) : t.display === "snake" ? (
+          <SnakeToy key={t.id} toy={t} />
+        ) : t.display === "barrier" ? (
+          <BarrierToy key={t.id} toy={t} />
+        ) : (
+          <ScreenFootage key={t.id} toy={t} />
+        ),
+      )}
       <Installations installations={PLAN.installations} />
       <ScreenClock />
       <MountainMesh />

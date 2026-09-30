@@ -35,6 +35,32 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book";
  * Footprints of the set pieces that replace a building: the snake statue, the Game of
  * Life grid set in the ground (walkable), the open-book sculpture. The games come in M3.
  */
+/**
+ * Something you can switch on (M3): the snake statue, the life grid, a building whose
+ * footage plays on every screen. Its button's spot is in the building's local frame
+ * (x across, z toward the road when front = 1). The snake statue's button sits beside its
+ * pedestal; the life grid's just past its front corner; a footage button out front, by
+ * the corner away from the building's totem.
+ */
+export type ToyKind = "snake" | "life" | "video" | "barrier";
+export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
+  if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
+  if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
+  return [size[0] / 2 + 0.6, front * (size[2] / 2 - 0.5)];
+}
+/**
+ * `building`: the set piece or building it belongs to (none for a secret's barrier, whose
+ * `button` is where the barrier stands dormant, see games/barrier).
+ */
+export type Toy = { id: string; display: ToyKind; button: Vec3; building?: Building; video?: string[] };
+/** A toy's button post: solid, like the signs (kept out of the layout colliders). The barrier moves: not solid. */
+export function toyButtonCollider(t: Toy): Box | null {
+  if (!t.building) return null;
+  return { center: [t.button[0], 0.55, t.button[2]], size: [0.36, 1.1, 0.36], yaw: t.building.box.yaw };
+}
+/** Trees keep this far from a secret's barrier: it needs room to come at you. */
+export const BARRIER_ARENA = 9;
+
 export function footprintOf(display: ProjectDisplay, style?: BuildingStyle): Vec3 {
   if (display === "snake") return [4, 5.5, 4];
   if (display === "life") return [12, 0.2, 12];
@@ -146,6 +172,10 @@ export type Building = {
   front: 1 | -1;
   /** Final-art model (M2); the box is sized to it. Without one, the blockout box is drawn. */
   model?: ModelRef;
+  /** Footage for the "play on every screen" button (M3), best format first. */
+  video?: string[];
+  /** A website's full-page capture: the building's own screens show the site (M3). */
+  screenshot?: string;
 };
 
 /** Decor: trees, rocks and trail boulders. Positions are ground level; all block movement. */
@@ -185,6 +215,8 @@ export type WorldPlan = {
   footpaths: Footpath[];
   /** Freestanding DOOH totems around the world (DOOH was a big part of the career). */
   totems: Box[];
+  /** Set pieces you can switch on with a button (M3 games: the snake, the life grid). */
+  toys: Toy[];
   installations: Installation[];
   /** Boxes that block movement (buildings, totems). */
   colliders: Box[];
@@ -319,6 +351,8 @@ export function worldPlan(resume: Resume): WorldPlan {
     role?: Localized;
     display: ProjectDisplay;
     model?: ModelRef;
+    video?: string[];
+    screenshot?: string;
   }[] = [];
 
   /**
@@ -507,7 +541,19 @@ export function worldPlan(resume: Resume): WorldPlan {
       // Screens here too (most buildings, not all): the DOOH years spill into the workshop.
       const dooh = p.style === "chapel" || display !== "building" ? undefined : WORKSHOP_DOOH[i % WORKSHOP_DOOH.length];
       if (dooh === "totem") colliders.push(buildingTotemBox(placed.box, placed.front));
-      return { exhibitId: p.id, box: placed.box, zone: "workshop" as const, tall: false, dooh, style: p.style ?? "lab", display, front: placed.front, ...(model ? { model } : {}) };
+      return {
+        exhibitId: p.id,
+        box: placed.box,
+        zone: "workshop" as const,
+        tall: false,
+        dooh,
+        style: p.style ?? "lab",
+        display,
+        front: placed.front,
+        ...(model ? { model } : {}),
+        ...(p.video ? { video: p.video } : {}),
+        ...(p.screenshot ? { screenshot: p.screenshot } : {}),
+      };
     });
   // Off-road side projects: tucked in a back row behind the workshop, down a footpath.
   workshopProjects
@@ -516,7 +562,7 @@ export function worldPlan(resume: Resume): WorldPlan {
       const theta = WORKSHOP_START - ((i * 2 + 1) * PROJECT_SPACING) / RING.radius;
       const display = p.display ?? "building";
       const model = display === "building" ? workshopModel(p.style ?? "lab", i + 5) : null;
-      pendingBackRow.push({ theta, into: workshop, zone: "workshop", id: p.id, style: p.style ?? "lab", title: p.title, display, ...(model ? { model } : {}) });
+      pendingBackRow.push({ theta, into: workshop, zone: "workshop", id: p.id, style: p.style ?? "lab", title: p.title, display, ...(model ? { model } : {}), ...(p.video ? { video: p.video } : {}), ...(p.screenshot ? { screenshot: p.screenshot } : {}) });
     });
 
   // --- Back rows, now that every roadside building stands ---------------------------
@@ -526,8 +572,27 @@ export function worldPlan(resume: Resume): WorldPlan {
     colliders.push(spot.box);
     footpaths.push(spot.footpath);
     exhibits.push({ id: b.id, zone: b.zone, kind: "project", position: spot.sign, approach: spot.approach, facing: spot.facing, radius: SIGN_RADIUS, title: b.title, role: b.role });
-    b.into.push({ exhibitId: b.id, box: spot.box, zone: b.zone, tall: false, style: b.style, display: b.display, front: spot.front, ...(b.model ? { model: b.model } : {}) });
+    b.into.push({
+      exhibitId: b.id,
+      box: spot.box,
+      zone: b.zone,
+      tall: false,
+      style: b.style,
+      display: b.display,
+      front: spot.front,
+      ...(b.model ? { model: b.model } : {}),
+      ...(b.video ? { video: b.video } : {}),
+      ...(b.screenshot ? { screenshot: b.screenshot } : {}),
+    });
   }
+
+  // --- Toys: set pieces and footage with a button (M3) --------------------------------
+  const toys: Toy[] = workshop.flatMap((b) => {
+    const kind: ToyKind | null = b.display === "snake" || b.display === "life" ? b.display : b.video ? "video" : null;
+    if (!kind) return [];
+    const [x, z] = toyButtonLocal(kind, b.box.size, b.front);
+    return [{ id: b.exhibitId, display: kind, button: offsetBy(b.box.center, b.box.yaw, x, z, 0), building: b, ...(b.video ? { video: b.video } : {}) }];
+  });
 
   // --- Hobbies: signs along the trail toward the mountain ------------------------------
   const trailHalf = TRAIL.width / 2;
@@ -620,6 +685,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     }),
     // The billboard's panel is overhead: keep trees from growing through it.
     ...installations.map((i) => ({ at: i.center, r: i.kind === "billboard" ? BILLBOARD.width / 2 : RING_SCREEN.radius })),
+    ...toys.filter((t) => t.display === "barrier").map((t) => ({ at: t.button, r: BARRIER_ARENA })),
   ];
   for (const secret of resume.secrets ?? []) {
     const town = towns.find((t) => t.id === secret.near);
@@ -654,6 +720,13 @@ export function worldPlan(resume: Resume): WorldPlan {
       radius: SIGN_RADIUS,
       title: secret.title,
     });
+    // A secret with a game: the high school 3D game's barrier stands dormant beside it.
+    if (secret.game === "barrier") {
+      const home = [5, -5]
+        .map((side): Vec3 => [spot[0] - uz * side, 0, spot[2] + ux * side])
+        .find((at) => isHidden(at) && blockers().every((b) => b.at === spot || flatDist(at, b.at) > b.r + 2));
+      if (home) toys.push({ id: `${secret.id}-barrier`, display: "barrier", button: home });
+    }
   }
 
   // --- Decor: trees across the valley, rocks at the mountain's foot, trail boulders -----
@@ -708,6 +781,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     placesDropped,
     footpaths,
     totems,
+    toys,
     installations,
     mountain: MOUNTAIN,
     colliders,

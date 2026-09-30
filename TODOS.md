@@ -20,6 +20,19 @@
 - **Context:** Needs the school name, city and years. Easter eggs would be a new exhibit kind (`secret`) placed by `worldPlan.ts` in hill gaps, off the road.
 - **Depends on / blocked by:** Nathan's high school details.
 
+## Secret: the high school 3D game's barrier (done, 2026-09-30; tune by playing)
+
+- **What:** the barrier (the enemy from Nathan's C/SDL/OpenGL game) stands dormant beside the `first-3d-game` crystal, which now has `"game": "barrier"`. E starts a fight.
+  - You get an HP bar (5) and two pistols. F or a held left click fires (a touch Shoot button on phones), with a small auto-aim cone since the controls are tank-style.
+  - Its arm points at the sky, hinged on the side of the yellow head with its foot around the head's middle, like the original game's. It wakes in 0.6 s, then hops after you at 6.2 m/s (faster than walking at 5.5, slower than running at 9).
+  - In reach, it plants itself, tips the arm back and drops it forward onto you. The hit lands when the arm comes down (1 HP, then 0.9 s of safety), so running out from under it dodges. 20 hits beat it.
+  - Beat it once and the rematch is a herd (6 HP each, 6 m/s ±15%) scattered all around you, 14 to 32 m out, one per slice of the circle. Each herd you beat doubles the next: 5, 10, 20, then capped at 40. A banner announces how many are coming. Auto-aim is 8°.
+  - They never go through things. They follow a path-distance field over the snake's valley map (Dijkstra from your cell, 8 directions, no corner cutting, out to 52 m, ~3 ms, rebuilt at most 4×/s when you change cell), and they can't step into a blocked cell (they slide along).
+  - They're hard to line up and backpedal: each swings wide on its own side while far (alternating sides, so a herd splits round both your flanks), weaves, and lunges (1.8× speed for 0.45 s) every few seconds when within 8 m.
+  - The fight is instanced: 3 draw calls for any herd size. Driving off, opening a panel or going 80 m from its spot ends the fight.
+  - Rules are in `games/barrier/logic.ts` (unit tested), the view in `view.tsx`, the HUD in `ui/FightHud.tsx`; e2e is in `toys.spec.ts`.
+- **Open:** Nathan mentioned more easter eggs of this kind. Wins only count for the current visit; a win streak or a timer would be easy to add.
+
 ## M3 workshop exhibits: statues and live games instead of buildings
 
 - **What:** Three workshop projects become interactive set pieces instead of plain buildings:
@@ -35,8 +48,12 @@
   - Rendering stays instanced (one draw call per kind).
   - The buttons are a new `Nearby` kind ("E Start"), placed beside the sign so the prompts never compete.
   - The Sonic footage becomes a `VideoTexture` fed into `syncScreenMaterial`.
-- **Already in (M1, static):** the snake statue (`display: "snake"`) and the life grid with a frozen pulsar and gliders (`display: "life"`, walkable) stand in the workshop. M3 adds the buttons and brings them to life.
-- **Depends on / blocked by:** M3. Needs the Sonic footage file (and its size budget).
+- **Status (2026-09-30):** Snake and Game of Life are live.
+  - Snake: BFS on a 2 m grid (every step costs the same, so it's Dijkstra) built from the plan by `world/snakeMap.ts`. There are 16 apples with glowing beacons, and E drops more (capped at 20). The statue button sends the snake home.
+  - Life: a 24×24 torus opening on a pulsar and four gliders. It runs at 6 generations/s and reseeds after a short loop or 60 stale generations.
+  - Both are covered by `e2e/toys.spec.ts`. `games/purity.test.ts` keeps each `logic.ts` free of three/react imports; it stands in for the ESLint rule.
+  - Sonic: done. The project's `video` field (WebM VP9 first, H.264 MP4 fallback, 640×336, ~4.5 MB each, lazy on the first press) puts a button in front of the building. It plays on every screen via `setScreenVideo`, and pressing again gives the screens back to the slides. The source recording was cropped to the game (its title bar and desktop taskbar are gone).
+- **Website buildings:** a project's `screenshot` (full-page capture in `public/media/`) replaces the slides on that building's own screens: fit to the width, scrolled down and back like someone browsing (`pageScreenMaterial`, same program). Its panel shows the capture linked to the live site. Done for CaZa de Pinoy; waiting on captures for LeaseMate, CaZa Events and the wedding site.
 
 ## Stretch: race against the Sonic agent
 

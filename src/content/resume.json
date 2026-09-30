@@ -354,7 +354,8 @@
       "stack": [
         "TODO"
       ],
-      "style": "lab"
+      "style": "lab",
+      "video": ["media/sonic_ai.webm", "media/sonic_ai.mp4"]
     },
     {
       "id": "arduino-shredder",
@@ -440,6 +441,7 @@
         "jQuery"
       ],
       "live": "https://caza-de-pinoy.com",
+      "screenshot": "media/caza-de-pinoy.webp",
       "private": true,
       "style": "shop"
     },
@@ -611,9 +613,10 @@
         "fr": "Mon premier jeu 3D"
       },
       "fact": {
-        "en": "High school project at Lycée Jean Perrin: a 3D game.",
-        "fr": "Projet de lycée à Jean Perrin : un jeu en 3D."
-      }
+        "en": "My final project for the computer science course at Lycée Jean Perrin: a 3D shooter written in C with only SDL and OpenGL. One level, one enemy to fight (a barrier, which is still around here somewhere), and my first real use of matrices and trigonometry.",
+        "fr": "Mon projet final de l'option informatique au lycée Jean Perrin : un jeu de tir en 3D écrit en C avec seulement SDL et OpenGL. Un niveau, un ennemi à combattre (une barrière, qui traîne encore dans le coin), et ma première vraie utilisation des matrices et de la trigonométrie."
+      },
+      "game": "barrier"
     }
   ]
 }

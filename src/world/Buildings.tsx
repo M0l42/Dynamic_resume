@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { prefersReducedMotion } from "../core/input";
 import {
@@ -14,20 +14,32 @@ import {
   MeshStandardMaterial,
   Quaternion,
   SphereGeometry,
+  TextureLoader,
   Vector3,
   type BufferGeometry,
+  type ShaderMaterial,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { BuildingStyle } from "../content/schema";
 import { PALETTE } from "./Environment";
-import { addGroupCoords, addPanelCoords, addScreenCoords, screenMaterial, setScreenAtlas } from "./screenMaterial";
+import { addGroupCoords, addPanelCoords, addScreenCoords, pageScreenMaterial, screenMaterial, setScreenAtlas } from "./screenMaterial";
 import { ATLAS_SIZE, drawAtlas, slideDecks } from "../render/slides";
 import { useGame } from "../core/store";
 import { bodies } from "../core/bodies";
 import { resume as RESUME } from "./plan";
 import { KitModel } from "./kitModels";
 import { modelScreenBand, modelWallInset } from "./kits";
-import { BILLBOARD, RING_SCREEN, buildingTotemLocal, type Box, type Building, type DoohStyle, type Installation } from "./worldPlan";
+import {
+  BILLBOARD,
+  RING_SCREEN,
+  buildingTotemLocal,
+  toyButtonLocal,
+  type Box,
+  type Building,
+  type DoohStyle,
+  type Installation,
+  type ToyKind,
+} from "./worldPlan";
 
 /**
  * Blockout buildings: a box plus a few props that say what the place is at a glance
@@ -288,20 +300,8 @@ function snakeStatueParts(h: number, f: 1 | -1): Part[] {
   ];
 }
 
-/** Live cells of the frozen pattern: a pulsar in the middle, four gliders heading for it. */
-export function lifePattern(size = 24): [number, number][] {
-  const cells: [number, number][] = [];
-  const o = Math.floor((size - 13) / 2);
-  for (const r of [0, 5, 7, 12]) for (const col of [2, 3, 4, 8, 9, 10]) cells.push([o + col, o + r], [o + r, o + col]);
-  const glider: [number, number][] = [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]];
-  for (const [mx, my] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-    for (const [x, y] of glider) cells.push([mx > 0 ? 1 + x : size - 2 - x, my > 0 ? 1 + y : size - 2 - y]);
-  }
-  return cells;
-}
-
-/** The Game of Life: a grid set in the ground, walkable, showing a frozen pattern (it plays in M3). */
-function lifeGridParts(w: number, h: number): Part[] {
+/** The Game of Life: a grid set in the ground, walkable. Its live cells are games/life/view.tsx. */
+function lifeGridParts(w: number, h: number, d: number, f: 1 | -1): Part[] {
   const floor = -h / 2;
   const n = 24;
   const cell = w / n;
@@ -312,12 +312,17 @@ function lifeGridParts(w: number, h: number): Part[] {
   return [
     { geometry: box(w + 0.4, 0.06, w + 0.4), at: [0, floor + 0.03, 0], color: SLATE },
     ...lines,
-    ...lifePattern(n).map(([x, y]): Part => ({
-      geometry: box(cell * 0.84, 0.1, cell * 0.84),
-      at: [-w / 2 + (x + 0.5) * cell, floor + 0.1, -w / 2 + (y + 0.5) * cell],
-      color: PALETTE.workshop,
-      glow: true,
-    })),
+    ...buttonParts("life", w, h, d, f),
+  ];
+}
+
+/** A toy's push button (M3): a slate post with a big red cap, where toyButtonLocal puts it. */
+function buttonParts(display: ToyKind, w: number, h: number, d: number, f: 1 | -1): Part[] {
+  const [x, z] = toyButtonLocal(display, [w, h, d], f);
+  const floor = -h / 2;
+  return [
+    { geometry: box(0.36, 1.0, 0.36), at: [x, floor + 0.5, z], color: SLATE },
+    { geometry: new CylinderGeometry(0.2, 0.22, 0.12, 12), at: [x, floor + 1.06, z], color: PALETTE.hobby },
   ];
 }
 
@@ -409,12 +414,13 @@ export function BuildingMesh({ b }: { b: Building }) {
   const [solid, glow, screens] = useMemo(() => {
     const accent = b.zone === "workshop" ? PALETTE.workshop : PALETTE.career;
     const setPiece =
-      b.display === "snake" ? snakeStatueParts(h, b.front) : b.display === "life" ? lifeGridParts(w, h) : b.display === "book" ? bookParts(h, b.front) : null;
+      b.display === "snake" ? [...snakeStatueParts(h, b.front), ...buttonParts("snake", w, h, d, b.front)] : b.display === "life" ? lifeGridParts(w, h, d, b.front) : b.display === "book" ? bookParts(h, b.front) : null;
     // A final-art model brings its own walls, doors and windows: only the screens go on top.
     const modelScreens = b.model
       ? [
           ...(b.style === "tower" ? videoWallParts(w, h, d, b.front, modelWallInset(b.model)) : []),
           ...(b.dooh ? doohParts(b.dooh, b.style, w, h, d, b.front, modelWallInset(b.model), modelScreenBand(b.model)) : []),
+          ...(b.video ? buttonParts("video", w, h, d, b.front) : []),
         ]
       : null;
     const parts: Part[] = setPiece ?? modelScreens ?? [
@@ -424,6 +430,7 @@ export function BuildingMesh({ b }: { b: Building }) {
         : []),
       ...styleParts(b.style, w, h, d, b.front, accent),
       ...(b.dooh ? doohParts(b.dooh, b.style, w, h, d, b.front) : []),
+      ...(b.video ? buttonParts("video", w, h, d, b.front) : []),
     ];
     return [
       merge(parts.filter((p) => !p.glow && !p.screen)),
@@ -431,6 +438,7 @@ export function BuildingMesh({ b }: { b: Building }) {
       mergeScreens(parts, phaseOf(b.exhibitId)),
     ];
   }, [b, w, h, d]);
+  const site = useSiteMaterial(b.screenshot);
   return (
     <group position={b.box.center} rotation-y={b.box.yaw}>
       {b.model && (
@@ -440,9 +448,34 @@ export function BuildingMesh({ b }: { b: Building }) {
       )}
       {solid && <mesh geometry={solid} material={solidMaterial} castShadow receiveShadow />}
       {glow && <mesh geometry={glow} material={glowMaterial} />}
-      {screens && <mesh geometry={screens} material={screenMaterial} />}
+      {screens && <mesh geometry={screens} material={site ?? screenMaterial} />}
     </group>
   );
+}
+
+/**
+ * A website project's screens show the site itself (M3): its full-page capture, once
+ * loaded. Until then (or without one), the slides.
+ */
+function useSiteMaterial(screenshot: string | undefined): ShaderMaterial | null {
+  const [material, setMaterial] = useState<ShaderMaterial | null>(null);
+  useEffect(() => {
+    if (!screenshot) return;
+    let made: ShaderMaterial | null = null;
+    const texture = new TextureLoader().load(import.meta.env.BASE_URL + screenshot, (t) => {
+      const { width, height } = t.image as { width: number; height: number };
+      made = pageScreenMaterial(t, width / height);
+      setMaterial(made);
+    });
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    return () => {
+      texture.dispose();
+      made?.dispose();
+      setMaterial(null);
+    };
+  }, [screenshot]);
+  return material;
 }
 
 /** Every freestanding totem outside Cenareo City, merged: two draw calls for all of them. */

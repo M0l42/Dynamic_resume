@@ -69,6 +69,10 @@ const Project = z.object({
   private: z.boolean().optional(),
   /** What stands for it in the world: a building (default), or a set piece. */
   display: z.enum(["building", "snake", "life", "book"]).optional(),
+  /** Footage (paths under public/, best format first): a button by the building plays it on every screen in the world. */
+  video: z.array(z.string().regex(/^media\/[\w.-]+\.(webm|mp4)$/)).min(1).optional(),
+  /** A website's full-page capture (under public/): its building's screens and its panel show the site. */
+  screenshot: z.string().regex(/^media\/[\w.-]+\.(webp|png|jpg)$/).optional(),
   /** Tucked in a back row behind the workshop, down a footpath, instead of by the road. */
   offRoad: z.boolean().optional(),
   /** A course project: its building stands in that study's town (in its back row) instead of the workshop. */
@@ -80,7 +84,8 @@ const Project = z.object({
  * Easter egg: hidden off-road in the world, never listed on /resume. `near` is the town
  * it hides behind; without it, it hides on the far side of the valley.
  */
-const Secret = z.object({ id, title: Localized, fact: Localized, near: id.optional() });
+/** `game`: the secret comes with something to play (the high school 3D game's barrier, see games/barrier). */
+const Secret = z.object({ id, title: Localized, fact: Localized, near: id.optional(), game: z.enum(["barrier"]).optional() });
 
 const Hobby = z.object({
   id,

@@ -12,6 +12,11 @@ import { PALETTE } from "./Environment";
  *   synced displays (video walls, ring, billboard) share phase 0 and play one image across
  *   all their panels, the way Cenareo's synced players acted as one.
  * - Until the atlas is drawn (fonts loading), screens show a warm color cycle.
+ * - Footage (M3, the Sonic agent's button): a video texture takes over every screen at
+ *   once, cover-cropped the same way, until it's switched off.
+ * - A website's building (M3) shows its own site instead of the slides: a full-page capture,
+ *   fit to the screen's width and scrolled down and back up like someone browsing it
+ *   (pageScreenMaterial: the same program, sharing every other uniform).
  *
  * Per vertex: aScreen = (meters across the display, meters up, display width) and
  * aScreenInfo = (display height, phase in seconds).
@@ -20,12 +25,23 @@ import { PALETTE } from "./Environment";
 const FALLBACK = [PALETTE.career, PALETTE.workshop, PALETTE.skyCool, PALETTE.hobby].map((c) => new Color(c));
 export const SLIDE_SECONDS = 7;
 
-export const screenMaterial = new ShaderMaterial({
-  fog: true,
-  uniforms: UniformsUtils.merge([
+const uniforms = UniformsUtils.merge([
     UniformsLib.fog,
-    { uTime: { value: 0 }, uAtlas: { value: null }, uReady: { value: 0 }, uFallback: { value: FALLBACK }, uPeriod: { value: SLIDE_SECONDS } },
-  ]),
+    {
+      uTime: { value: 0 },
+      uAtlas: { value: null },
+      uReady: { value: 0 },
+      uFallback: { value: FALLBACK },
+      uPeriod: { value: SLIDE_SECONDS },
+      uVideo: { value: null },
+      uVideoOn: { value: 0 },
+      uVideoAspect: { value: 16 / 9 },
+      uPage: { value: null },
+      uPageAspect: { value: 1 },
+      uHasPage: { value: 0 },
+    },
+  ]);
+const shaders = {
   vertexShader: /* glsl */ `
     attribute vec3 aScreen;
     attribute vec2 aScreenInfo;
@@ -45,6 +61,12 @@ export const screenMaterial = new ShaderMaterial({
     uniform sampler2D uAtlas;
     uniform float uReady;
     uniform vec3 uFallback[4];
+    uniform sampler2D uVideo;
+    uniform float uVideoOn;
+    uniform float uVideoAspect;
+    uniform sampler2D uPage;
+    uniform float uPageAspect;
+    uniform float uHasPage;
     varying vec3 vScreen;
     varying vec2 vInfo;
     #include <fog_pars_fragment>
@@ -65,12 +87,30 @@ export const screenMaterial = new ShaderMaterial({
       return k == 0 ? uFallback[0] : k == 1 ? uFallback[1] : k == 2 ? uFallback[2] : uFallback[3];
     }
 
+    // Video textures upload their sRGB bytes as-is (three.js only decodes them for its own
+    // materials): back to linear here, so colorspace_fragment's encode doesn't wash them out.
+    vec3 videoToLinear(vec3 c) {
+      return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+    }
+
+    // A full-page capture, fit to the screen's width, scrolled down and back up. Periods in
+    // seconds: a pause on the top, a slow read down, a pause, a quick scroll back.
+    vec3 page(vec2 uv, float aspect, float t) {
+      float visible = uPageAspect / aspect; // the share of the page's height on screen
+      if (visible >= 1.0) return texture2D(uPage, vec2(0.5 + (uv.x - 0.5) / visible, uv.y)).rgb;
+      float c = mod(t, 26.0);
+      float scroll = (1.0 - visible) * (smoothstep(3.0, 18.0, c) - smoothstep(21.0, 24.0, c));
+      return texture2D(uPage, vec2(uv.x, 1.0 - scroll - (1.0 - uv.y) * visible)).rgb;
+    }
+
     void main() {
       float width = max(vScreen.z, 0.001);
       float height = max(vInfo.x, 0.001);
       float aspect = width / height;
-      bool portrait = aspect < 0.8;
-      float cellAspect = portrait ? 400.0 / 1024.0 : 2.0;
+      vec2 screenUv = clamp(vec2(vScreen.x / width, vScreen.y / height), 0.0, 1.0);
+      bool video = uVideoOn > 0.5;
+      bool portrait = !video && aspect < 0.8;
+      float cellAspect = video ? uVideoAspect : portrait ? 400.0 / 1024.0 : 2.0;
       vec2 uv = vec2(vScreen.x / width, vScreen.y / height);
       // Very wide displays (the ring) repeat the slide around instead of cropping it thin.
       float tiles = aspect > cellAspect * 1.8 ? floor(aspect / cellAspect + 0.5) : 1.0;
@@ -88,7 +128,9 @@ export const screenMaterial = new ShaderMaterial({
       float edge = smoothstep(0.0, 0.08, p) * 1.3 - 0.15;
       float slide = (uv.x * 0.8 + uv.y * 0.2) < edge ? n + 1.0 : n;
 
-      vec3 color = uReady > 0.5 ? texture2D(uAtlas, cellUv(slide, portrait, uv)).rgb : fallback(slide);
+      vec3 color = video ? videoToLinear(texture2D(uVideo, uv).rgb)
+        : uHasPage > 0.5 ? page(screenUv, aspect, t)
+        : uReady > 0.5 ? texture2D(uAtlas, cellUv(slide, portrait, uv)).rgb : fallback(slide);
       // Soft scanlines, so it reads as a lit screen up close.
       color *= 0.94 + 0.06 * sin(vScreen.y * 90.0);
       gl_FragColor = vec4(color, 1.0);
@@ -96,12 +138,33 @@ export const screenMaterial = new ShaderMaterial({
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`,
-});
+};
 
-/** Kept for the M3 Sonic button: swapping the atlas for a video texture plays it on every screen. */
+export const screenMaterial = new ShaderMaterial({ fog: true, uniforms, ...shaders });
+
+/**
+ * A website building's screens: its site's full-page capture (image aspect = width / height)
+ * instead of the slides. Every other uniform is shared, so the clock and the Sonic footage
+ * still reach it; the same shader code means the same compiled program.
+ */
+export function pageScreenMaterial(texture: Texture, aspect: number): ShaderMaterial {
+  return new ShaderMaterial({
+    fog: true,
+    uniforms: { ...uniforms, uPage: { value: texture }, uPageAspect: { value: aspect }, uHasPage: { value: 1 } },
+    ...shaders,
+  });
+}
+
 export function setScreenAtlas(texture: Texture | null) {
   screenMaterial.uniforms.uAtlas!.value = texture;
   screenMaterial.uniforms.uReady!.value = texture ? 1 : 0;
+}
+
+/** Plays footage on every screen at once (a VideoTexture), or gives them back to the slides (null). */
+export function setScreenVideo(texture: Texture | null, aspect = 16 / 9) {
+  screenMaterial.uniforms.uVideo!.value = texture;
+  screenMaterial.uniforms.uVideoOn!.value = texture ? 1 : 0;
+  screenMaterial.uniforms.uVideoAspect!.value = aspect;
 }
 
 /**

@@ -170,3 +170,14 @@ test("loads nothing from third-party servers (fonts included)", async ({ page })
   await page.waitForTimeout(1000);
   expect(foreign).toEqual([]);
 });
+
+test("a website project's panel shows its capture, linked to the live site (M3)", async ({ page }) => {
+  await openWorld(page);
+  await goToExhibit(page, "caza-de-pinoy");
+  await page.keyboard.press("KeyE");
+  const shot = page.getByRole("dialog").locator(".panel-shot");
+  await expect(shot).toHaveAttribute("href", "https://caza-de-pinoy.com");
+  const img = shot.locator("img");
+  await expect(img).toHaveAttribute("alt", "Screenshot of CaZa de Pinoy");
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+});

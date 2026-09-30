@@ -79,6 +79,8 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
 .panel-fact { font-size: 1.0625rem; margin: 0 0 var(--space-4); }
 .panel-bullets { margin: 0 0 var(--space-4); padding-left: 20px; }
 .panel-bullets li { margin-bottom: var(--space-2); }
+.panel-shot { display: block; margin: 0 0 var(--space-4); border-radius: var(--radius); overflow: hidden; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+.panel-shot img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
 .panel-stack { font: 0.875rem var(--font-mono); color: var(--text-2); margin: 0 0 var(--space-6); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .panel-actions a, .panel-actions button { font: 500 1rem var(--font-ui); color: var(--slate); background: var(--text); border: 0;
@@ -108,6 +110,28 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
   .hud-links .hud-extra { display: none; }
   .prompts { bottom: 45vh; }
 }
+
+/* The barrier fight (a secret): HP segments, the barrier's bar(s), a hit flash, the end banner. */
+.fight-hud { position: fixed; top: 84px; left: var(--space-4); display: grid; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); background: color-mix(in srgb, var(--slate) 88%, transparent); color: var(--text);
+  border-radius: var(--radius); font: 600 0.8125rem var(--font-ui); pointer-events: none; min-width: 280px; }
+.fight-row { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: var(--space-3); }
+.fight-label { text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); }
+.fight-hp { display: flex; gap: 4px; }
+.fight-hp span { width: 28px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--text) 18%, transparent); }
+.fight-hp span.on { background: #4cc46a; }
+.fight-enemies { display: flex; gap: 8px; align-items: center; }
+.fight-count { font: 600 0.8125rem var(--font-mono); min-width: 5ch; text-align: right; }
+.fight-bar { flex: 1; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; }
+.fight-bar span { display: block; height: 100%; background: var(--zone-hobby); transition: width 120ms linear; }
+.fight-hint { margin: 0; text-align: center; color: var(--text-2); font-weight: 500; }
+.fight-hurt { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(214, 69, 61, 0.7);
+  animation: fight-hurt 500ms ease-out forwards; }
+@keyframes fight-hurt { from { opacity: 1; } to { opacity: 0; } }
+.fight-banner { position: fixed; top: max(200px, 32vh); left: 50%; transform: translateX(-50%); padding: var(--space-3) var(--space-6);
+  background: var(--slate); color: var(--text); border-radius: var(--radius); font: 600 1.125rem var(--font-ui);
+  border-left: 6px solid var(--zone-hobby); pointer-events: none; max-width: calc(100vw - 32px); }
+.fight-won { border-left-color: #4cc46a; }
 
 @media (prefers-reduced-motion: reduce) {
   .prompt { transition: none; }

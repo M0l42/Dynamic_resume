@@ -5,7 +5,7 @@ import { solveDirections } from "../games/climb/logic";
 import { CAR_PARK } from "../world/layout";
 import { pitchById } from "../world/pitches";
 import { versionCheck } from "../ui/UpdateToast";
-import { exhibitById } from "../world/plan";
+import { PLAN, exhibitById } from "../world/plan";
 
 /**
  * ?test=1 exposes a tiny API so Playwright can assert on game state instead of pixels,
@@ -41,6 +41,14 @@ export function installTestHook() {
       exhibit: (id: string) => exhibitById.get(id)?.position ?? null,
       exhibitApproach: (id: string) => exhibitById.get(id)?.approach ?? null,
       walkYaw: () => bodies.walkYaw,
+      /** An M3 toy: whether it's switched on, and its live state (e.g. the life grid's generation). */
+      toy: (id: string) => ({ on: Boolean(useGame.getState().toys[id]), ...(bodies.toyStates[id] ?? {}) }),
+      toyButton: (id: string) => PLAN.toys.find((t) => t.id === id)?.button ?? null,
+      /** The barrier fight's HUD state (null when there's no fight or banner), and this visit's wins. */
+      fight: () => useGame.getState().fight,
+      fightWins: () => useGame.getState().fightWins,
+      /** Skips ahead through the barrier's rounds (the herd doubles with each win). */
+      setFightWins: (wins: number) => useGame.setState({ fightWins: wins }),
       /** Runs the new-version check now (5A); resolves true when a newer deploy was found. */
       checkVersion: () => versionCheck.run(),
       /** Faces the walker a heading (radians, 0 = north), so tests don't steer by keyboard timing. */

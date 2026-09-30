@@ -18,5 +18,9 @@ const [parkTx, parkTz] = ringTangent(PARK_THETA);
 export const CAR_PARK = { position: [parkX, 1.2, parkZ] as [number, number, number], yaw: yawOf(parkTx, parkTz) };
 
 export const NEAR_CAR = 3.2;
+/** Distance from a toy's button (M3 set pieces) that offers "Start" / "Stop". */
+export const NEAR_TOY = 1.8;
+/** The dormant barrier is big (2.5 m+): you can challenge it from a little further. */
+export const NEAR_BARRIER = 2.6;
 /** Distance from a pitch's base spot that offers "Climb". */
 export const NEAR_PITCH = 2.5;

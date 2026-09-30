@@ -22,13 +22,20 @@ export function installKeyboard(): () => void {
   };
   const up = (e: KeyboardEvent) => held.delete(e.code);
   const clear = () => held.clear();
+  // A held left click on the world counts as a key ("Mouse0"): the barrier fight fires with it.
+  const press = (e: PointerEvent) => e.button === 0 && e.pointerType === "mouse" && e.target instanceof HTMLCanvasElement && held.add("Mouse0");
+  const release = (e: PointerEvent) => e.button === 0 && held.delete("Mouse0");
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
   window.addEventListener("blur", clear);
+  window.addEventListener("pointerdown", press);
+  window.addEventListener("pointerup", release);
   return () => {
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", clear);
+    window.removeEventListener("pointerdown", press);
+    window.removeEventListener("pointerup", release);
   };
 }
 
@@ -49,9 +56,10 @@ export const KEYS = {
   action: ["KeyE", "Enter"],
   back: ["Escape", "Backspace"],
   reset: ["KeyR"],
+  fire: ["KeyF", "Mouse0"],
 } as const;
 
-export const TOUCH = { move: "move", steer: "steer", action: "action", back: "back", gas: "gas", brake: "brake" } as const;
+export const TOUCH = { move: "move", steer: "steer", action: "action", back: "back", gas: "gas", brake: "brake", fire: "fire" } as const;
 
 export function joystick(id: string): { x: number; y: number } {
   const j = useJoystickStore.getState().joysticks[id];

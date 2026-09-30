@@ -29,6 +29,10 @@ export const bodies = {
   drawCalls: 0,
   /** The three.js scene (test hook only: draw-call breakdowns). */
   scene: null as unknown,
+  /** The snake while it's out (M3): drops an apple at a world point. */
+  snake: null as { drop: (x: number, z: number) => void } | null,
+  /** Live state of the M3 toys, by id (for the test hook): the life grid's generation... */
+  toyStates: {} as Record<string, Record<string, number>>,
   /** The DOOH slide atlas once drawn (render/slides.ts), for the test hook. */
   screenAtlas: null as HTMLCanvasElement | null,
   /**

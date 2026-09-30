@@ -2,7 +2,7 @@ import { BallCollider, ConvexHullCollider, CuboidCollider, CylinderCollider, Rig
 import { BOULDERS, boulderVertices } from "./boulders";
 import { MountainColliders } from "./MountainMesh";
 import { PLAN } from "./plan";
-import { RIM, SIGNPOST_POSITION, VALLEY_CENTER, gatePostColliders, signCollider, type Box } from "./worldPlan";
+import { RIM, SIGNPOST_POSITION, VALLEY_CENTER, gatePostColliders, signCollider, toyButtonCollider, type Box } from "./worldPlan";
 
 const GROUND_HALF = RIM.radius + 90;
 import { hillCenter } from "./hills";
@@ -13,10 +13,11 @@ import { hillCenter } from "./hills";
  * It's a few KB, so a car can never outrun a zone and fall through the map, even when
  * zone visuals stream in later (M2+).
  */
-/** Signs and gate posts: solid, but not part of the plan's layout colliders (they sit by the road on purpose). */
+/** Signs, gate posts and toy buttons: solid, but not part of the plan's layout colliders (they sit by the road on purpose). */
 const DRESSING: Box[] = [
   ...PLAN.exhibits.filter((e) => e.kind !== "secret").map(signCollider),
   ...PLAN.towns.flatMap(gatePostColliders),
+  ...PLAN.toys.flatMap((t) => toyButtonCollider(t) ?? []),
 ];
 
 export function CoreColliders() {

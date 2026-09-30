@@ -259,7 +259,7 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
       - Snake: a voxel snake statue on a pedestal, with a pixel apple.
       - Game of Life: a 12 m grid set in the ground, walkable, showing a frozen pulsar and gliders.
       - The book Nathan is writing: an open-book sculpture on a lectern.
-      - Static for now. The M3 buttons bring them to life (roaming snake, running grid, Sonic footage on every screen): see TODOS.
+      - M3: their buttons bring them to life. The snake roams the valley after apples, the grid runs, and the Sonic agent's button plays its footage on every screen. Website buildings show their own site on their screens; see TODOS.
     - **Signs clear of awnings:** buildings are set back so every sign stands 3.5 m in front of its building's face (awnings reach ~2.1 m out at sign height). A test checks every building.
     - **Practice boulders (climbable):** the two boulders by the trail are now pitches (`src/world/boulders.ts`). Each is a convex block with one flat face: a 22° slab facing east, and a 14° overhang facing west. The holds sit on that face, you top out onto a flat top, and the same hull drives the mesh and the collider. Shared climbing code moved to `climbing.ts`, and every pitch is listed in `pitches.ts`. The climbing camera comes in closer on short problems and never dips under the ground.
     - **DOOH, varied and spread out:**
@@ -509,7 +509,7 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
   - Surfaced by: D22
   - Files: `scripts/assets.ts`, `art/`, `public/models/`
   - Verify: the asset CI check passes.
-- [ ] **T15 (P2, human: ~0 / CC: ~0):** set up the `logic.ts` / `view.tsx` convention and the ESLint import rule before the first game.
+- [x] **T15 (P2, human: ~0 / CC: ~0):** *(done: `src/games/purity.test.ts` fails the build if a `logic.ts` imports three or react)* set up the `logic.ts` / `view.tsx` convention and the ESLint import rule before the first game.
   - Surfaced by: 9A
   - Files: `eslint.config.js`, `src/games/`
   - Verify: lint fails if three.js is imported in `logic.ts`.
