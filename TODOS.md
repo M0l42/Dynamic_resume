@@ -8,6 +8,68 @@
 - **Cons:** It's another mini-game to design and build. The first step is choosing its mechanic and where it sits (hobby side vs. a town).
 - **Context:** Nathan raised it on 2026-09-29 and wants to decide details after resting. It would be a new `place`/exhibit kind with its own lazy mini-game chunk (exhibit registry), following `logic.ts`/`view.tsx` (9A).
 - **Depends on / blocked by:** Nathan's go-ahead and mechanic choice; the M3 mini-game convention.
+- **Mini-game ideas (2026-09-30):** a few short stations rather than one big game:
+  - rhythm reps: press on the beat for push-ups and squats, like a lifting-bar timing meter
+  - a plank hold: hold a key while the bar wobbles
+  - a treadmill sprint
+  - a before/after "journey" board with the true numbers, if Nathan wants to share them
+- **Milestone:** M5, with the other hobbies.
+
+## Parkour (movement, 2026-09-30)
+
+- **What:** Parkour moves for the walker (Nathan used to do parkour):
+  - an automatic vault over low obstacles
+  - climbing up onto ledges and boxes
+  - a wall jump
+  - plus a small parkour course (crates, rails, walls) with a timer and a best time
+- **Why:** A true hobby, and it makes getting around the world fun on its own.
+- **Cons:** The movement controller (ecctrl) is the riskiest code in the project (M0 was built around it). Each move needs its own "can I vault this?" check from the plan's boxes, and e2e tests like the climbing ones.
+- **Milestone:** M5, next to climbing on the mountain. The course could sit on the trail or in a town square.
+
+## Mindhand project ("like infinity gloves", 2026-09-30)
+
+- **What:** A workshop exhibit for Nathan's glove project.
+- **Depends on / blocked by:** details from Nathan: what it did, what hardware, and any photo or video. It would join the Arduino shredder in M4 (hardware builds).
+
+## Fast-food restaurant: Big Mac vs Whopper (2026-09-30)
+
+- **What:** A burger joint where Nathan worked at both McDonald's and Burger King. Visitors pick a side, Big Mac or Whopper, and see the tally.
+- **Keep it unbranded:** no real logos or names on the building (same takedown reasoning as the Sonic assets). A generic diner in red/yellow and flame colors, with a sign like "Two burger chains, one crew member"; the text can name them.
+- **The stats question:** GitHub Pages is static, so a shared tally needs a tiny backend. Options:
+  1. **Per-visitor only** (localStorage): your own vote, plus a fixed "Nathan's pick". No backend, ships today.
+  2. **A counter endpoint:** e.g. a Cloudflare Worker with KV on the free tier: two counters, one vote per browser, rate-limited. That's a small service to own. It stores no personal data, but it's the site's first outside dependency and needs a privacy note.
+  - Recommendation: ship 1, then add 2 if Nathan wants the live tally (M6 or later).
+- **Milestone:** M4/M5 for the building and the choice; the shared tally later.
+
+## Marathon round the ring road (2026-09-30)
+
+- **What:** A timed run with a start/finish arch: one lap of the ring road (~2πR, about a minute at running speed), checkpoints, and a local best time.
+- **Twist:** the Sonic agent is a runner too. A ghost runs the lap beside you ("race the agent"), which folds in the "race against the Sonic agent" stretch below.
+- **Milestone:** M5, or M6 for the ghost's polish.
+
+## Philippines references (2026-09-30)
+
+- **What:** Set dressing around CaZa de Pinoy, CaZa Events and the wedding chapel, so that corner of the workshop reads as a little Philippine neighborhood:
+  - a jeepney (parked, maybe a drivable skin for the car)
+  - a tricycle
+  - parol star lanterns
+  - a sari-sari store window
+  - mango and banana trees
+  - bunting in flag colors
+  - a basketball hoop
+- **How:** kit pieces or simple built geometry, placed by `worldPlan.ts` around those three buildings and kept clear of signs and paths.
+- **Milestone:** M6 (art and feel), sooner if wanted.
+
+## England references (2026-09-30)
+
+- **What:** A nod to Nathan's two years in England at 19, with no Mormon church or missionary reference:
+  - a red phone box
+  - a pillar post box
+  - a double-decker bus
+  - a pub-style hanging sign
+  - maybe a drizzle cloud that follows you for a few seconds
+- **Open question:** decor only, or also an exhibit (a sign with a line of text, e.g. "Lived in England at 19, where my English got fluent")? If an exhibit, Nathan picks the wording.
+- **Milestone:** M6 for decor, or with the high school/early-life entries if it becomes an exhibit.
 
 ## High school entry + hidden easter eggs
 
