@@ -13,7 +13,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart
  * prompt near things you can use, a one-time controls line per mode, and a Back chip.
  */
 export function Prompts() {
-  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins } = useGame();
+  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins, shredder } = useGame();
   const snakeOut = PLAN.toys.some((toy) => toy.display === "snake" && toysOn[toy.id]);
   const t = STRINGS[lang];
   const touch = isTouchDevice();
@@ -40,9 +40,21 @@ export function Prompts() {
     const toyTitle = toy && (typeof toy.title === "string" ? toy.title : toy.title[lang]);
     const footage = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "video");
     const barrier = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "barrier");
+    const gauntlet = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "gauntlet");
+    const machine = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "shredder");
     const label =
       toyId
-        ? barrier
+        ? machine
+          ? shredder?.phase === "full"
+            ? t.emptyBasket
+            : shredder?.phase === "idle" || !shredder
+              ? t.feedSheet
+              : t.working
+          : gauntlet
+          ? toysOn[toyId]
+            ? t.takeOffGauntlet
+            : t.putOnGauntlet
+          : barrier
           ? fightWins > 0
             ? t.fightAgain
             : t.fightBarrier

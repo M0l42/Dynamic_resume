@@ -79,6 +79,8 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
 .panel-fact { font-size: 1.0625rem; margin: 0 0 var(--space-4); }
 .panel-bullets { margin: 0 0 var(--space-4); padding-left: 20px; }
 .panel-bullets li { margin-bottom: var(--space-2); }
+.panel-stats { font: 0.8125rem var(--font-mono); color: var(--text-2); margin: calc(-1 * var(--space-4)) 0 var(--space-6); }
+.panel-video { display: block; width: 100%; max-height: 340px; margin: 0 0 var(--space-4); border-radius: var(--radius); background: #000; object-fit: contain; }
 .panel-shot { display: block; margin: 0 0 var(--space-4); border-radius: var(--radius); overflow: hidden; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
 .panel-shot img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
 .panel-stack { font: 0.875rem var(--font-mono); color: var(--text-2); margin: 0 0 var(--space-6); }
@@ -133,6 +135,25 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
   border-left: 6px solid var(--zone-hobby); pointer-events: none; max-width: calc(100vw - 32px); }
 .fight-won { border-left-color: #4cc46a; }
 
+/* The gauntlet (a secret): five stones, the attention meter, the snap's white flash. */
+.gauntlet-hud { position: fixed; top: 84px; right: var(--space-4); display: grid; gap: var(--space-2); min-width: 240px;
+  padding: var(--space-3) var(--space-4); background: color-mix(in srgb, var(--slate) 88%, transparent); color: var(--text);
+  border-radius: var(--radius); font: 600 0.8125rem var(--font-ui); pointer-events: none; }
+.gauntlet-stones { display: flex; align-items: center; gap: 8px; }
+.gauntlet-stones .fight-label { margin-right: auto; }
+.gauntlet-stone { width: 16px; height: 16px; border-radius: 50%; background: color-mix(in srgb, var(--stone) 22%, #222); }
+.gauntlet-stone.on { background: var(--stone); box-shadow: 0 0 8px var(--stone); }
+.gauntlet-stone.locked { outline: 2px solid var(--text); outline-offset: 1px; }
+.gauntlet-stone.charged { animation: stone-pulse 600ms ease-in-out infinite alternate; }
+@keyframes stone-pulse { to { box-shadow: 0 0 16px 4px var(--stone); } }
+.gauntlet-meter { position: relative; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; }
+.gauntlet-meter span { display: block; height: 100%; background: linear-gradient(90deg, #3fd16b, #f2d32c, #e5392f); transition: width 80ms linear; }
+.gauntlet-meter i { position: absolute; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--slate) 80%, transparent); }
+.snap-flash { position: fixed; inset: 0; pointer-events: none; background: #fff6e0; animation: snap-flash 900ms ease-out forwards; }
+@keyframes snap-flash { from { opacity: 0.85; } to { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   .prompt { transition: none; }
+  .gauntlet-stone.charged { animation: none; }
+  .snap-flash { animation-duration: 1ms; }
 }

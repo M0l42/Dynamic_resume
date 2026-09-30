@@ -31,6 +31,11 @@ export const bodies = {
   scene: null as unknown,
   /** The snake while it's out (M3): drops an apple at a world point. */
   snake: null as { drop: (x: number, z: number) => void } | null,
+  /**
+   * What the gauntlet's snap reaches (a secret): every live toy registers a callback that
+   * halves itself (the barrier fight, the snake, the life grid) and returns what it took.
+   */
+  snapTargets: new Set<() => number>(),
   /** Live state of the M3 toys, by id (for the test hook): the life grid's generation... */
   toyStates: {} as Record<string, Record<string, number>>,
   /** The DOOH slide atlas once drawn (render/slides.ts), for the test hook. */

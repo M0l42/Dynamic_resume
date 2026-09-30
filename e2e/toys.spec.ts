@@ -5,7 +5,8 @@ test("the Game of Life floor starts and pauses from its button (M3)", async ({ p
   await openWorld(page);
   const button = (await page.evaluate(() => window.__game.toyButton("game-of-life")))!;
   await page.evaluate(([x, , z]) => window.__game.teleport(x + 0.6, 1.5, z), button);
-  await expect.poll(() => nearby(page)).toBe("toy:game-of-life");
+  // The first test of a run pays the cold start (slow under software rendering): more time.
+  await expect.poll(() => nearby(page), { timeout: 20_000 }).toBe("toy:game-of-life");
   await expect(page.locator(".prompt", { hasText: "Start · Game of Life" })).toBeVisible();
 
   await page.keyboard.press("KeyE");
@@ -140,4 +141,70 @@ test("each herd you beat doubles the next: 5, 10, 20, then 40 at most (secret)",
     await page.evaluate(([x, z]) => window.__game.teleport(x + 120, 1.5, z), [home[0], home[2]] as [number, number]);
     await expect.poll(() => page.evaluate(() => window.__game.toy("first-3d-game-barrier").on)).toBe(false);
   }
+});
+
+test("the gauntlet: put it on, concentrate until the five stones light, and snap half a herd to dust (secret)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openWorld(page);
+  const stand = (await page.evaluate(() => window.__game.toyButton("mind-controlled-arm-gauntlet")))!;
+  await page.evaluate(([x, z]) => window.__game.teleport(x + 1.2, 1.5, z), [stand[0], stand[2]] as [number, number]);
+  await expect.poll(() => nearby(page)).toBe("toy:mind-controlled-arm-gauntlet");
+  await expect(page.locator(".prompt", { hasText: "Put on the gauntlet" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".gauntlet-hud")).toBeVisible();
+
+  // Concentrate (hold C). Attention wanders like the real headset: blink (B) to lock the
+  // stones lit so far whenever it's slipping.
+  // (Slow software rendering runs game time slower: allow plenty of tries.)
+  await page.keyboard.down("KeyC");
+  for (let k = 0; k < 600; k++) {
+    const g = (await page.evaluate(() => window.__game.gauntlet()))!;
+    if (g.charged) break;
+    if (g.stones > g.locked && g.attention < 30) await page.keyboard.press("KeyB");
+    await page.waitForTimeout(100);
+  }
+  await page.keyboard.up("KeyC");
+  await expect.poll(() => page.evaluate(() => window.__game.gauntlet()?.charged)).toBe(true);
+  await expect(page.locator(".gauntlet-hud", { hasText: "Charged! B to snap" })).toBeVisible();
+
+  // A herd of five comes (you've beaten the barrier before), then the snap.
+  const barrier = (await page.evaluate(() => window.__game.toyButton("first-3d-game-barrier")))!;
+  await page.evaluate(() => window.__game.setFightWins(1));
+  await page.evaluate(([x, z]) => window.__game.teleport(x + 2, 1.5, z), [barrier[0], barrier[2]] as [number, number]);
+  await expect.poll(() => nearby(page)).toBe("toy:first-3d-game-barrier");
+  await page.keyboard.press("KeyE");
+  await expect.poll(() => page.evaluate(() => window.__game.toy("first-3d-game-barrier").standing)).toBe(5);
+  await page.keyboard.press("KeyB");
+  await expect.poll(() => page.evaluate(() => window.__game.toy("first-3d-game-barrier").standing)).toBe(3);
+  await expect(page.locator(".snap-flash")).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.__game.gauntlet()?.recharge ?? 0)).toBeGreaterThan(0);
+
+  // Back at its base, E takes it off.
+  await page.evaluate(([x, z]) => window.__game.teleport(x + 120, 1.5, z), [barrier[0], barrier[2]] as [number, number]);
+  await page.evaluate(([x, z]) => window.__game.teleport(x + 1.2, 1.5, z), [stand[0], stand[2]] as [number, number]);
+  await expect(page.locator(".prompt", { hasText: "Take off the gauntlet" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".gauntlet-hud")).toHaveCount(0);
+});
+
+test("the shredder & laser cutter: feed it sheets, it cuts and shreds them, the basket fills, E empties it", async ({ page }) => {
+  test.setTimeout(300_000); // four full cycles: slow under software rendering
+  await openWorld(page);
+  const front = (await page.evaluate(() => window.__game.toyButton("arduino-shredder")))!;
+  await page.evaluate(([x, z]) => window.__game.teleport(x, 1.5, z), [front[0], front[2]] as [number, number]);
+  await expect.poll(() => nearby(page)).toBe("toy:arduino-shredder");
+  await expect(page.locator(".prompt", { hasText: "Feed it a sheet" })).toBeVisible();
+  const state = () => page.evaluate(() => window.__game.toy("arduino-shredder") as unknown as { phase: number; sheets: number; laserOn: number });
+  // Phases: 0 idle, 1 homing, 2 cutting, 3 dropping, 4 shredding, 5 full.
+  for (let sheet = 1; sheet <= 4; sheet++) {
+    await page.keyboard.press("KeyE");
+    await expect.poll(async () => (await state()).phase, { timeout: 20_000 }).toBe(2);
+    if (sheet === 1) await expect(page.locator(".prompt", { hasText: "Working…" })).toBeVisible();
+    await expect.poll(async () => (await state()).sheets, { timeout: 80_000 }).toBe(sheet);
+  }
+  await expect.poll(async () => (await state()).phase).toBe(5);
+  await expect(page.locator(".prompt", { hasText: "Empty the basket" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => (await state()).sheets).toBe(0);
+  await expect(page.locator(".prompt", { hasText: "Feed it a sheet" })).toBeVisible();
 });

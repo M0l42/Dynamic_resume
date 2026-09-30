@@ -36,6 +36,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+        env:
+          # For the GitHub stats (4A): the job's own token lifts the anonymous rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run size
 
       - name: Install Chromium for E2E

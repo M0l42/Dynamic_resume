@@ -181,3 +181,30 @@ test("a website project's panel shows its capture, linked to the live site (M3)"
   await expect(img).toHaveAttribute("alt", "Screenshot of CaZa de Pinoy");
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
 });
+
+test("a project with footage plays it in its panel (the laser cutter's prototype)", async ({ page }) => {
+  await openWorld(page);
+  await goToExhibit(page, "arduino-shredder");
+  await page.keyboard.press("KeyE");
+  const video = page.getByRole("dialog").locator("video.panel-video");
+  await expect(video).toHaveCount(1);
+  await expect(video.locator("source")).toHaveCount(2);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+});
+
+test("the burger joint stands before Cenareo City: a side job with a panel, never on /resume", async ({ page }) => {
+  await openWorld(page);
+  await goToExhibit(page, "burger-joint");
+  await page.keyboard.press("KeyE");
+  await expect(page.getByRole("dialog").locator(".panel-heading")).toHaveText("Burger joint");
+  await expect(page.getByRole("dialog").locator(".panel-meta")).toContainText("McDonald's, then Burger King");
+  await page.goto("./resume/");
+  await expect(page.locator("body")).not.toContainText("Burger");
+});
+
+test("a project panel shows its repo's GitHub stats from the build's fetch (4A)", async ({ page }) => {
+  await openWorld(page);
+  await goToExhibit(page, "snake-ai");
+  await page.keyboard.press("KeyE");
+  await expect(page.getByRole("dialog").locator(".panel-stats")).toContainText(/★ \d+ · .*JavaScript \d+%.* · last push \w+ \d{4}/);
+});

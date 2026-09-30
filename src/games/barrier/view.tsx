@@ -6,14 +6,19 @@ import { KEYS, TOUCH, buttonDown, isDown } from "../../core/input";
 import { useGame, type FightHud } from "../../core/store";
 import { PLAN } from "../../world/plan";
 import { SNAKE_CELL, valleyMap } from "../../world/snakeMap";
+import { NearOnly } from "../../world/NearOnly";
+import { Arm, GRIPS, SHOULDERS, followBody } from "../../world/Arm";
 import type { Toy } from "../../world/worldPlan";
-import { PLAYER_HP, SLAM_LANDS, SLAM_TIME, WAKE_UP, isFree, nextRound, standing, start, step, type Fight } from "./logic";
+import { PLAYER_HP, SLAM_LANDS, SLAM_TIME, WAKE_UP, isFree, nextRound, snap, standing, start, step, type Fight } from "./logic";
 
 // The high school game's colors: a blue post, a yellow head, a red arm.
 const COLORS = ["#1F3FD6", "#F2D32C", "#D8262B"].map((c) => new Color(c));
+const DUST = new Color("#8A7F74");
 const MAX_BULLETS = 48;
 const BULLET_Y = 1.05;
 const BOSS_SCALE = 1.4;
+/** Where your arms meet the pistols (the avatar's frame: capsule center, -Z ahead). */
+
 
 // One shape for every barrier (meters at scale 1). The arm stands up from its hinge on the
 // side of the yellow head, its foot around the head's middle, like the original game's.
@@ -43,11 +48,13 @@ export function BarrierToy({ toy }: { toy: Toy }) {
       {on ? (
         <LiveFight toy={toy} />
       ) : (
-        <group position={toy.button} scale={BOSS_SCALE}>
-          <mesh geometry={GEOMETRY[0]} material={dormantMaterials[0]} castShadow />
-          <mesh geometry={GEOMETRY[1]} material={dormantMaterials[1]} castShadow />
-          <mesh geometry={GEOMETRY[2]} material={dormantMaterials[2]} position={HINGE} castShadow />
-        </group>
+        <NearOnly at={toy.button}>
+          <group position={toy.button} scale={BOSS_SCALE}>
+            <mesh geometry={GEOMETRY[0]} material={dormantMaterials[0]} castShadow />
+            <mesh geometry={GEOMETRY[1]} material={dormantMaterials[1]} castShadow />
+            <mesh geometry={GEOMETRY[2]} material={dormantMaterials[2]} position={HINGE} castShadow />
+          </group>
+        </NearOnly>
       )}
     </>
   );
@@ -97,6 +104,7 @@ function hudOf(f: Fight): FightHud {
 }
 
 function LiveFight({ toy }: { toy: Toy }) {
+  const gauntletOn = useGame((s) => s.gauntlet !== null);
   const [initial] = useState(() => {
     const p = bodies.walker?.currPos;
     const home: [number, number] = [toy.button[0], toy.button[2]];
@@ -117,7 +125,13 @@ function LiveFight({ toy }: { toy: Toy }) {
 
   useLayoutEffect(() => {
     useGame.getState().setFight(hudOf(fight.current));
-    return () => void delete bodies.toyStates[toy.id];
+    // The gauntlet's snap: half of them turn to dust.
+    const snapped = () => snap(fight.current);
+    bodies.snapTargets.add(snapped);
+    return () => {
+      bodies.snapTargets.delete(snapped);
+      delete bodies.toyStates[toy.id];
+    };
   }, [toy.id]);
 
   const scratch = useMemo(
@@ -149,7 +163,8 @@ function LiveFight({ toy }: { toy: Toy }) {
       const events = step(f, dt, {
         player: [p.x, p.z],
         facing: [-Math.sin(yaw), -Math.cos(yaw)],
-        fire: isDown(...KEYS.fire) || buttonDown(TOUCH.fire),
+        // You can't shoot while you concentrate on the gauntlet.
+        fire: (isDown(...KEYS.fire) || buttonDown(TOUCH.fire)) && !isDown(...KEYS.focus) && !buttonDown(TOUCH.focus),
       });
       if (events.includes("won")) game.winFight();
     }
@@ -183,20 +198,25 @@ function LiveFight({ toy }: { toy: Toy }) {
       const gone = b.down >= 1.8;
       if (b.down < 0 && p) yaws[i] = Math.atan2(p.x - b.x, p.z - b.z);
       const hop = b.down < 0 && f.age > WAKE_UP ? Math.abs(Math.sin(clock.elapsedTime * 12 + i)) * 0.3 : 0;
-      const topple = b.down < 0 ? 0 : Math.min(Math.PI / 2, b.down * 4);
+      // Beaten: it topples and sinks. Snapped: it greys, then crumbles away where it stands.
+      const dust = b.dust ? Math.min(1, Math.max(0, b.down) / 1.4) : 0;
+      const topple = b.down < 0 || b.dust ? 0 : Math.min(Math.PI / 2, b.down * 4);
+      const sink = b.dust ? 0 : Math.max(0, b.down - 0.6) * 1.5;
       // Stand, turn to you, topple (once beaten), at its size.
-      base.makeTranslation(b.x, hop - Math.max(0, b.down - 0.6) * 1.5, b.z).multiply(turn.makeRotationY(yaws[i] ?? 0));
+      base.makeTranslation(b.x, hop - sink, b.z).multiply(turn.makeRotationY(yaws[i] ?? 0));
       if (topple) base.multiply(turn.makeRotationZ(topple));
-      base.multiply(turn.makeScale(scale, scale, scale));
+      const size = scale * (1 - dust * dust);
+      base.multiply(turn.makeScale(size, size * (1 - dust * 0.5), size));
       tip.makeRotationX(armDrop(b.slam / SLAM_TIME));
       for (let k = 0; k < 3; k++) {
         const mesh = parts.current[k];
         if (!mesh) continue;
-        if (gone) mesh.setMatrixAt(i, hidden);
+        if (gone || dust >= 1) mesh.setMatrixAt(i, hidden);
         else if (k < 2) mesh.setMatrixAt(i, base);
         else mesh.setMatrixAt(i, part.copy(base).multiply(hinge).multiply(tip));
-        // A hit flashes it brighter, in its own colors.
-        mesh.setColorAt(i, b.hurt > 0 ? color.copy(COLORS[k]!).lerp(white, 0.45) : COLORS[k]!);
+        // A hit flashes it brighter, in its own colors; the snap turns it to grey dust.
+        if (b.dust) mesh.setColorAt(i, color.copy(COLORS[k]!).lerp(DUST, Math.min(1, dust * 3)));
+        else mesh.setColorAt(i, b.hurt > 0 ? color.copy(COLORS[k]!).lerp(white, 0.45) : COLORS[k]!);
       }
     });
     for (const mesh of parts.current) {
@@ -206,10 +226,7 @@ function LiveFight({ toy }: { toy: Toy }) {
     }
 
     // Your pistols, one each side, pointing where you face.
-    if (guns.current && p) {
-      guns.current.position.set(p.x, p.y, p.z);
-      guns.current.rotation.set(0, bodies.walkYaw, 0);
-    }
+    if (guns.current) followBody(guns.current);
 
     const mesh = bullets.current;
     if (mesh) {
@@ -235,6 +252,10 @@ function LiveFight({ toy }: { toy: Toy }) {
         />
       ))}
       <group ref={guns}>
+        {/* Your arms, shoulders to grips: you're holding them. Wearing the gauntlet, it's
+            your left arm, and it holds the left pistol itself (games/gauntlet). */}
+        {!gauntletOn && <Arm from={SHOULDERS[0]} to={GRIPS[0]} />}
+        <Arm from={SHOULDERS[1]} to={GRIPS[1]} />
         {[-1, 1].map((side) => (
           <group key={side} position={[side * 0.45, 0.05, -0.25]}>
             <mesh material={gunMaterial} position={[0, -0.1, 0.05]} rotation-x={-0.25} castShadow>

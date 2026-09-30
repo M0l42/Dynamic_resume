@@ -1,11 +1,11 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh } from "three";
 import { bodies } from "../../core/bodies";
 import { useGame } from "../../core/store";
 import { PALETTE } from "../../world/Environment";
 import type { Toy } from "../../world/worldPlan";
-import { init, step, type Life } from "./logic";
+import { halve, init, population, step, type Life } from "./logic";
 
 /** Cells across the grid, and generations per second while it runs. */
 export const LIFE_SIZE = 24;
@@ -46,6 +46,18 @@ export function LifeFloor({ toy }: { toy: Toy }) {
     mesh.instanceMatrix.needsUpdate = true;
   };
   useLayoutEffect(paint, [slots]);
+
+  // The gauntlet's snap takes half the live cells.
+  useEffect(() => {
+    const target = () => {
+      const before = population(life.current);
+      life.current = halve(life.current);
+      paint();
+      return before - population(life.current);
+    };
+    bodies.snapTargets.add(target);
+    return () => void bodies.snapTargets.delete(target);
+  });
 
   useFrame((_, delta) => {
     if (!running) return;

@@ -8,6 +8,8 @@ import { useButtonStore, useJoystickStore } from "ecctrl/input";
 
 const held = new Set<string>();
 const pressed: string[] = [];
+/** Key presses counted per key, for readers outside the InputRouter (a tap shorter than a frame still counts). */
+const pressCounts = new Map<string, number>();
 
 function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
@@ -16,7 +18,10 @@ function isTyping(target: EventTarget | null) {
 export function installKeyboard(): () => void {
   const down = (e: KeyboardEvent) => {
     if (isTyping(e.target)) return;
-    if (!e.repeat) pressed.push(e.code);
+    if (!e.repeat) {
+      pressed.push(e.code);
+      pressCounts.set(e.code, (pressCounts.get(e.code) ?? 0) + 1);
+    }
     held.add(e.code);
     if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
   };
@@ -41,6 +46,9 @@ export function installKeyboard(): () => void {
 
 export const isDown = (...codes: string[]) => codes.some((c) => held.has(c));
 
+/** How many times these keys have been pressed so far (compare with the last count you saw). */
+export const pressCount = (...codes: string[]) => codes.reduce((n, c) => n + (pressCounts.get(c) ?? 0), 0);
+
 /** Drains the one-shot key presses since the last call. */
 export function takePressed(): string[] {
   return pressed.splice(0);
@@ -57,9 +65,13 @@ export const KEYS = {
   back: ["Escape", "Backspace"],
   reset: ["KeyR"],
   fire: ["KeyF", "Mouse0"],
+  // The gauntlet (a secret): hold to concentrate, tap to blink (or snap, once charged).
+  // Same place on AZERTY and QWERTY.
+  focus: ["KeyC"],
+  blink: ["KeyB"],
 } as const;
 
-export const TOUCH = { move: "move", steer: "steer", action: "action", back: "back", gas: "gas", brake: "brake", fire: "fire" } as const;
+export const TOUCH = { move: "move", steer: "steer", action: "action", back: "back", gas: "gas", brake: "brake", fire: "fire", focus: "focus", blink: "blink" } as const;
 
 export function joystick(id: string): { x: number; y: number } {
   const j = useJoystickStore.getState().joysticks[id];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPLES, DROPPED_MAX, cellOf, dropApple, init, nearestPath, step, type Grid } from "./logic";
+import { APPLES, DROPPED_MAX, cellOf, dropApple, halve, init, nearestPath, step, type Grid } from "./logic";
 
 const open = (cols: number, rows: number, walls: [number, number][] = []): Grid => {
   const blocked = new Uint8Array(cols * rows);
@@ -54,5 +54,15 @@ describe("the self-playing snake (rules)", () => {
     for (let i = 0; i < DROPPED_MAX + 5; i++) snake = dropApple(grid, snake, cellOf(grid, i, 0));
     expect(snake.apples.filter((a) => a.dropped).length).toBe(DROPPED_MAX);
     expect(snake.apples.some((a) => a.cell === cellOf(grid, 0, 0))).toBe(false); // the oldest went
+  });
+});
+
+describe("the gauntlet's snap", () => {
+  it("halves the snake, but never below its starting length", () => {
+    const cells = Array.from({ length: 20 }, (_, i) => i);
+    const s = halve({ body: cells, target: 20, path: [], apples: [], eaten: 5, seed: 1 });
+    expect(s.body).toEqual(cells.slice(0, 10));
+    expect(s.target).toBe(10);
+    expect(halve({ ...s, body: [1, 2, 3, 4, 5], target: 5 }).body).toHaveLength(4);
   });
 });

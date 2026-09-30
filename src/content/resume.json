@@ -364,15 +364,20 @@
         "fr": "Destructeur de papier et découpeuse laser Arduino"
       },
       "fact": {
-        "en": "Built to help my sister-in-law with a school project: an automatic paper shredder (an IR sensor detects paper and starts two DC motors; an ultrasonic sensor warns when the basket is full), and a laser cutter for paper.",
-        "fr": "Réalisés pour aider ma belle-sœur dans un projet scolaire : un destructeur de papier automatique (un capteur IR détecte le papier et lance deux moteurs ; un capteur à ultrasons signale quand la corbeille est pleine), et une découpeuse laser pour le papier."
+        "en": "Built to help my sister-in-law with a school project: one box, one Arduino, two machines. The laser cutter homes its X/Y gantry on limit switches, then burns a cross into the sheet with a PWM-driven laser. The quarters go into the shredder: an IR sensor starts two DC motors turning opposite ways, and an ultrasonic sensor lights the red LED when the basket is full.",
+        "fr": "Réalisés pour aider ma belle-sœur dans un projet scolaire : une boîte, un Arduino, deux machines. La découpeuse laser ramène son portique X/Y en butée sur ses fins de course, puis découpe une croix dans la feuille avec un laser piloté en PWM. Les quarts passent au destructeur : un capteur IR lance deux moteurs qui tournent en sens inverse, et un capteur à ultrasons allume la DEL rouge quand la corbeille est pleine."
       },
       "stack": [
         "C++",
-        "Arduino"
+        "Arduino",
+        "CNC shield",
+        "Tinkercad"
       ],
       "repo": "https://github.com/M0l42/ArduinoShredder",
       "style": "garage",
+      "display": "shredder",
+      "screenshot": "media/arduino-shredder.webp",
+      "video": ["media/laser-cutter.webm", "media/laser-cutter.mp4"],
       "offRoad": true
     },
     {
@@ -596,6 +601,24 @@
       "personalBest": "N5"
     }
   ],
+  "sideJobs": [
+    {
+      "id": "burger-joint",
+      "title": {
+        "en": "Burger joint",
+        "fr": "Fast-food"
+      },
+      "subtitle": {
+        "en": "McDonald's, then Burger King · crew member",
+        "fr": "McDonald's, puis Burger King · équipier"
+      },
+      "fact": {
+        "en": "Not on my resume, but part of the road here: McDonald's before High Testing, Burger King after. Rush hours teach you speed, teamwork and staying calm under pressure. Big Mac or Whopper? I've made both.",
+        "fr": "Pas sur mon CV, mais sur le chemin : McDonald's avant High Testing, Burger King après. Les coups de feu apprennent la vitesse, le travail d'équipe et le calme sous pression. Big Mac ou Whopper ? J'ai préparé les deux."
+      },
+      "before": "cenareo"
+    }
+  ],
   "secrets": [
     {
       "id": "mind-controlled-arm",
@@ -604,9 +627,10 @@
         "fr": "Bras robotique contrôlé par la pensée"
       },
       "fact": {
-        "en": "My engineering science project at Lycée Jean Perrin (2013): a robotic hand that closes as you concentrate. An Arduino reads a NeuroSky MindWave headset byte by byte (its SDK didn't support Arduino), turns attention into levels shown on five LEDs, and drives the servos faster the more you focus. An eye blink, picked out of the raw signal, works as a button.",
-        "fr": "Mon projet de sciences de l'ingénieur au lycée Jean Perrin (2013) : une main robotique qui se ferme quand on se concentre. Un Arduino lit un casque NeuroSky MindWave octet par octet (son kit de développement ne supportait pas Arduino), transforme l'attention en paliers affichés sur cinq DEL, et fait tourner les servomoteurs d'autant plus vite qu'on se concentre. Un clignement des yeux, isolé du signal brut, sert de bouton."
+        "en": "My engineering science project at Lycée Jean Perrin (2013): a robotic hand that closes as you concentrate. An Arduino reads a NeuroSky MindWave headset byte by byte (its SDK didn't support Arduino), turns attention into levels shown on five LEDs, and drives the servos faster the more you focus. An eye blink, picked out of the raw signal, works as a button. Not what it really was, but to me it was a power gauntlet: focus hard enough and the stones light up.",
+        "fr": "Mon projet de sciences de l'ingénieur au lycée Jean Perrin (2013) : une main robotique qui se ferme quand on se concentre. Un Arduino lit un casque NeuroSky MindWave octet par octet (son kit de développement ne supportait pas Arduino), transforme l'attention en paliers affichés sur cinq DEL, et fait tourner les servomoteurs d'autant plus vite qu'on se concentre. Un clignement des yeux, isolé du signal brut, sert de bouton. Ce n'est pas ce que c'était vraiment, mais pour moi c'était un gant de pouvoir : concentre-toi assez et les pierres s'allument."
       },
+      "game": "gauntlet",
       "near": "marseille"
     },
     {

@@ -7,7 +7,7 @@ import { PALETTE } from "../../world/Environment";
 import { PLAN } from "../../world/plan";
 import { cellAt, cellCenter, nearestFreeCell, valleyMap } from "../../world/snakeMap";
 import type { Toy } from "../../world/worldPlan";
-import { APPLES, DROPPED_MAX, MAX_LENGTH, dropApple, init, step, type Snake } from "./logic";
+import { APPLES, DROPPED_MAX, MAX_LENGTH, dropApple, halve, init, step, type Snake } from "./logic";
 
 /** Moves per second: a brisk run (12 m/s on the 2 m grid). */
 const MOVES_PER_SECOND = 6;
@@ -55,8 +55,17 @@ function LiveSnake({ toy }: { toy: Toy }) {
         drawApples();
       },
     };
+    // The gauntlet's snap takes half its body.
+    const snapped = () => {
+      const before = state.current.body.length;
+      state.current = halve(state.current);
+      previous.current = state.current.body;
+      return before - state.current.body.length;
+    };
+    bodies.snapTargets.add(snapped);
     return () => {
       bodies.snake = null;
+      bodies.snapTargets.delete(snapped);
       delete bodies.toyStates[toy.id];
     };
   });

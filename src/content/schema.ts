@@ -68,7 +68,7 @@ const Project = z.object({
   /** Closed-source: no repo link, the panel says the code is private. */
   private: z.boolean().optional(),
   /** What stands for it in the world: a building (default), or a set piece. */
-  display: z.enum(["building", "snake", "life", "book"]).optional(),
+  display: z.enum(["building", "snake", "life", "book", "shredder"]).optional(),
   /** Footage (paths under public/, best format first): a button by the building plays it on every screen in the world. */
   video: z.array(z.string().regex(/^media\/[\w.-]+\.(webm|mp4)$/)).min(1).optional(),
   /** A website's full-page capture (under public/): its building's screens and its panel show the site. */
@@ -84,8 +84,14 @@ const Project = z.object({
  * Easter egg: hidden off-road in the world, never listed on /resume. `near` is the town
  * it hides behind; without it, it hides on the far side of the valley.
  */
-/** `game`: the secret comes with something to play (the high school 3D game's barrier, see games/barrier). */
-const Secret = z.object({ id, title: Localized, fact: Localized, near: id.optional(), game: z.enum(["barrier"]).optional() });
+/** `game`: the secret comes with something to play (games/barrier: the high school 3D game's enemy; games/gauntlet: the mind-controlled hand). */
+const Secret = z.object({ id, title: Localized, fact: Localized, near: id.optional(), game: z.enum(["barrier", "gauntlet"]).optional() });
+
+/**
+ * A side job: part of the journey but not the resume (never listed on /resume). It
+ * stands by the road just before the town of the career entry named in `before`.
+ */
+const SideJob = z.object({ id, title: Localized, subtitle: Localized, fact: Localized, before: id });
 
 const Hobby = z.object({
   id,
@@ -109,6 +115,7 @@ export const Resume = z.object({
   projects: z.array(Project),
   hobbies: z.array(Hobby),
   secrets: z.array(Secret).optional(),
+  sideJobs: z.array(SideJob).optional(),
 });
 export type Resume = z.infer<typeof Resume>;
 
@@ -150,6 +157,12 @@ export function crossCheck(resume: Resume, exhibitIds: readonly string[] = []): 
   resume.secrets?.forEach((s, i) => {
     register(s.id, `secrets[${i}].id`);
     if (s.near && !townIds.has(s.near)) issues.push({ path: `secrets[${i}].near`, message: `unknown town "${s.near}"` });
+  });
+
+  const careerIds = new Set(resume.career.map((c) => c.id));
+  resume.sideJobs?.forEach((j, i) => {
+    register(j.id, `sideJobs[${i}].id`);
+    if (!careerIds.has(j.before)) issues.push({ path: `sideJobs[${i}].before`, message: `unknown career entry "${j.before}"` });
   });
 
   exhibitIds.forEach((exhibitId, i) => {

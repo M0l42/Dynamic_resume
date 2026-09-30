@@ -44,11 +44,15 @@ export function installTestHook() {
       /** An M3 toy: whether it's switched on, and its live state (e.g. the life grid's generation). */
       toy: (id: string) => ({ on: Boolean(useGame.getState().toys[id]), ...(bodies.toyStates[id] ?? {}) }),
       toyButton: (id: string) => PLAN.toys.find((t) => t.id === id)?.button ?? null,
+      /** The set piece or building a toy belongs to: where to look from its button. */
+      toyCenter: (id: string) => PLAN.toys.find((t) => t.id === id)?.building?.box.center ?? null,
       /** The barrier fight's HUD state (null when there's no fight or banner), and this visit's wins. */
       fight: () => useGame.getState().fight,
       fightWins: () => useGame.getState().fightWins,
       /** Skips ahead through the barrier's rounds (the herd doubles with each win). */
       setFightWins: (wins: number) => useGame.setState({ fightWins: wins }),
+      /** The gauntlet's HUD state while worn (null otherwise). */
+      gauntlet: () => useGame.getState().gauntlet,
       /** Runs the new-version check now (5A); resolves true when a newer deploy was found. */
       checkVersion: () => versionCheck.run(),
       /** Faces the walker a heading (radians, 0 = north), so tests don't steer by keyboard timing. */

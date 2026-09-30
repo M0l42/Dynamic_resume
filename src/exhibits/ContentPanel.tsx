@@ -3,6 +3,7 @@ import { formatRange, isDraft } from "../content/format";
 import type { Localized } from "../content/schema";
 import { useGame } from "../core/store";
 import { STRINGS } from "../ui/strings";
+import github from "../content/github.generated.json";
 import { resume } from "../world/plan";
 import type { ExhibitComponentProps } from "./registry";
 
@@ -21,8 +22,22 @@ type Content = {
   links: { label: string; href: string }[];
   /** A website's capture, shown under the fact (linked to the live site when there is one). */
   image?: { src: string; alt: string; href?: string };
+  /** The repo's GitHub stats line (stars, top languages, last push), from the build's fetch. */
+  stats?: string;
+  /** The project's footage (best format first), played muted in the panel. */
+  video?: string[];
   accent: "career" | "workshop" | "hobby" | "secret";
 };
+
+/** "★ 3 · Python 70% · JavaScript 20% · last push Mar 2024", from src/content/github.generated.json. */
+function repoStats(repo: string | undefined, lang: "en" | "fr"): string | null {
+  const slug = repo && /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)\/?$/.exec(repo)?.[1];
+  const s = slug ? (github.repos as Record<string, { stars: number; pushedAt: string; languages: { name: string; share: number }[] }>)[slug] : undefined;
+  if (!s) return null;
+  const langs = s.languages.filter((l) => l.share >= 0.05).map((l) => `${l.name} ${Math.round(l.share * 100)}%`);
+  const pushed = new Date(s.pushedAt).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { month: "short", year: "numeric" });
+  return [`★ ${s.stars}`, ...langs, `${STRINGS[lang].lastPush} ${pushed}`].join(" · ");
+}
 
 function contentFor(id: string, lang: "en" | "fr"): Content | null {
   const t = STRINGS[lang];
@@ -55,6 +70,10 @@ function contentFor(id: string, lang: "en" | "fr"): Content | null {
         accent: "career",
       };
     }
+  }
+  const sideJob = resume.sideJobs?.find((j) => j.id === id);
+  if (sideJob) {
+    return { heading: l(sideJob.title), meta: l(sideJob.subtitle), fact: l(sideJob.fact), bullets: [], stack: [], links: [], accent: "career" };
   }
   const secret = resume.secrets?.find((s) => s.id === id);
   if (secret) {
@@ -95,6 +114,8 @@ function contentFor(id: string, lang: "en" | "fr"): Content | null {
         ...(project.repo ? [{ label: t.code, href: project.repo }] : []),
         ...(project.live ? [{ label: t.live, href: project.live }] : []),
       ],
+      ...(project.video ? { video: project.video } : {}),
+      ...(repoStats(project.repo, lang) ? { stats: repoStats(project.repo, lang)! } : {}),
       ...(project.screenshot
         ? { image: { src: import.meta.env.BASE_URL + project.screenshot, alt: `${t.screenshotOf} ${l(project.title)}`, href: project.live } }
         : {}),
@@ -159,6 +180,14 @@ export default function ContentPanel({ id, onExit }: ExhibitComponentProps) {
       <h2 id="panel-heading" className="panel-heading">{content.heading}</h2>
       {content.meta && <p className="panel-meta">{content.meta}</p>}
       <p className="panel-fact">{content.fact}</p>
+      {content.video && (
+        // Muted, looping, no autoplay: the visitor starts it. Nothing loads until they do.
+        <video className="panel-video" controls muted loop playsInline preload="none" aria-label={`${t.footage} · ${content.heading}`}>
+          {content.video.map((src) => (
+            <source key={src} src={import.meta.env.BASE_URL + src} type={src.endsWith(".webm") ? "video/webm" : "video/mp4"} />
+          ))}
+        </video>
+      )}
       {content.image &&
         (content.image.href ? (
           <a className="panel-shot" href={content.image.href} target="_blank" rel="noopener noreferrer">
@@ -177,6 +206,7 @@ export default function ContentPanel({ id, onExit }: ExhibitComponentProps) {
         </ul>
       )}
       {content.stack.length > 0 && <p className="panel-stack">{content.stack.join(" · ")}</p>}
+      {content.stats && <p className="panel-stats">{content.stats}</p>}
       <div className="panel-actions">
         {content.links.map((link) => (
           <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">

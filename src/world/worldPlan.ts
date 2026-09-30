@@ -30,7 +30,7 @@ export type Vec3 = [number, number, number];
 /** walkable: a footprint that reserves space (trees, hills keep off) but doesn't block movement. */
 export type Box = { center: Vec3; size: Vec3; yaw: number; walkable?: boolean };
 export type DoohStyle = "totem" | "built-in" | "window";
-export type ProjectDisplay = "building" | "snake" | "life" | "book";
+export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder";
 /**
  * Footprints of the set pieces that replace a building: the snake statue, the Game of
  * Life grid set in the ground (walkable), the open-book sculpture. The games come in M3.
@@ -42,10 +42,11 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book";
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
+  if (kind === "shredder") return [0, front * (size[2] / 2 + 1.1)]; // stand at its front
   return [size[0] / 2 + 0.6, front * (size[2] / 2 - 0.5)];
 }
 /**
@@ -61,10 +62,14 @@ export function toyButtonCollider(t: Toy): Box | null {
 /** Trees keep this far from a secret's barrier: it needs room to come at you. */
 export const BARRIER_ARENA = 9;
 
+/** The shredder & laser cutter's footprint: [width, height, depth] (meters). */
+export const SHREDDER_SIZE: Vec3 = [4.4, 1.8, 3.2];
 export function footprintOf(display: ProjectDisplay, style?: BuildingStyle): Vec3 {
   if (display === "snake") return [4, 5.5, 4];
   if (display === "life") return [12, 0.2, 12];
   if (display === "book") return [8, 4, 6];
+  // The shredder & laser cutter: its Tinkercad box, scaled up to a machine you walk round.
+  if (display === "shredder") return SHREDDER_SIZE;
   return style === "chapel" ? [7, 6, 9] : [7, 5, 7];
 }
 export type Footpath = { from: [number, number]; to: [number, number] };
@@ -429,12 +434,14 @@ export function worldPlan(resume: Resume): WorldPlan {
 
   let theta = CAREER_ARC.start;
   let sideToggle = 0;
+  const townStarts: number[] = [];
   const towns: Town[] = orderedTowns.map(({ town, entries }, townIndex) => {
     const isLast = townIndex === orderedTowns.length - 1;
     // Each town wears one look (kits.ts): the DOOH city, a campus, or suburban streets.
     const look: TownLook = isLast ? "cenareo" : entries.every((e) => e.kind === "study") ? "campus" : "suburban";
     const nextModel = (style: BuildingStyle) => townModel(look, style, (modelUses[style] = (modelUses[style] ?? -1) + 1));
     const first = theta;
+    townStarts.push(first);
     const entryTheta = new Map<string, number>();
     const buildings: Building[] = [];
     const modelUses: Partial<Record<BuildingStyle, number>> = {};
@@ -516,6 +523,19 @@ export function worldPlan(resume: Resume): WorldPlan {
     return result;
   });
 
+  // --- Side jobs (not on the resume): a stop by the road, in the gap before their town ---
+  // (the burger joint, just before Cenareo City: office districts have their lunch spots).
+  for (const job of resume.sideJobs ?? []) {
+    const k = towns.findIndex((t) => t.buildings.some((b) => b.exhibitId === job.before));
+    if (k < 0) continue;
+    const model: ModelRef = { kit: "city-commercial", name: "building-c" };
+    const placed = besideRing(townStarts[k]! - step(townGap) / 2, 1, modelSize(model));
+    colliders.push(placed.box);
+    exhibits.push({ id: job.id, zone: "career", kind: "place", position: placed.sign, approach: placed.approach, facing: placed.facing, radius: SIGN_RADIUS, title: job.title, role: job.subtitle });
+    // Drawn with the town before the gap (it's on that stretch of road).
+    towns[Math.max(0, k - 1)]!.buildings.push({ exhibitId: job.id, box: placed.box, zone: "career", tall: false, style: "cafe", display: "building", front: placed.front, model });
+  }
+
   // --- Workshop: east arc, counter-clockwise from spawn -------------------------------
   const workshopProjects = resume.projects.filter((p) => !p.course);
   const workshop: Building[] = workshopProjects
@@ -590,7 +610,8 @@ export function worldPlan(resume: Resume): WorldPlan {
 
   // --- Toys: set pieces and footage with a button (M3) --------------------------------
   const toys: Toy[] = workshop.flatMap((b) => {
-    const kind: ToyKind | null = b.display === "snake" || b.display === "life" ? b.display : b.video ? "video" : null;
+    const kind: ToyKind | null =
+      b.display === "snake" || b.display === "life" || b.display === "shredder" ? b.display : b.video ? "video" : null;
     if (!kind) return [];
     const [x, z] = toyButtonLocal(kind, b.box.size, b.front);
     return [{ id: b.exhibitId, display: kind, button: offsetBy(b.box.center, b.box.yaw, x, z, 0), building: b, ...(b.video ? { video: b.video } : {}) }];
@@ -688,6 +709,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     // The billboard's panel is overhead: keep trees from growing through it.
     ...installations.map((i) => ({ at: i.center, r: i.kind === "billboard" ? BILLBOARD.width / 2 : RING_SCREEN.radius })),
     ...toys.filter((t) => t.display === "barrier").map((t) => ({ at: t.button, r: BARRIER_ARENA })),
+    ...toys.filter((t) => t.display === "gauntlet").map((t) => ({ at: t.button, r: 2.5 })),
   ];
   for (const secret of resume.secrets ?? []) {
     const town = towns.find((t) => t.id === secret.near);
@@ -722,12 +744,14 @@ export function worldPlan(resume: Resume): WorldPlan {
       radius: SIGN_RADIUS,
       title: secret.title,
     });
-    // A secret with a game: the high school 3D game's barrier stands dormant beside it.
-    if (secret.game === "barrier") {
-      const home = [5, -5]
+    // A secret with a game stands beside it: the high school 3D game's barrier (dormant),
+    // or the mind-controlled hand on its base (the gauntlet you put on).
+    if (secret.game) {
+      const away = secret.game === "barrier" ? 5 : 3;
+      const home = [away, -away]
         .map((side): Vec3 => [spot[0] - uz * side, 0, spot[2] + ux * side])
         .find((at) => isHidden(at) && blockers().every((b) => b.at === spot || flatDist(at, b.at) > b.r + 2));
-      if (home) toys.push({ id: `${secret.id}-barrier`, display: "barrier", button: home });
+      if (home) toys.push({ id: `${secret.id}-${secret.game}`, display: secret.game, button: home });
     }
   }
 

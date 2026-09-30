@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RESEED_AFTER, alive, init, openingPattern, population, step } from "./logic";
+import { RESEED_AFTER, alive, halve, init, openingPattern, population, step } from "./logic";
 
 const run = (life: ReturnType<typeof init>, n: number) => {
   let l = life;
@@ -41,5 +41,13 @@ describe("Game of Life (rules)", () => {
     // A busy board isn't touched.
     const busy = run(init(24), 20);
     expect(busy.looping).toBeLessThan(RESEED_AFTER);
+  });
+});
+
+describe("the gauntlet's snap", () => {
+  it("takes exactly half the live cells", () => {
+    const life = init(24);
+    const before = population(life);
+    expect(population(halve(life))).toBe(before - Math.floor(before / 2));
   });
 });

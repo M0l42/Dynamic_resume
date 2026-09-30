@@ -321,7 +321,7 @@ Each zone holds playable mini-games or exhibits. It is a portfolio showpiece: th
       - A software-renderer drive test now waits on distance for up to 40 s (the heavier world is slower on CPU rendering; it was never broken).
   - Still for M6: lighting and post-processing polish, sound, the loading intro, the avatar.
 - **M3: Workshop, part 1.** Snake + AI, Game of Life floor, website buildings, Sonic cabinet. Each game's rules go in `logic.ts` (9A).
-- **M4: Workshop, part 2.** Arduino shredder and laser, LeaseMate site, and `fetch-github.ts` (4A).
+- **M4: Workshop, part 2.** Arduino shredder and laser, LeaseMate site, and `fetch-github.ts` (4A). *Done 2026-09-30: the shredder & laser cutter machine, LeaseMate's site, the GitHub stats, plus the gauntlet secret and the burger joint's building.*
 - **M5: Hobby mountain.** Graded bouldering routes, the Smash target challenge, the LoL challenge.
 - **M6: Art and feel pass for the remaining zones.** Final models, lighting, post-processing, sound, and the diegetic loading intro, matching the art style locked in M2.
 
@@ -501,7 +501,7 @@ No critical gaps. Every failure mode has a test and handling, and none is silent
   - Surfaced by: 8A, 13A-perf
   - Files: `src/render/ScreenSurface.tsx`
   - Verify: unit tests + Cenareo draw-call E2E
-- [ ] **T13 (P2, human: ~2h / CC: ~15min):** fetch-github with token, fallback warning and `fetchedAt`.
+- [x] **T13 (P2, human: ~2h / CC: ~15min):** fetch-github with token, fallback warning and `fetchedAt`. *(done: `scripts/fetch-github.ts` + `githubStats.ts` with mocked-fetch tests; panels show stars, languages and last push)*
   - Surfaced by: 4A
   - Files: `scripts/fetch-github.ts`
   - Verify: unit tests with a mocked fetch.

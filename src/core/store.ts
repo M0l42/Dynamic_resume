@@ -18,6 +18,8 @@ export type FightHud = {
   result: "won" | "lost" | "gave-up" | null;
 };
 
+export type GauntletHud = { attention: number; stones: number; locked: number; charged: boolean; recharge: number };
+
 type GameState = {
   mode: Mode;
   /** Where the next mounted body spawns; consumed once by the controller that mounts (D19). */
@@ -44,6 +46,14 @@ type GameState = {
    */
   fight: FightHud | null;
   fightWins: number;
+  /** The gauntlet's HUD while you wear it (a secret, games/gauntlet), and a count of snaps (each flashes the screen). */
+  gauntlet: GauntletHud | null;
+  snaps: number;
+  /** The shredder & laser cutter's state, for its prompt (games/shredder). */
+  shredder: { phase: string; sheets: number } | null;
+  setShredder: (shredder: { phase: string; sheets: number } | null) => void;
+  setGauntlet: (gauntlet: GauntletHud | null) => void;
+  addSnap: () => void;
   setFight: (fight: FightHud | null) => void;
   winFight: () => void;
   markMoved: () => void;
@@ -98,6 +108,12 @@ export const useGame = create<GameState>((set, get) => ({
   fightWins: 0,
   setFight: (fight) => set({ fight }),
   winFight: () => set((s) => ({ fightWins: s.fightWins + 1 })),
+  gauntlet: null,
+  snaps: 0,
+  shredder: null,
+  setShredder: (shredder) => set({ shredder }),
+  setGauntlet: (gauntlet) => set({ gauntlet }),
+  addSnap: () => set((s) => ({ snaps: s.snaps + 1 })),
   takeAnchor() {
     const anchor = get().pendingAnchor;
     if (anchor) set({ pendingAnchor: null });

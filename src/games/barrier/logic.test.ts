@@ -22,6 +22,7 @@ import {
   standing,
   start,
   step,
+  snap,
   swarmSize,
   type Fight,
   type Input,
@@ -182,5 +183,17 @@ describe("barrier fight", () => {
     }
     expect(top).toBeGreaterThan(BOSS_SPEED * 1.4);
     expect(top).toBeLessThanOrEqual(BOSS_SPEED * LUNGE_SPEED + 1e-6);
+  });
+});
+
+describe("the gauntlet's snap", () => {
+  it("turns half a herd to dust, and halves a lone barrier's HP", () => {
+    const herd = start(3, [0, 0]); // 10
+    expect(snap(herd)).toBe(5);
+    expect(standing(herd)).toHaveLength(5);
+    expect(herd.barriers.filter((b) => b.dust)).toHaveLength(5);
+    const boss = start(1, [0, 0]);
+    expect(snap(boss)).toBe(0);
+    expect(boss.barriers[0]!.hp).toBe(BOSS_HP / 2);
   });
 });

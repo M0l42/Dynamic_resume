@@ -28,13 +28,14 @@ function checkNoOverlaps(p: WorldPlan) {
 }
 
 describe("worldPlan: ring valley (real resume.json)", () => {
-  it("gives every career, study, place, project, hobby and secret exactly one exhibit", () => {
+  it("gives every career, study, place, project, hobby, side job and secret exactly one exhibit", () => {
     const expected = [
       ...resume.career,
       ...resume.career.flatMap((c) => c.places ?? []),
       ...resume.studies,
       ...resume.projects,
       ...resume.hobbies,
+      ...(resume.sideJobs ?? []),
       ...(resume.secrets ?? []),
     ]
       .map((e) => e.id)
@@ -99,11 +100,11 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     }
   });
 
-  it("dresses many workshop buildings with screens, not all (set pieces never)", () => {
+  it("dresses many workshop buildings with screens (every website's shows its site; set pieces never)", () => {
     const buildings = plan.workshop.filter((b) => b.display === "building");
     const withScreens = buildings.filter((b) => b.dooh !== undefined).length;
     expect(withScreens).toBeGreaterThan(buildings.length / 3);
-    expect(withScreens).toBeLessThan(buildings.length);
+    for (const b of buildings.filter((b) => b.screenshot)) expect(b.dooh).toBeDefined();
     for (const b of plan.workshop.filter((w) => w.display !== "building")) expect(b.dooh).toBeUndefined();
   });
 
@@ -118,7 +119,8 @@ describe("worldPlan: ring valley (real resume.json)", () => {
   });
 
   it("gives every toy a button you can reach: clear of buildings, totems and signs, and a footage button for each video", () => {
-    const withVideo = resume.projects.filter((p) => p.video && !p.course).map((p) => p.id);
+    // Footage on a plain building gets the "every screen" button; a set piece's (the shredder) plays in its panel.
+    const withVideo = resume.projects.filter((p) => p.video && !p.course && (p.display ?? "building") === "building").map((p) => p.id);
     expect(withVideo.length).toBeGreaterThan(0);
     expect(plan.toys.filter((t) => t.display === "video").map((t) => t.id).sort()).toEqual(withVideo.sort());
     /** How far a ground point sits outside a box's footprint (negative: inside). */
@@ -148,6 +150,19 @@ describe("worldPlan: ring valley (real resume.json)", () => {
       expect(Math.abs(fromCenter(plan, toy.button) - plan.ring.radius)).toBeGreaterThan(plan.ring.width / 2 + SECRET_ROAD_CLEARANCE);
       for (const p of plan.props) expect(flat(p.position, toy.button), `${p.kind} at ${p.position}`).toBeGreaterThan(BARRIER_ARENA - 0.5);
       for (const b of plan.colliders) expect(flat(b.center, toy.button) - boxRadius(b)).toBeGreaterThan(2);
+    }
+  });
+
+  it("stops at the side jobs on the road just before their town (the burger joint, before Cenareo City)", () => {
+    for (const job of resume.sideJobs ?? []) {
+      const stop = allBuildings(plan).find((b) => b.exhibitId === job.id)!;
+      const town = plan.towns.find((t) => t.buildings.some((b) => b.exhibitId === job.before))!;
+      const before = plan.towns[plan.towns.indexOf(town) - 1]!;
+      const at = thetaOf(plan, stop.box.center);
+      // In the gap: past the previous town's last building, before this town's gate.
+      expect(at).toBeGreaterThan(Math.max(...before.buildings.filter((b) => b !== stop).map((b) => thetaOf(plan, b.box.center))));
+      expect(at).toBeLessThan(thetaOf(plan, town.gate.position));
+      expect(plan.exhibits.find((e) => e.id === job.id)).toBeDefined();
     }
   });
 

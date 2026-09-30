@@ -20,6 +20,8 @@ export type Barrier = {
   struck: boolean;
   /** Seconds since it went down (-1: still standing). */
   down: number;
+  /** It went down to the gauntlet's snap: it crumbles to dust instead of toppling. */
+  dust?: boolean;
   /** Its own way in: which side it swings wide on (-1..1), its weave, its pace (speed x). */
   flank: number;
   phase: number;
@@ -436,3 +438,21 @@ export function step(f: Fight, dt: number, input: Input): Event[] {
 
 /** The next fight: the first is one barrier; each win after that sends a bigger herd. */
 export const nextRound = (wins: number) => wins + 1;
+
+/**
+ * The gauntlet's snap: half the barriers standing turn to dust, picked evenly through the
+ * herd; a lone barrier loses half its HP instead. Returns how many turned to dust.
+ */
+export function snap(f: Fight): number {
+  if (f.result) return 0;
+  const up = standing(f);
+  if (up.length === 1) {
+    const b = up[0]!;
+    b.hp = Math.max(1, Math.ceil(b.hp / 2));
+    b.hurt = 0.3;
+    return 0;
+  }
+  const dusted = up.filter((_, i) => i % 2 === 1);
+  for (const b of dusted) Object.assign(b, { hp: 0, down: 0, dust: true });
+  return dusted.length;
+}

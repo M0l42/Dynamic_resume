@@ -37,7 +37,21 @@
 - **Cons:** The movement controller (ecctrl) is the riskiest code in the project (M0 was built around it). Each move needs its own "can I vault this?" check from the plan's boxes, and e2e tests like the climbing ones.
 - **Milestone:** M5, next to climbing on the mountain. The course could sit on the trail or in a town square.
 
-## Mindhand: the mind-controlled robotic hand (2026-09-30)
+## Shredder & laser cutter (done 2026-09-30)
+
+- The `arduino-shredder` project is now a machine (`display: "shredder"`), modeled on Nathan's Tinkercad design. E feeds it a sheet:
+  - the gantry homes X then Y (`homeMotors()`)
+  - `cutPaper()`'s path burns a cross (laser only on the cutting moves; 1500 steps a side at 1 ms, 0.5 s pauses, sped up 2×)
+  - the quarters drop into the shredder, and the IR sensor starts the rollers turning opposite ways (blue LED)
+  - the ultrasonic check fills the basket; after 4 sheets the red LED means full, and E empties it
+- Rules in `games/shredder/logic.ts`; the box in `world/Buildings.tsx` (shredderParts); the moving parts in `games/shredder/view.tsx`, which share `games/shredder/layout.ts`.
+- Its panel shows the Tinkercad render and plays the gantry prototype video (trimmed past the laptop and hand, no sound). Projects with `video` now play it in their panel, Sonic's included. The circuit diagram Nathan shared is howtomechatronics' and stays out of the repo.
+
+## Avatar pass (M6): arms
+
+- Held props follow the body's real rotation (`followBody`). Arms are simple cylinders to the pistols; the gauntlet replaces the left arm. Nathan: "a bit better, maybe we'll make it better when creating the avatar". Revisit with the real avatar (proper shoulders, a grip pose, the gauntlet fitted to the forearm).
+
+## Mindhand: the mind-controlled robotic hand (gauntlet done 2026-09-30; tune by playing)
 
 - **What it is:** the existing `mind-controlled-arm` secret. Nathan's bac SI project (2013): a white robotic hand on a wooden base. An Arduino reads a NeuroSky MindWave headset byte by byte (the SDK didn't support Arduino).
   - Attention (0–100) is read in thresholds (30/40/50/60/70) that light 5 LEDs (green → yellow → red) and close the hand in steps.
@@ -50,11 +64,18 @@
   - **Snap:** with all five lit, one snap. In a barrier fight, half the herd turns to dust (the counter to a 40-barrier herd, and a reason to find both secrets). Otherwise, half the loose props dust away for a few seconds, then drift back.
   - **Keep it:** you keep wearing it as a glowing glove; the snap recharges slowly.
   - **Unbranded:** no Marvel names or art on screen ("the gauntlet", five colored stones, "snap"). The fact text can tell Nathan's own comparison.
-  - Rules in `games/gauntlet/logic.ts`; the snap talks to the barrier fight through a small event.
+  - **Done:**
+    - Rules in `games/gauntlet/logic.ts` (unit tested). Each toy registers in `bodies.snapTargets`: the fight dusts half the standing barriers (a lone one loses half its HP), the snake loses half its body, the life grid half its cells.
+    - Keys: hold C, tap B (same place on AZERTY and QWERTY); Focus and Blink buttons on touch. You can't shoot while concentrating.
+    - The hand stands on a stone plinth, 3 m from the crystal. `GauntletHud` shows the stones, the attention meter and a white flash per snap. e2e: `toys.spec.ts`.
+  - **Still open:** a photo of the real hand in its panel (no people in the two shots of it on its base).
 - **Photo:** the two photos of the hand on its base (no people in them) could go in its panel, after a check.
 - **Milestone:** M4 (hardware builds, with the Arduino shredder).
 
-## Fast-food restaurant: Big Mac vs Whopper (2026-09-30)
+## Fast-food restaurant: Big Mac vs Whopper (building in 2026-09-30; interaction in M5)
+
+- **In:** `sideJobs` in resume.json: part of the journey, never listed on /resume. The burger joint stands on the road just before Cenareo City (McDonald's was before High Testing, Burger King after; office districts have their lunch spots). It has a sign and a panel; for now it's a plain kit building (cafe).
+- **M5:** the diner look (red/yellow and flame colors, a "Big Mac or Whopper?" board, unbranded) and the choice below.
 
 - **What:** A burger joint where Nathan worked at both McDonald's and Burger King. Visitors pick a side, Big Mac or Whopper, and see the tally.
 - **Keep it unbranded:** no real logos or names on the building (same takedown reasoning as the Sonic assets). A generic diner in red/yellow and flame colors, with a sign like "Two burger chains, one crew member"; the text can name them.

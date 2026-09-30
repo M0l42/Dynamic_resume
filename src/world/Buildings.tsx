@@ -29,6 +29,7 @@ import { bodies } from "../core/bodies";
 import { resume as RESUME } from "./plan";
 import { KitModel } from "./kitModels";
 import { modelScreenBand, modelWallInset } from "./kits";
+import { shredderLayout } from "../games/shredder/layout";
 import {
   BILLBOARD,
   RING_SCREEN,
@@ -326,6 +327,33 @@ function buttonParts(display: ToyKind, w: number, h: number, d: number, f: 1 | -
   ];
 }
 
+/**
+ * The shredder & laser cutter's box (Nathan's Tinkercad design, scaled up): black, a brown
+ * band round the top, the shredder's slot on the left, the laser bay with its rails on the
+ * right, the basket drawer in front. The moving parts (rollers, gantry, laser, paper, LEDs)
+ * are games/shredder/view; they share SHREDDER_LAYOUT.
+ */
+function shredderParts(w: number, h: number, d: number, f: 1 | -1): Part[] {
+  const floor = -h / 2;
+  const L = shredderLayout(w, d);
+  return [
+    { geometry: box(w, L.top - 0.2, d), at: [0, floor + (L.top - 0.2) / 2, 0], color: "#1E2026" },
+    // The brown band: a frame round the rim (the laser bay sits sunken inside it).
+    ...[-1, 1].map((k): Part => ({ geometry: box(w + 0.06, 0.22, 0.1), at: [0, floor + L.top - 0.11, k * (d / 2 - 0.02)], color: "#8A5A34" })),
+    ...[-1, 1].map((k): Part => ({ geometry: box(0.1, 0.22, d + 0.06), at: [k * (w / 2 - 0.02), floor + L.top - 0.11, 0], color: "#8A5A34" })),
+    // Shredder deck and its slot (the rollers sit in it).
+    { geometry: box(w / 2 - 0.1, 0.05, d - 0.2), at: [-w / 4, floor + L.top - 0.02, 0], color: "#1E2026" },
+    { geometry: box(0.5, 0.02, L.bayDepth), at: [L.slotX, floor + L.top + 0.01, 0], color: "#08080A" },
+    // Laser bay: a sunken floor, two rails for the gantry, a divider from the shredder.
+    { geometry: box(L.bayWidth + 0.2, 0.04, L.bayDepth + 0.2), at: [L.bayX, floor + L.bed - 0.03, 0], color: "#2A2D33" },
+    ...[-1, 1].map((k): Part => ({ geometry: box(L.bayWidth + 0.2, 0.06, 0.08), at: [L.bayX, floor + L.bed + 0.05, k * (L.bayDepth / 2 + 0.06)], color: "#9AA0A8" })),
+    { geometry: box(0.08, 0.3, d), at: [0.02, floor + L.top - 0.05, 0], color: "#101114" },
+    // The basket drawer, under the shredder: its seam and handle.
+    { geometry: box(w / 2 - 0.3, 0.02, 0.01), at: [-w / 4, floor + 1.15, f * (d / 2 + 0.006)], color: "#2E3038" },
+    { geometry: box(0.8, 0.08, 0.08), at: [-w / 4, floor + 0.85, f * (d / 2 + 0.05)], color: "#A0A0A8" },
+  ];
+}
+
 /** The book being written: a big open book on a lectern, tilted toward the road, a ribbon hanging out. */
 function bookParts(h: number, f: 1 | -1): Part[] {
   const floor = -h / 2;
@@ -414,7 +442,7 @@ export function BuildingMesh({ b }: { b: Building }) {
   const [solid, glow, screens] = useMemo(() => {
     const accent = b.zone === "workshop" ? PALETTE.workshop : PALETTE.career;
     const setPiece =
-      b.display === "snake" ? [...snakeStatueParts(h, b.front), ...buttonParts("snake", w, h, d, b.front)] : b.display === "life" ? lifeGridParts(w, h, d, b.front) : b.display === "book" ? bookParts(h, b.front) : null;
+      b.display === "snake" ? [...snakeStatueParts(h, b.front), ...buttonParts("snake", w, h, d, b.front)] : b.display === "life" ? lifeGridParts(w, h, d, b.front) : b.display === "book" ? bookParts(h, b.front) : b.display === "shredder" ? shredderParts(w, h, d, b.front) : null;
     // A final-art model brings its own walls, doors and windows: only the screens go on top.
     const modelScreens = b.model
       ? [

@@ -1,0 +1,183 @@
+{
+  "fetchedAt": "2026-09-30T15:43:31.093Z",
+  "repos": {
+    "M0l42/snake": {
+      "stars": 0,
+      "pushedAt": "2023-01-05T03:58:46Z",
+      "languages": [
+        {
+          "name": "JavaScript",
+          "share": 0.95
+        },
+        {
+          "name": "HTML",
+          "share": 0.04
+        },
+        {
+          "name": "CSS",
+          "share": 0.01
+        }
+      ]
+    },
+    "M0l42/react_game_of_life": {
+      "stars": 0,
+      "pushedAt": "2023-01-05T03:59:04Z",
+      "languages": [
+        {
+          "name": "JavaScript",
+          "share": 0.95
+        },
+        {
+          "name": "HTML",
+          "share": 0.04
+        },
+        {
+          "name": "CSS",
+          "share": 0.01
+        }
+      ]
+    },
+    "M0l42/ArduinoShredder": {
+      "stars": 0,
+      "pushedAt": "2025-03-11T09:09:09Z",
+      "languages": [
+        {
+          "name": "C++",
+          "share": 1
+        }
+      ]
+    },
+    "M0l42/caza-wedding": {
+      "stars": 1,
+      "pushedAt": "2022-06-06T06:36:27Z",
+      "languages": [
+        {
+          "name": "JavaScript",
+          "share": 0.32
+        },
+        {
+          "name": "Python",
+          "share": 0.26
+        },
+        {
+          "name": "HTML",
+          "share": 0.25
+        }
+      ]
+    },
+    "M0l42/OC-P4-Datashare": {
+      "stars": 0,
+      "pushedAt": "2026-09-06T13:52:08Z",
+      "languages": [
+        {
+          "name": "TypeScript",
+          "share": 0.81
+        },
+        {
+          "name": "CSS",
+          "share": 0.06
+        },
+        {
+          "name": "JavaScript",
+          "share": 0.03
+        }
+      ]
+    },
+    "M0l42/OC_P7_GrandpyBot": {
+      "stars": 1,
+      "pushedAt": "2020-08-01T23:31:48Z",
+      "languages": [
+        {
+          "name": "JavaScript",
+          "share": 0.83
+        },
+        {
+          "name": "Python",
+          "share": 0.1
+        },
+        {
+          "name": "HTML",
+          "share": 0.06
+        }
+      ]
+    },
+    "M0l42/P08_PureBeurre": {
+      "stars": 1,
+      "pushedAt": "2020-08-01T23:29:37Z",
+      "languages": [
+        {
+          "name": "CSS",
+          "share": 0.68
+        },
+        {
+          "name": "Python",
+          "share": 0.19
+        },
+        {
+          "name": "HTML",
+          "share": 0.12
+        }
+      ]
+    },
+    "M0l42/OC_P13_Memory_App": {
+      "stars": 1,
+      "pushedAt": "2022-12-08T11:10:04Z",
+      "languages": [
+        {
+          "name": "Python",
+          "share": 0.54
+        },
+        {
+          "name": "HTML",
+          "share": 0.41
+        },
+        {
+          "name": "JavaScript",
+          "share": 0.04
+        }
+      ]
+    },
+    "M0l42/Back-end---Testez-et-am-liorez-une-application-existante": {
+      "stars": 0,
+      "pushedAt": "2026-08-02T21:49:49Z",
+      "languages": [
+        {
+          "name": "Java",
+          "share": 1
+        }
+      ]
+    },
+    "M0l42/Transformez-l-architecture-d-une-application-existante": {
+      "stars": 0,
+      "pushedAt": "2026-08-09T19:18:19Z",
+      "languages": [
+        {
+          "name": "PHP",
+          "share": 0.46
+        },
+        {
+          "name": "Blade",
+          "share": 0.44
+        },
+        {
+          "name": "JavaScript",
+          "share": 0.09
+        }
+      ]
+    },
+    "M0l42/Realisez-un-cahier-des-charges-fonctionnel-et-technique-pour-une-application": {
+      "stars": 0,
+      "pushedAt": "2023-02-28T08:32:07Z",
+      "languages": [
+        {
+          "name": "Java",
+          "share": 0.99
+        },
+        {
+          "name": "CSS",
+          "share": 0.01
+        }
+      ]
+    }
+  }
+}

@@ -130,3 +130,9 @@ export function step(grid: Grid, snake: Snake): Snake {
   }
   return out;
 }
+
+/** The gauntlet's snap: the snake loses half its body (never below its starting length). */
+export function halve(snake: Snake): Snake {
+  const length = Math.max(Math.min(START_LENGTH, snake.body.length), Math.ceil(snake.body.length / 2));
+  return { ...snake, body: snake.body.slice(0, length), target: length };
+}

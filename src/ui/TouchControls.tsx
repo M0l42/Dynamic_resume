@@ -8,7 +8,7 @@ import { STRINGS } from "./strings";
  * Climbing needs no overlay: holds are tapped directly in the world.
  */
 export function TouchControls() {
-  const { mode, nearby, lang, fight } = useGame();
+  const { mode, nearby, lang, fight, gauntlet } = useGame();
   if (!isTouchDevice()) return null;
   const t = STRINGS[lang];
 
@@ -18,6 +18,8 @@ export function TouchControls() {
         <div className="touch-left"><Joystick id={TOUCH.move} /></div>
         <div className="touch-right">
           {fight && !fight.result && <VirtualButton id={TOUCH.fire} label={t.shoot} />}
+          {gauntlet && <VirtualButton id={TOUCH.focus} label={t.focus} />}
+          {gauntlet && <VirtualButton id={TOUCH.blink} label={gauntlet.charged ? t.snap : t.blink} />}
           {nearby && (
             <VirtualButton id={TOUCH.action} label={nearby === "car" ? t.drive : nearby.startsWith("pitch:") ? t.climb : t.read} />
           )}

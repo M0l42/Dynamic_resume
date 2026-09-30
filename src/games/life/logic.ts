@@ -91,3 +91,17 @@ export function reseed(life: Life): Life {
   const next = init(size, pattern, life.seed + 1);
   return { ...next, generation: life.generation };
 }
+
+/** The gauntlet's snap: half the live cells vanish, picked at random (deterministic from the seed). */
+export function halve(life: Life): Life {
+  const living = [...life.cells.keys()].filter((i) => life.cells[i]);
+  let s = life.seed * 7919 + life.generation;
+  for (let i = living.length - 1; i > 0; i--) {
+    s = (s * 9301 + 49297) % 233280;
+    const j = Math.floor((s / 233280) * (i + 1));
+    [living[i], living[j]] = [living[j]!, living[i]!];
+  }
+  const cells = new Uint8Array(life.cells);
+  for (const i of living.slice(0, Math.floor(living.length / 2))) cells[i] = 0;
+  return { ...life, cells, history: [], looping: 0 };
+}
