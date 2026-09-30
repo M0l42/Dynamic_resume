@@ -171,8 +171,8 @@ describe("the mountain shape", () => {
     }
   });
 
-  it("grows a few trees on the shelf, clear of the arena and the rocks", () => {
-    expect(SHELF_TREES.length).toBeGreaterThanOrEqual(3);
+  it("grows a few trees on the shelf, clear of the arena, the rocks and the bloc park", () => {
+    expect(SHELF_TREES.length).toBeGreaterThanOrEqual(2); // sparse by design; the bloc park took two spots
     for (const t of SHELF_TREES) {
       expect(t.position[1]).toBe(SHELF_Y);
       const phi = Math.atan2(-(t.position[0] - VALLEY_CENTER[0]), t.position[2] - VALLEY_CENTER[2]);
@@ -190,7 +190,8 @@ describe("the mountain shape", () => {
 });
 
 describe("practice boulders", () => {
-  it.each(BOULDERS.map((b) => [b.id, b] as const))("%s: holds sit inside its face, the landing on its top", (id, b) => {
+  // (Graded boulders jump you off the top instead: blocPark.test.ts.)
+  it.each(BOULDERS.filter((b) => !b.grade).map((b) => [b.id, b] as const))("%s: holds sit inside its face, the landing on its top", (id, b) => {
     const pitch = PITCHES.find((p) => p.id === id)!;
     for (const h of pitch.route.holds) {
       expect(Math.abs(h.x)).toBeLessThan(b.width / 2 - 0.3);

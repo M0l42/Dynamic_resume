@@ -122,7 +122,11 @@ function boulderPitch(b: Boulder): Pitch {
     route,
     surface: flatSurface(faceBottom, right, up, out),
     base: toWorld(b, [0, 1.5, faceZ(b, 0) + 2.2]),
-    top: toWorld(b, [0, b.height + 1.2, (faceZ(b, b.height) + backTopZ(b)) / 2]),
+    // Topping out a graded problem, you jump off, like in a gym: down its side, landing at
+    // its foot (along the shelf, clear of the overhangs). Practice boulders you stand on.
+    top: b.grade
+      ? toWorld(b, [b.width / 2 + 1.2, b.height + 0.3, 0.4])
+      : toWorld(b, [0, b.height + 1.2, (faceZ(b, b.height) + backTopZ(b)) / 2]),
   };
 }
 

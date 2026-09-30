@@ -599,6 +599,29 @@
         "fr": "Escalade de bloc depuis décembre 2025. Meilleur niveau : N5 sur l'échelle N1–N7 de ma salle."
       },
       "personalBest": "N5"
+    },
+    {
+      "id": "smash",
+      "name": {
+        "en": "Super Smash Bros.",
+        "fr": "Super Smash Bros."
+      },
+      "fact": {
+        "en": "I main Inkling (the purple girl), with Sonic on the side (yes, like my agent).",
+        "fr": "Je joue surtout Inkling (la fille violette), et Sonic à côté (oui, comme mon agent)."
+      },
+      "at": "arena"
+    },
+    {
+      "id": "league",
+      "name": {
+        "en": "League of Legends",
+        "fr": "League of Legends"
+      },
+      "fact": {
+        "en": "Mid laner, ADC as my second role. My mains: Ekko and Heimerdinger, then Tristana (and a bit of Malzahar). On mobile: Mel and Ryze.",
+        "fr": "Mid laner, ADC en second rôle. Mes mains : Ekko et Heimerdinger, puis Tristana (et un peu de Malzahar). Sur mobile : Mel et Ryze."
+      }
     }
   ],
   "sideJobs": [

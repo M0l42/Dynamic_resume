@@ -98,6 +98,8 @@ const Hobby = z.object({
   name: Localized,
   fact: Localized,
   personalBest: text.optional(),
+  /** Where its sign stands: on the trail (default), or up on the mountain shelf's arena (where its game is). */
+  at: z.enum(["trail", "arena"]).optional(),
 });
 
 export const Resume = z.object({

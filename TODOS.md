@@ -2,7 +2,7 @@
 
 ## M5: the bloc park (done 2026-09-30; tune by playing)
 
-- Seven boulders graded N1–N7 in a ring west of the trail, faces turned inward, each in its own circuit color, the old circuit colors of Nathan's gym: yellow, green, blue, red, white, orange, purple (he isn't sure of the order of the last two).
+- Seven boulders graded N1–N7 spread round the mountain's shelf (Nathan's idea: up the bouldering wall; N1–N5 east of the arena, N6–N7 west), each backed to the cliff edge and facing the mountain, so the valley is behind the boulder. You jump off the top when you send one, landing beside it. Each is each in its own circuit color, the old circuit colors of Nathan's gym: yellow, green, blue, red, white, orange, purple (he isn't sure of the order of the last two).
 - Each problem is a chain of holds climbed in order (`Route.sequence`), so a grade's moves are its moves: 3 for N1 up to 15 for N7. Sideways holds sit below your center, so they need ←/→; Down can't traverse.
 - A grip meter (`games/climb/grip.ts`): hanging drains it, faster on harder, steeper problems; every move costs a little; jugs (the bigger holds) give it back. Run out and you fall.
 - Tuned by test: a slow climber (0.9 s a move) tops N4, a steady one (0.6 s) tops N5 (Nathan's grade), and only a quick one resting on jugs sends N6–N7.

@@ -1,12 +1,15 @@
 import type { GripConfig } from "../games/climb/grip";
 import type { Localized } from "../content/schema";
 import type { Boulder } from "./boulders";
-import type { Vec3 } from "./climbing";
+import { BLOC_THETAS_DEG, SHELF_Y, shelfWidth, surfacePoint } from "./mountain";
+import { shelfPoint } from "./arena";
+import { VALLEY_CENTER } from "./valley";
 import type { Hold, Route } from "../games/climb/logic";
 
 /**
- * The bloc park (M5): seven boulders graded on Nathan's gym scale, N1 to N7, in a ring
- * west of the trail, faces turned in like a gym. Each grade is taller, steeper (slab →
+ * The bloc park (M5): seven boulders graded on Nathan's gym scale, N1 to N7, spread round
+ * the mountain's shelf (up the bouldering wall; Nathan's idea), each near the cliff edge,
+ * its face to the mountain: you climb with the valley behind the boulder. Each grade is taller, steeper (slab →
  * vertical → overhang) and longer (more traverses), and pumps harder (see
  * games/climb/grip). Nathan's own story rides on each: he climbs N4s, sent his first N5 on
  * 2026-09-28, and N6–N7 are his next projects. Pure (no three.js).
@@ -25,8 +28,9 @@ export type Grade = {
 };
 
 const DEG = Math.PI / 180;
-const PARK_CENTER: Vec3 = [-19.5, 0, -24];
-const PARK_RADIUS = 11;
+/** Boulders are this deep; they stand this far in from the shelf's cliff edge (to their back). */
+const DEPTH = 3.2;
+const EDGE_MARGIN = 1.3;
 
 /** A problem's moves from the start holds: Up, or sideways (Left/Right) at the same height. */
 type Move = "U" | "L" | "R";
@@ -87,15 +91,28 @@ const NATHAN = {
 export const GRADES: Grade[] = SPECS.map((s, i) => ({ name: `N${i + 1}`, color: s.color, grip: s.grip, jugEvery: s.jugEvery, nathan: NATHAN[s.status] }));
 
 /**
- * The boulders, evenly round the park's center (an arc on its east side is left open,
- * toward the trail), each face turned to the center.
+ * The boulders round the shelf (mountain.ts BLOC_THETAS_DEG: N1–N5 east of the arena, N6–N7
+ * west), each backed up to the cliff edge, its face turned to the mountain's foot.
  */
 export const BLOC_PARK: (Boulder & { grade: Grade })[] = SPECS.map((s, i) => {
-  // From the south-east round the west to the north-east: the east side, toward the trail, stays open.
-  const a = (135 + (i / (SPECS.length - 1)) * 270) * DEG;
-  const center: Vec3 = [PARK_CENTER[0] + Math.sin(a) * PARK_RADIUS, 0, PARK_CENTER[2] + Math.cos(a) * PARK_RADIUS];
-  // Face (+Z local) toward the park's center: yaw so (sin yaw, cos yaw) points inward.
-  const yaw = Math.atan2(PARK_CENTER[0] - center[0], PARK_CENTER[2] - center[2]);
+  const theta = BLOC_THETAS_DEG[i]! * DEG;
+  const foot = surfacePoint(theta, SHELF_Y + 1e-6);
+  // Start backed to the edge, then pull in until its back really is on the shelf: the face
+  // turns to the (leaning) mountain, so the back doesn't point straight out, and the shelf
+  // narrows fast in places.
+  const width = shelfWidth(theta);
+  let across = (width - DEPTH / 2 - EDGE_MARGIN) / width;
+  let center = shelfPoint(theta, across);
+  let yaw = 0;
+  for (let k = 0; k < 8; k++) {
+    // Face (+Z local) toward the foot: yaw so (sin yaw, cos yaw) points at it.
+    yaw = Math.atan2(foot[0] - center[0], foot[2] - center[2]);
+    const back = [center[0] - Math.sin(yaw) * (DEPTH / 2), center[2] - Math.cos(yaw) * (DEPTH / 2)] as const;
+    const overshoot = shelfOvershoot(back[0], back[1]) + EDGE_MARGIN;
+    if (overshoot <= 0) break;
+    across -= overshoot / width;
+    center = shelfPoint(theta, across);
+  }
   const grade = GRADES[i]!;
   const route = problemRoute(s.moves);
   const xs = route.holds.map((h) => h.x);
@@ -111,7 +128,7 @@ export const BLOC_PARK: (Boulder & { grade: Grade })[] = SPECS.map((s, i) => {
     yaw,
     lean: s.lean * DEG,
     width: Math.max(3.6, maxX - minX + 2),
-    depth: 4,
+    depth: DEPTH,
     height: top + 0.2,
     startX: 0,
     segments: [],
@@ -120,5 +137,10 @@ export const BLOC_PARK: (Boulder & { grade: Grade })[] = SPECS.map((s, i) => {
   };
 });
 
-export const BLOC_PARK_CENTER = PARK_CENTER;
-export const BLOC_PARK_RADIUS = PARK_RADIUS;
+/** How far a ground point lies past the shelf's cliff edge (negative: that far inside it). */
+function shelfOvershoot(x: number, z: number): number {
+  const theta = Math.atan2(-(x - VALLEY_CENTER[0]), z - VALLEY_CENTER[2]);
+  const foot = surfacePoint(theta, SHELF_Y + 1e-6);
+  const edge = Math.hypot(foot[0] - VALLEY_CENTER[0], foot[2] - VALLEY_CENTER[2]) + shelfWidth(theta);
+  return Math.hypot(x - VALLEY_CENTER[0], z - VALLEY_CENTER[2]) - edge;
+}

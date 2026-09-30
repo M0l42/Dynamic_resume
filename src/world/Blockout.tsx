@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Matrix4, PlaneGeometry, type InstancedMesh } from "three";
+import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Matrix4, PlaneGeometry, type BufferGeometry, type InstancedMesh } from "three";
 import { formatRange } from "../content/format";
 import { useGame } from "../core/store";
 import { GATE_FONT, fitFontSize, gateWidth } from "./fitText";
@@ -93,7 +93,8 @@ function ExhibitSign({ e }: { e: ExhibitSpot }) {
   const dates = e.dates && formatRange(e.dates.start, e.dates.end, lang);
   const boardHeight = signBoardHeight(e);
   return (
-    <DistanceCull radius={SIGN_VISIBLE} position={e.position} rotation-y={e.facing} name={`sign-${e.id}`}>
+    // A sign up on the mountain (the arena's) is only readable up close: it draws within 25 m.
+    <DistanceCull radius={e.position[1] > 2 ? 25 : SIGN_VISIBLE} position={e.position} rotation-y={e.facing} name={`sign-${e.id}`}>
       <mesh position={[0, 0.7, 0]} castShadow>
         <boxGeometry args={[0.12, 1.4, 0.12]} />
         <meshStandardMaterial color="#6B5344" flatShading />
@@ -135,26 +136,37 @@ function ExhibitSign({ e }: { e: ExhibitSpot }) {
 }
 
 /** Plaza signpost: one labeled arm per zone, pointing down its road. */
+const SIGNPOST_ARMS = [
+  { label: { en: "Career", fr: "Parcours" }, yaw: Math.PI, y: 3.0, color: PALETTE.career }, // west
+  { label: { en: "Workshop", fr: "Atelier" }, yaw: 0, y: 2.55, color: PALETTE.workshop }, // east
+  { label: { en: "Hobbies", fr: "Loisirs" }, yaw: Math.PI / 2, y: 2.1, color: PALETTE.hobby }, // north
+];
+const signpostGeometry = (() => {
+  const paint = (g: BufferGeometry, color: string) => {
+    const out = g.index ? g.toNonIndexed() : g;
+    const c = new Color(color);
+    out.deleteAttribute("uv");
+    out.setAttribute("color", new Float32BufferAttribute(Array.from({ length: out.getAttribute("position").count }, () => [c.r, c.g, c.b]).flat(), 3));
+    return out;
+  };
+  return mergeGeometries([
+    paint(new CylinderGeometry(0.1, 0.12, 3.4, 6).translate(0, 1.7, 0), "#6B5344"),
+    ...SIGNPOST_ARMS.map((a) => paint(new BoxGeometry(2, 0.38, 0.08).translate(1.05, 0, 0).rotateY(a.yaw).translate(0, a.y, 0), a.color)),
+  ]);
+})();
+
 function Signpost() {
   const lang = useGame((s) => s.lang);
-  const arms = [
-    { label: { en: "Career", fr: "Parcours" }, yaw: Math.PI, y: 3.0, color: PALETTE.career }, // west
-    { label: { en: "Workshop", fr: "Atelier" }, yaw: 0, y: 2.55, color: PALETTE.workshop }, // east
-    { label: { en: "Hobbies", fr: "Loisirs" }, yaw: Math.PI / 2, y: 2.1, color: PALETTE.hobby }, // north
-  ];
+  const arms = SIGNPOST_ARMS;
   return (
     // In the plaza, just north of the ring road that runs through it.
     <group position={SIGNPOST_POSITION} name="signpost">
-      <mesh position={[0, 1.7, 0]} castShadow>
-        <cylinderGeometry args={[0.1, 0.12, 3.4, 6]} />
-        <meshStandardMaterial color="#6B5344" flatShading />
+      {/* Post and arms in one mesh (spawn looks right at it: draw-call budget, 12A). */}
+      <mesh geometry={signpostGeometry} castShadow>
+        <meshStandardMaterial vertexColors flatShading />
       </mesh>
       {arms.map((a) => (
         <group key={a.label.en} position={[0, a.y, 0]} rotation-y={a.yaw}>
-          <mesh position={[1.05, 0, 0]} castShadow>
-            <boxGeometry args={[2, 0.38, 0.08]} />
-            <meshStandardMaterial color={a.color} flatShading />
-          </mesh>
           {/* Both faces, so the label reads from either side of the plaza. */}
           <Label position={[1.05, 0, 0.05]} fontSize={0.24}>{a.label[lang]}</Label>
           <Label position={[1.05, 0, -0.05]} rotation-y={Math.PI} fontSize={0.24}>{a.label[lang]}</Label>
@@ -255,6 +267,7 @@ export function Blockout() {
           <GauntletToy key={t.id} toy={t} />
         ) : t.display === "shredder" ? (
           <ShredderToy key={t.id} toy={t} />
+
         ) : (
           <ScreenFootage key={t.id} toy={t} />
         ),

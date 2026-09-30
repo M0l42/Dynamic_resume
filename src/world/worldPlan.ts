@@ -1,5 +1,7 @@
 import type { BuildingStyle, Localized, Resume } from "../content/schema";
 import { BOULDERS, boulderRadius } from "./boulders";
+import { VALLEY_CENTER } from "./valley";
+import { shelfPoint } from "./arena";
 import { gateWidth } from "./fitText";
 import { modelSize, townModel, workshopModel, type ModelRef, type TownLook } from "./kits";
 
@@ -127,7 +129,7 @@ export const signBoardHeight = (e: ExhibitSpot) => (e.role ? 1.5 : 0.9);
 /** An exhibit sign as a solid slab: post to board top, as wide as the board. */
 export function signCollider(e: ExhibitSpot): Box {
   const h = SIGN_BOARD.bottom + signBoardHeight(e);
-  return { center: [e.position[0], h / 2, e.position[2]], size: [SIGN_BOARD.width, h, 0.25], yaw: e.facing };
+  return { center: [e.position[0], e.position[1] + h / 2, e.position[2]], size: [SIGN_BOARD.width, h, 0.25], yaw: e.facing };
 }
 /** A town gate's two posts (you can walk between them, under the board). */
 export function gatePostColliders(t: Town): Box[] {
@@ -230,7 +232,7 @@ export type WorldPlan = {
 };
 
 export const PLAZA_RADIUS = 12;
-export const VALLEY_CENTER: Vec3 = [0, 0, -80];
+export { VALLEY_CENTER };
 export const RING = { radius: 80, width: 8 };
 /** Footprint of the mountain (its base tier); the tiers themselves are in mountain.ts. */
 export const MOUNTAIN = { center: VALLEY_CENTER, radius: 43, height: 44 };
@@ -619,9 +621,28 @@ export function worldPlan(resume: Resume): WorldPlan {
 
   // --- Hobbies: signs along the trail toward the mountain ------------------------------
   const trailHalf = TRAIL.width / 2;
-  resume.hobbies.forEach((h, i) => {
-    const side = i % 2 === 0 ? 1 : -1;
+  // Each sign on whichever side of the trail is roomier: clear of the practice boulders and
+  // the trail's totem (alternating when it's even).
+  const trailObstacles: [number, number][] = [...BOULDERS.map((b): [number, number] => [b.center[0], b.center[2]]), TRAIL_TOTEM];
+  resume.hobbies.filter((h) => (h.at ?? "trail") === "arena").forEach((h, i) => {
+    // Up on the shelf's arena, beside its game (the Smash fight): east of the fight pad.
+    const position = shelfPoint(-0.5 - i * 0.12, 0.62);
+    const approach = shelfPoint(-0.42 - i * 0.12, 0.62);
+    exhibits.push({
+      id: h.id,
+      zone: "hobby",
+      kind: "hobby",
+      position,
+      approach,
+      facing: yawOf(approach[0] - position[0], approach[2] - position[2]),
+      radius: SIGN_RADIUS,
+      title: h.name,
+    });
+  });
+  resume.hobbies.filter((h) => (h.at ?? "trail") === "trail").forEach((h, i) => {
     const z = TRAIL.to[1] + 6 + i * 8;
+    const room = (side: number) => Math.min(...trailObstacles.map(([x, oz]) => Math.hypot(side * (trailHalf + 1.2) - x, z - oz)));
+    const side = room(1) >= room(-1) ? 1 : -1;
     exhibits.push({
       id: h.id,
       zone: "hobby",
@@ -638,7 +659,7 @@ export function worldPlan(resume: Resume): WorldPlan {
   const totemAt = (at: Vec3, yaw: number): Box => ({ center: [at[0], TOTEM_SIZE[1] / 2, at[2]], size: TOTEM_SIZE, yaw });
   const totems: Box[] = [
     totemAt([-7, 0, -6], yawOf(7, 6)), // plaza, screen toward spawn
-    totemAt([-3.8, 0, -16], Math.PI / 2), // trail entrance, screen toward the trail
+    totemAt([TRAIL_TOTEM[0], 0, TRAIL_TOTEM[1]], Math.PI / 2), // trail entrance, screen toward the trail
     ...towns.slice(0, -1).map((t) => {
       // Just before the gate, on the road's outside edge, facing oncoming travelers.
       const theta = Math.atan2(-(t.gate.position[0] - VALLEY_CENTER[0]), t.gate.position[2] - VALLEY_CENTER[2]) - 4 / RING.radius;
@@ -814,6 +835,9 @@ export function worldPlan(resume: Resume): WorldPlan {
     worldRadius: WORLD_RADIUS,
   };
 }
+
+/** The totem at the trail's entrance (x, z). */
+const TRAIL_TOTEM: [number, number] = [-3.8, -16];
 
 /** Where the far-side secret hides: the empty north-east back of the valley. */
 const FAR_SIDE_THETA = 220 * DEG;

@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { CLIMB_DIRECTIONS, grab, initClimb, pickInDirection, reachableStates, solveDirections } from "../games/climb/logic";
 import { hang, move } from "../games/climb/grip";
-import { BLOC_PARK, BLOC_PARK_CENTER, BLOC_PARK_RADIUS, GRADES } from "./blocPark";
+import { BLOC_PARK, GRADES } from "./blocPark";
 import { BOULDERS, BOULDER_PITCHES, boulderRadius } from "./boulders";
 import type { Pitch } from "./climbing";
-import { PLAN } from "./plan";
+import { ARENA_SECTOR, SHELF_ROCKS, SHELF_TREES, SHELF_Y, shelfWidth, surfacePoint } from "./mountain";
+import { VALLEY_CENTER } from "./valley";
 import { MOUNTAIN } from "./worldPlan";
+
+/** On the shelf: between the upper mountain's foot and the cliff edge, at that angle. */
+function onShelf(x: number, z: number): boolean {
+  const theta = Math.atan2(-(x - VALLEY_CENTER[0]), z - VALLEY_CENTER[2]);
+  const foot = surfacePoint(theta, SHELF_Y + 1e-6);
+  const inner = Math.hypot(foot[0] - VALLEY_CENTER[0], foot[2] - VALLEY_CENTER[2]);
+  const r = Math.hypot(x - VALLEY_CENTER[0], z - VALLEY_CENTER[2]);
+  return r > inner + 0.5 && r < inner + shelfWidth(theta) - 0.2;
+}
 
 const pitches = BOULDER_PITCHES.filter((p) => p.grade);
 const flat = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!);
@@ -65,13 +75,31 @@ describe("the bloc park (M5)", () => {
     expect(results(0.35, true)).toEqual(Array(7).fill("sent"));
   });
 
-  it("stands west of the trail, clear of it, the mountain, the practice boulders and each other", () => {
+  it("stands round the mountain's shelf: off the arena, backed to the cliff edge, clear of its rocks, trees and each other", () => {
     for (const b of BLOC_PARK) {
-      expect(Math.abs(b.center[0])).toBeGreaterThan(PLAN.trail.width / 2 + 6);
-      expect(flat(b.center, MOUNTAIN.center)).toBeGreaterThan(MOUNTAIN.radius + 3);
-      expect(flat(b.center, BLOC_PARK_CENTER)).toBeCloseTo(BLOC_PARK_RADIUS, 5);
-      for (const o of PLAN.exhibits) expect(flat(b.center, o.position), o.id).toBeGreaterThan(5);
+      const p = pitches.find((q) => q.id === b.id)!;
+      const [dx, dz] = [b.center[0] - MOUNTAIN.center[0], b.center[2] - MOUNTAIN.center[2]];
+      const theta = Math.atan2(-dx, dz);
+      expect(Math.abs(theta), `${b.id} is in the target arena`).toBeGreaterThan(ARENA_SECTOR.halfWidth + 0.1);
+      expect(b.center[1]).toBe(SHELF_Y);
+      // Its back, its start spot and its landing are all on the shelf.
+      const back = [b.center[0] - Math.sin(b.yaw) * (b.depth / 2), 0, b.center[2] - Math.cos(b.yaw) * (b.depth / 2)];
+      for (const [what, pt] of [["back", back], ["start", p.base], ["landing", p.top]] as const)
+        expect(onShelf(pt[0]!, pt[2]!), `${b.id}: its ${what} is off the shelf`).toBe(true);
+      for (const r of SHELF_ROCKS) {
+        const n = r.vertices.length;
+        const c = [r.vertices.reduce((a, v) => a + v[0], 0) / n, 0, r.vertices.reduce((a, v) => a + v[2], 0) / n];
+        expect(flat(b.center, c), `${b.id} vs a shelf ${r.kind}`).toBeGreaterThan(boulderRadius(b) + 1.5);
+      }
+      for (const t of SHELF_TREES) expect(flat(b.center, t.position), `${b.id} vs a shelf tree`).toBeGreaterThan(boulderRadius(b) + t.size);
       for (const c of BOULDERS) if (c !== b) expect(flat(b.center, c.center), c.id).toBeGreaterThan(boulderRadius(b) + boulderRadius(c));
+    }
+  });
+
+  it("jumps you off the top when you send one: you land at its foot, on the shelf", () => {
+    for (const p of pitches) {
+      expect(p.top[1], p.id).toBeLessThan(SHELF_Y + 7);
+      expect(flat(p.top, p.base), p.id).toBeLessThan(7); // beside it, near where you started
     }
   });
 });

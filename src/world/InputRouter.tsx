@@ -57,7 +57,7 @@ export function InputRouter() {
           p &&
           PLAN.toys.find(
             (tb) =>
-              p.y < 4 &&
+              Math.abs(p.y - tb.button[1] - 1) < 2.5 && // at its level (the target pad is up on the shelf)
               Math.hypot(p.x - tb.button[0], p.z - tb.button[2]) < (tb.display === "barrier" ? NEAR_BARRIER : NEAR_TOY) &&
               !(tb.display === "barrier" && game.toys[tb.id]),
           );
@@ -69,7 +69,7 @@ export function InputRouter() {
           let best = Infinity;
           for (const e of PLAN.exhibits) {
             const d = Math.hypot(p.x - e.position[0], p.z - e.position[2]);
-            if (d < e.radius && d < best && p.y < 4) {
+            if (d < e.radius && d < best && Math.abs(p.y - e.position[1] - 1) < 3) {
               best = d;
               nearby = `exhibit:${e.id}`;
             }

@@ -1,5 +1,6 @@
 import { addScaled, cross, dot, flatSurface, makeRoute, norm, sub, type ClimbSurface, type Frame, type Pitch } from "./climbing";
-import { VALLEY_CENTER, type Prop, type Vec3 } from "./worldPlan";
+import { VALLEY_CENTER } from "./valley";
+import type { Prop, Vec3 } from "./worldPlan";
 
 /**
  * The mountain: one continuous rock mass, defined by a single surface function that
@@ -286,6 +287,15 @@ export function shelfWidth(theta: number): number {
 export const ARENA_SECTOR = { center: 0, halfWidth: 0.75 } as const;
 
 /**
+ * Where the bloc park's boulders stand on the shelf (degrees round the mountain, N1 to N7):
+ * east of the arena N1–N5, west of it N6–N7, each in a gap between the shelf's rocks. The
+ * shelf's trees keep clear of them (world/blocPark builds the boulders).
+ */
+export const BLOC_THETAS_DEG = [302, 279, 256, 237, 203, 83, 116] as const;
+const nearBloc = (theta: number, margin: number) =>
+  BLOC_THETAS_DEG.some((d) => Math.abs(Math.atan2(Math.sin(theta - (d * Math.PI) / 180), Math.cos(theta - (d * Math.PI) / 180))) < margin);
+
+/**
  * Rock rising from the shelf, so it isn't a flat ring around a column: spurs running out
  * from the mountain's foot like roots (high against the face, dropping toward the edge),
  * and free-standing pinnacles. Convex hulls: the same points make each mesh and collider.
@@ -362,6 +372,7 @@ export const SHELF_TREES: Prop[] = (() => {
   for (let theta = 0; theta < Math.PI * 2; theta += 0.11) {
     const fromArena = Math.abs(Math.atan2(Math.sin(theta - ARENA_SECTOR.center), Math.cos(theta - ARENA_SECTOR.center)));
     if (fromArena < ARENA_SECTOR.halfWidth + 0.1 || random() < 0.55) continue; // clusters, not a hedge
+    if (nearBloc(theta, 0.16)) continue; // the bloc park's boulders
     const width = shelfWidth(theta);
     if (width < 6) continue;
     const foot = surfacePoint(theta, SHELF_Y + 1e-6);
