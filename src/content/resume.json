@@ -604,8 +604,8 @@
         "fr": "Bras robotique contrôlé par la pensée"
       },
       "fact": {
-        "en": "High school project at Lycée Jean Perrin: a robotic arm whose hand opens and closes from brainwaves read by a NeuroSky MindWave headset.",
-        "fr": "Projet de lycée à Jean Perrin : un bras robotique dont la main s'ouvre et se ferme grâce aux ondes cérébrales lues par un casque NeuroSky MindWave."
+        "en": "My engineering science project at Lycée Jean Perrin (2013): a robotic hand that closes as you concentrate. An Arduino reads a NeuroSky MindWave headset byte by byte (its SDK didn't support Arduino), turns attention into levels shown on five LEDs, and drives the servos faster the more you focus. An eye blink, picked out of the raw signal, works as a button.",
+        "fr": "Mon projet de sciences de l'ingénieur au lycée Jean Perrin (2013) : une main robotique qui se ferme quand on se concentre. Un Arduino lit un casque NeuroSky MindWave octet par octet (son kit de développement ne supportait pas Arduino), transforme l'attention en paliers affichés sur cinq DEL, et fait tourner les servomoteurs d'autant plus vite qu'on se concentre. Un clignement des yeux, isolé du signal brut, sert de bouton."
       },
       "near": "marseille"
     },

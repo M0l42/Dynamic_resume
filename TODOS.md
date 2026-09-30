@@ -1,5 +1,16 @@
 # TODOS
 
+## M5 facts from Nathan (2026-09-30)
+
+- **Climbing:** his gym grades blocks N1 to N7 (maybe up to N9/N10). He climbs N4s and sent his first N5 on Monday 2026-09-28. The mountain's routes can use that scale:
+  - N1–N4 as the warm-ups
+  - an N5 marked as his latest send
+  - N6/N7 as his next projects (the score to beat is his own)
+- **Smash:** main Inkling, second Sonic (like the agent). The summit target challenge can be Inkling-flavored, e.g. ink the targets. Unbranded: text labels only, no Nintendo art.
+- **LoL:** mid laner (ADC second). Mains: Ekko, Heimerdinger, Tristana (a bit of Malzahar); on mobile, Mel and Ryze. If one has to be picked: Ekko or Heimer. Challenge ideas, unbranded like Smash:
+  - Ekko: dodge skillshots with a one-time rewind
+  - Heimer: place turrets to hold a lane
+
 ## Gym (new building + mini-game)
 
 - **What:** A gym the visitor can walk into and work out in, as a new mini-game.
@@ -26,10 +37,20 @@
 - **Cons:** The movement controller (ecctrl) is the riskiest code in the project (M0 was built around it). Each move needs its own "can I vault this?" check from the plan's boxes, and e2e tests like the climbing ones.
 - **Milestone:** M5, next to climbing on the mountain. The course could sit on the trail or in a town square.
 
-## Mindhand project ("like infinity gloves", 2026-09-30)
+## Mindhand: the mind-controlled robotic hand (2026-09-30)
 
-- **What:** A workshop exhibit for Nathan's glove project.
-- **Depends on / blocked by:** details from Nathan: what it did, what hardware, and any photo or video. It would join the Arduino shredder in M4 (hardware builds).
+- **What it is:** the existing `mind-controlled-arm` secret. Nathan's bac SI project (2013): a white robotic hand on a wooden base. An Arduino reads a NeuroSky MindWave headset byte by byte (the SDK didn't support Arduino).
+  - Attention (0–100) is read in thresholds (30/40/50/60/70) that light 5 LEDs (green → yellow → red) and close the hand in steps.
+  - The servos run faster the more you focus (5–16 ms per step, `millis()` instead of `delay()`).
+  - An eye blink, filtered out of the raw signal with a running average, acts as a button (stop, hold, one finger).
+  - The fact text is updated. The source is in `~/Downloads/Projet SI…` (presentation, dossier, `.ino` files, photos); none of it is copied into the repo.
+- **Next:** give the secret a model (the hand on its base, the headset, the LED strip) and a small mini-game:
+  - hold a key to "concentrate": a noisy attention meter climbs, LEDs light at each threshold, and the hand closes step by step
+  - tap to "blink" and freeze it
+  - goal: close the hand fully before the attention drops
+  - rules in `games/mindhand/logic.ts`
+- **Photo:** the two photos of the hand on its base (no people in them) could go in its panel, after a check.
+- **Milestone:** M4 (hardware builds, with the Arduino shredder).
 
 ## Fast-food restaurant: Big Mac vs Whopper (2026-09-30)
 
@@ -68,7 +89,16 @@
   - a double-decker bus
   - a pub-style hanging sign
   - maybe a drizzle cloud that follows you for a few seconds
-- **Open question:** decor only, or also an exhibit (a sign with a line of text, e.g. "Lived in England at 19, where my English got fluent")? If an exhibit, Nathan picks the wording.
+- **Where Nathan lived (2026-09-30):** Teesside and County Durham: Hartlepool, Peterlee, Middlesbrough. His favorite food there: the chicken parmo. A "Teesside corner" could have:
+  - a finger signpost to Hartlepool, Peterlee and Middlesbrough
+  - a small Transporter Bridge (Middlesbrough's landmark), maybe spanning a stream or a footpath
+  - the Apollo Pavilion (Peterlee's concrete sculpture)
+  - a nod to Hartlepool's marina and its old tall ship
+  - a takeaway with a "Chicken Parmo" board
+  - a row of terraced brick houses
+- **Easter egg from his photos:** a mannequin with a pink wig on a bench, holding a phone and a can, a takeaway box beside it. Only the mannequin and the parmo box: no book, no badge.
+- **Photos:** Nathan shared two (the bench, his first flat). Both show missionary items (a Book of Mormon, a name badge, "Area Book" binders), so they are design references only and never go in the repo. The flat's red/grey/white striped wall with a Union Jack could inspire an interior or a wall texture.
+- **Open question:** decor only, or also an exhibit (a sign with a line of text)? If an exhibit, Nathan picks the wording.
 - **Milestone:** M6 for decor, or with the high school/early-life entries if it becomes an exhibit.
 
 ## High school entry + hidden easter eggs
