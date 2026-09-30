@@ -44,11 +44,13 @@
   - The servos run faster the more you focus (5–16 ms per step, `millis()` instead of `delay()`).
   - An eye blink, filtered out of the raw signal with a running average, acts as a button (stop, hold, one finger).
   - The fact text is updated. The source is in `~/Downloads/Projet SI…` (presentation, dossier, `.ino` files, photos); none of it is copied into the repo.
-- **Next:** give the secret a model (the hand on its base, the headset, the LED strip) and a small mini-game:
-  - hold a key to "concentrate": a noisy attention meter climbs, LEDs light at each threshold, and the hand closes step by step
-  - tap to "blink" and freeze it
-  - goal: close the hand fully before the attention drops
-  - rules in `games/mindhand/logic.ts`
+- **Nathan's take (2026-09-30):** he sees it as a power gauntlet, Thanos-style, even if that's not what it did. The 5 LEDs become 5 stones.
+- **Next:** give the secret a model (the hand on its base, the headset) and make it a gauntlet you put on:
+  - **Charge:** hold a key to concentrate. A noisy attention meter (like the real headset) climbs, and each threshold (30/40/50/60/70) lights the next stone. A tap ("blink") locks the current level.
+  - **Snap:** with all five lit, one snap. In a barrier fight, half the herd turns to dust (the counter to a 40-barrier herd, and a reason to find both secrets). Otherwise, half the loose props dust away for a few seconds, then drift back.
+  - **Keep it:** you keep wearing it as a glowing glove; the snap recharges slowly.
+  - **Unbranded:** no Marvel names or art on screen ("the gauntlet", five colored stones, "snap"). The fact text can tell Nathan's own comparison.
+  - Rules in `games/gauntlet/logic.ts`; the snap talks to the barrier fight through a small event.
 - **Photo:** the two photos of the hand on its base (no people in them) could go in its panel, after a check.
 - **Milestone:** M4 (hardware builds, with the Arduino shredder).
 
