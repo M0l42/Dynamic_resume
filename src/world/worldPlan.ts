@@ -44,7 +44,7 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder"
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "vote";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "vote" | "gym";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
@@ -631,6 +631,8 @@ export function worldPlan(resume: Resume): WorldPlan {
   toys.push(...voteSpots);
   // --- Dodge the skillshots (LoL): the rift in the meadow west of the trail -------------
   toys.push({ id: "rift", display: "rift", button: RIFT_CENTER });
+  // --- The gym: a bench under the open sky, between the rift and spawn -----------------
+  toys.push({ id: "gym", display: "gym", button: GYM_SPOT });
 
   // --- The Smash fight: its pad on the mountain shelf's arena ---------------------------
   toys.push({ id: "smash-fight", display: "smash", button: FIGHT_PAD });
@@ -748,6 +750,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     ...toys.filter((t) => t.display === "barrier").map((t) => ({ at: t.button, r: BARRIER_ARENA })),
     ...toys.filter((t) => t.display === "gauntlet").map((t) => ({ at: t.button, r: 2.5 })),
     { at: RIFT_CENTER, r: 12 }, // the rift: open ground to dodge on
+    { at: GYM_SPOT, r: 4 },
   ];
   for (const secret of resume.secrets ?? []) {
     const town = towns.find((t) => t.id === secret.near);
@@ -859,6 +862,9 @@ export const MARATHON_CHECKPOINTS: Vec3[] = Array.from({ length: 8 }, (_, k) => 
 
 /** Dodge the skillshots: the rift's middle (its start pad), in the meadow west of the trail. */
 export const RIFT_CENTER: Vec3 = [-21, 0, -24];
+
+/** The gym's bench (its E spot is the bench itself). */
+export const GYM_SPOT: Vec3 = [-21, 0, -8];
 
 /** The totem at the trail's entrance (x, z). */
 const TRAIL_TOTEM: [number, number] = [-3.8, -16];

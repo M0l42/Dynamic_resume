@@ -171,3 +171,8 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
   .gauntlet-stone.charged { animation: none; }
   .snap-flash { animation-duration: 1ms; }
 }
+
+/* The gym's meter: press when the cursor is in the green. */
+.gym-meter { position: relative; height: 14px; margin: 6px 0; border-radius: 7px; background: rgb(255 255 255 / 0.15); overflow: hidden; }
+.gym-zone { position: absolute; top: 0; bottom: 0; background: #4cc46a; }
+.gym-cursor { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #fff; border-radius: 2px; }

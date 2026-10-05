@@ -287,3 +287,23 @@ test("the burger joint's vote: Big Mac or Whopper, and your pick is remembered (
   await expect(page.locator(".prompt", { hasText: "✓ Your pick: Whopper" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("burger-vote"))).toBe("Whopper");
 });
+
+test("the gym: E starts a set, F on the beat lifts reps, three misses end it (M5)", async ({ page }) => {
+  await openWorld(page);
+  const spot = (await page.evaluate(() => window.__game.toyButton("gym")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x + 1.2, y + 1.5, z), spot);
+  await expect.poll(() => nearby(page)).toBe("toy:gym");
+  await expect(page.locator(".prompt", { hasText: "Bench press" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("gym") as unknown as { phase: number; reps: number; fails: number });
+  await expect.poll(async () => (await state()).phase).toBe(1);
+  await expect(page.locator(".gym-meter")).toBeVisible();
+  // Mash F: some presses land in the green, most don't; three misses end the set.
+  for (let i = 0; i < 12 && (await state()).phase === 1; i++) {
+    await page.keyboard.press("KeyF");
+    await page.waitForTimeout(600);
+  }
+  await expect.poll(async () => (await state()).phase).toBe(2);
+  expect((await state()).fails).toBe(3);
+  await expect(page.locator(".fight-hint", { hasText: "Set over" })).toBeVisible();
+});

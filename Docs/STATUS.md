@@ -10,7 +10,7 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 - Unit tests: `npx vitest run` (never with `--root /`: it crashed the machine).
 - E2E: build first, `BASE_PATH=/Dynamic_resume/ npm run build`, then `E2E_GPU=1 npx playwright test`
   (GPU) or `npx playwright test` (software WebGL, slow; the first test of a run can flake on a cold start).
-- Checks before a commit: `npx tsc -b`, `npm run lint`, `npm run check:privacy`, `npx size-limit`.
+- Checks before a commit: `npm run typecheck` (there is no linter), `npm run check:privacy`, `npm run size`.
 - Draw-call budget: ≤150 at spawn and the busy stretches (`e2e/world.spec.ts`). Spawn sits near it:
   merge new meshes, instance repeats, use `NearOnly` / `DistanceCull` for things far from spawn.
 - Game rules live in pure `src/games/<name>/logic.ts` (no three/react; `games/purity.test.ts`

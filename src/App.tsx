@@ -30,6 +30,7 @@ import { GauntletHud } from "./ui/GauntletHud";
 import { SmashHud } from "./ui/SmashHud";
 import { MarathonHud } from "./ui/MarathonHud";
 import { RiftHud } from "./ui/RiftHud";
+import { GymHud } from "./ui/GymHud";
 import { TouchControls } from "./ui/TouchControls";
 import { STRINGS } from "./ui/strings";
 import { useQuality } from "./core/quality";
@@ -99,6 +100,7 @@ export function App() {
       <SmashHud />
       <MarathonHud />
       <RiftHud />
+      <GymHud />
       <TouchControls />
       <ExhibitHost />
       <ContextLostCard />
