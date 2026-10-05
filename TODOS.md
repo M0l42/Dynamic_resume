@@ -1,5 +1,10 @@
 # TODOS
 
+## M6 so far (2026-10-06; check by playing)
+
+- **Sound:** core/sfx.ts synthesizes every effect (no audio files); unlocked on the first key/tap; the HUD's 🔊 button mutes (remembered). Games call `playEvents(events, map)` after their step. Music isn't done.
+- **Corners:** world/corners.ts places the pieces (big first, searching out from an anchor, clear of signs, paths and each other) and adds their colliders; world/Corners.tsx draws each corner as one merged mesh plus one text mesh (a canvas atlas: the finger signpost's three towns, CHICKEN PARMO, TELEPHONE). The Teesside corner landed beside the OpenClassrooms town's signs: move its anchor if it reads as cluttered. Bunting and the sari-sari store window aren't done.
+
 ## M5 wrap-up (done 2026-10-06; tune all of these by playing)
 
 - **Bloc park fix:** shelf routes now start at the shelf's height (they were 8 m down, inside the mountain). The Smash hobby sign and Nathan's grade notes on the boulders are gone (not every game needs an explanation).

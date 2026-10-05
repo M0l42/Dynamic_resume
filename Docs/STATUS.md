@@ -33,6 +33,11 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 - M5 done (2026-10-06): the bloc park, the Smash fight, the marathon, dodge the skillshots (Ekko),
   the burger vote, the gym (bench press), the parkour course. Details and what's left of each:
   the "M5 wrap-up" section of TODOS.md. None of the numbers have been tuned by playing yet.
-- M6 (art and feel): lighting/post, sound, the loading intro, a real avatar (arms holding
-  props are placeholders), Philippines and Teesside set dressing.
+- M6 started (2026-10-06): sound effects (core/sfx.ts, a WebAudio synth, no files) with the
+  HUD mute button and countdown beeps; the Philippine corner (by the CaZa buildings) and the
+  Teesside corner (west of the ring, with the pink-wig mannequin), laid out by world/corners.ts.
+- M6 left: lighting/post, music, the loading intro / flyover, a real avatar (arms holding props
+  are placeholders), the diner look of the burger joint, Heimer's turrets, the gym's plank and
+  treadmill, the parkour moves (vault, ledge, wall jump: they touch ecctrl).
+- Not run since the Smash fight: the software-WebGL e2e suite (`npx playwright test`); GPU runs pass (49).
 - Content still TODO in resume.json: the Sonic agent's text and stack (3 placeholders).
