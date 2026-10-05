@@ -44,7 +44,7 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder"
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
@@ -619,6 +619,9 @@ export function worldPlan(resume: Resume): WorldPlan {
     return [{ id: b.exhibitId, display: kind, button: offsetBy(b.box.center, b.box.yaw, x, z, 0), building: b, ...(b.video ? { video: b.video } : {}) }];
   });
 
+  // --- The marathon: its start pad by spawn, on the ring road's outer edge ------------
+  toys.push({ id: "marathon", display: "marathon", button: MARATHON_START });
+
   // --- The Smash fight: its pad on the mountain shelf's arena ---------------------------
   toys.push({ id: "smash-fight", display: "smash", button: FIGHT_PAD });
 
@@ -838,6 +841,10 @@ export function worldPlan(resume: Resume): WorldPlan {
     worldRadius: WORLD_RADIUS,
   };
 }
+
+/** The marathon: its start pad (just past spawn, off the road), and its 8 checkpoints round the ring (the last: the finish). */
+export const MARATHON_START: Vec3 = ringPoint(0.04, RING.radius + RING.width / 2 + 2.5);
+export const MARATHON_CHECKPOINTS: Vec3[] = Array.from({ length: 8 }, (_, k) => ringPoint(((k + 1) / 8) * Math.PI * 2 - 0.0001, RING.radius + RING.width / 2 + 1));
 
 /** The totem at the trail's entrance (x, z). */
 const TRAIL_TOTEM: [number, number] = [-3.8, -16];

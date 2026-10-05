@@ -241,3 +241,22 @@ test("the Smash fight: 3-2-1 GO, jab and smash Inkling's % up, and falling off c
   await page.evaluate(([x, , z]) => window.__game.teleport(x, 2, z + 30), pad);
   await expect.poll(async () => (await state()).youStocks, { timeout: 10_000 }).toBe(2);
 });
+
+test("the marathon: one lap through the checkpoints in order, timed against Sonic (M5)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openWorld(page);
+  const pad = (await page.evaluate(() => window.__game.toyButton("marathon")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  await expect.poll(() => nearby(page)).toBe("toy:marathon");
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("marathon"));
+  await expect.poll(async () => (await state()).phase, { timeout: 15_000 }).toBe(2);
+  // Hop round the ring, checkpoint to checkpoint (the e2e can't run 500 m in time).
+  for (let k = 1; k <= 8; k++) {
+    const theta = (k / 8) * Math.PI * 2 - 0.02;
+    await page.evaluate(([x, z]) => window.__game.teleport(x, 1.5, z), [-80 * Math.sin(theta), -80 + 80 * Math.cos(theta)] as [number, number]);
+    await expect.poll(async () => (await state()).next, { timeout: 10_000 }).toBe(k);
+  }
+  await expect.poll(async () => (await state()).phase).toBe(3);
+  await expect(page.locator(".fight-hint", { hasText: "You beat Sonic!" })).toBeVisible();
+});

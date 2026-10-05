@@ -28,6 +28,7 @@ import { Prompts } from "./ui/Prompts";
 import { FightHud } from "./ui/FightHud";
 import { GauntletHud } from "./ui/GauntletHud";
 import { SmashHud } from "./ui/SmashHud";
+import { MarathonHud } from "./ui/MarathonHud";
 import { TouchControls } from "./ui/TouchControls";
 import { STRINGS } from "./ui/strings";
 import { useQuality } from "./core/quality";
@@ -95,6 +96,7 @@ export function App() {
       <FightHud />
       <GauntletHud />
       <SmashHud />
+      <MarathonHud />
       <TouchControls />
       <ExhibitHost />
       <ContextLostCard />

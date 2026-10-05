@@ -84,7 +84,7 @@ const padMaterial = new MeshStandardMaterial({ color: "#2B303A", flatShading: tr
 export function SmashToy({ toy }: { toy: Toy }) {
   const on = useGame((s) => Boolean(s.toys[toy.id]));
   return (
-    <NearOnly at={ARENA_MIDDLE} radius={70}>
+    <NearOnly at={ARENA_MIDDLE} radius={40}>
       <mesh material={padMaterial} position={[toy.button[0], toy.button[1] + 0.08, toy.button[2]]} receiveShadow>
         <cylinderGeometry args={[1.1, 1.2, 0.16, 16]} />
       </mesh>

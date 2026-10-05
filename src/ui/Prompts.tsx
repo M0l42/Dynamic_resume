@@ -51,9 +51,12 @@ export function Prompts() {
     const gauntlet = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "gauntlet");
     const machine = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "shredder");
     const smashPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "smash");
+    const marathonPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "marathon");
     const label =
       toyId
-        ? smashPad
+        ? marathonPad
+          ? t.runMarathon
+          : smashPad
           ? t.fightInkling
           : machine
           ? shredder?.phase === "full"
