@@ -19,6 +19,7 @@ import { SmashToy } from "../games/smash/view";
 import { MarathonToy } from "../games/marathon/view";
 import { RiftToy } from "../games/rift/view";
 import { VoteToy } from "../games/vote/view";
+import { Corners } from "./Corners";
 import { GymToy } from "../games/gym/view";
 import { ParkourToy } from "../games/parkour/view";
 import { Decor } from "./Decor";
@@ -261,6 +262,7 @@ export function Blockout() {
           <ExhibitSign key={e.id} e={e} />
         ))}
       <Decor />
+      <Corners />
       <Totems totems={PLAN.totems} />
       {PLAN.toys.map((t) =>
         t.display === "life" ? (
