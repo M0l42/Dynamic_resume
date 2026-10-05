@@ -18,6 +18,7 @@ export type FightHud = {
   result: "won" | "lost" | "gave-up" | null;
 };
 
+export type ParkourHud = { phase: "idle" | "running" | "done" | "fell"; t: number; time: number | null; best: number | null; improved: boolean };
 export type GymHud = { phase: "idle" | "lifting" | "done"; reps: number; fails: number; cursor: number; zone: number; kg: number; best: number | null; improved: boolean };
 export type RiftHud = { phase: "idle" | "countdown" | "running" | "over"; t: number; hp: number; rewindIn: number; best: number | null; improved: boolean };
 export type MarathonHud = { phase: "idle" | "countdown" | "running" | "done" | "dq"; t: number; next: number; total: number; time: number | null; best: number | null; improved: boolean };
@@ -64,6 +65,9 @@ type GameState = {
   /** What just happened on a graded boulder (the bloc park): sent (time, best) or fell. Fades on its own. */
   climbNote: ClimbNote | null;
   setClimbNote: (note: ClimbNote | null) => void;
+  /** The parkour course's HUD (games/parkour): the clock, your best. */
+  parkour: ParkourHud | null;
+  setParkour: (p: ParkourHud | null) => void;
   /** The gym's HUD (games/gym): the meter, kg, reps, fails, your best. */
   gym: GymHud | null;
   setGym: (g: GymHud | null) => void;
@@ -146,6 +150,8 @@ export const useGame = create<GameState>((set, get) => ({
   marathon: null,
   rift: null,
   gym: null,
+  parkour: null,
+  setParkour: (parkour) => set({ parkour }),
   setGym: (gym) => set({ gym }),
   vote: (() => {
     try {

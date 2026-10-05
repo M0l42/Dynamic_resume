@@ -20,6 +20,7 @@ import { MarathonToy } from "../games/marathon/view";
 import { RiftToy } from "../games/rift/view";
 import { VoteToy } from "../games/vote/view";
 import { GymToy } from "../games/gym/view";
+import { ParkourToy } from "../games/parkour/view";
 import { Decor } from "./Decor";
 import { DistanceCull } from "./DistanceCull";
 
@@ -282,6 +283,8 @@ export function Blockout() {
           <VoteToy key={t.id} toy={t} />
         ) : t.display === "gym" ? (
           <GymToy key={t.id} toy={t} />
+        ) : t.display === "parkour" ? (
+          <ParkourToy key={t.id} toy={t} />
 
         ) : (
           <ScreenFootage key={t.id} toy={t} />

@@ -307,3 +307,30 @@ test("the gym: E starts a set, F on the beat lifts reps, three misses end it (M5
   expect((await state()).fails).toBe(3);
   await expect(page.locator(".fight-hint", { hasText: "Set over" })).toBeVisible();
 });
+
+test("the parkour course: E starts the clock, the crates hold you, the finish stops it, the ground is a fall (M5)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openWorld(page);
+  const pad = (await page.evaluate(() => window.__game.toyButton("parkour")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  await expect.poll(() => nearby(page)).toBe("toy:parkour");
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("parkour") as unknown as { phase: number });
+  await expect.poll(async () => (await state()).phase).toBe(1);
+  // Dropped onto the top crate (beside the beam), you stand on it: the course is solid.
+  const along = (s: number, side = 0): [number, number] => [pad[0] + (s + 1.5) * dir[0] - side * dir[1], pad[2] + (s + 1.5) * dir[1] + side * dir[0]];
+  const dir = await page.evaluate(() => window.__game.parkourDir());
+  await page.evaluate(([x, z]) => window.__game.teleport(x, 3, z), along(13.1));
+  await page.waitForTimeout(1500);
+  expect((await page.evaluate(() => window.__game.focus()))[1]).toBeGreaterThan(2);
+  expect((await state()).phase).toBe(1);
+  await page.evaluate(([x, z]) => window.__game.teleport(x, 2.5, z), along(19));
+  await expect.poll(async () => (await state()).phase).toBe(2);
+  await expect(page.locator(".fight-hint", { hasText: "Course done in" })).toBeVisible();
+  // Again, and step off onto the grass: a fall.
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => (await state()).phase).toBe(1);
+  await page.evaluate(([x, z]) => window.__game.teleport(x, 1.5, z), along(6, 2.5));
+  await expect.poll(async () => (await state()).phase).toBe(3);
+});

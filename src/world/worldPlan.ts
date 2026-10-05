@@ -1,4 +1,5 @@
 import type { BuildingStyle, Localized, Resume } from "../content/schema";
+import { COURSE as PARKOUR_COURSE } from "../games/parkour/logic";
 import { BOULDERS, boulderRadius } from "./boulders";
 import { VALLEY_CENTER } from "./valley";
 import { FIGHT_PAD, shelfPoint } from "./arena";
@@ -44,7 +45,7 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder"
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "vote" | "gym";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "vote" | "gym" | "parkour";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
@@ -633,6 +634,9 @@ export function worldPlan(resume: Resume): WorldPlan {
   toys.push({ id: "rift", display: "rift", button: RIFT_CENTER });
   // --- The gym: a bench under the open sky, between the rift and spawn -----------------
   toys.push({ id: "gym", display: "gym", button: GYM_SPOT });
+  // --- The parkour course: behind the mountain, its pieces solid --------------------
+  toys.push({ id: "parkour", display: "parkour", button: parkourPoint(-1.5) });
+  colliders.push(...PARKOUR_BOXES);
 
   // --- The Smash fight: its pad on the mountain shelf's arena ---------------------------
   toys.push({ id: "smash-fight", display: "smash", button: FIGHT_PAD });
@@ -751,6 +755,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     ...toys.filter((t) => t.display === "gauntlet").map((t) => ({ at: t.button, r: 2.5 })),
     { at: RIFT_CENTER, r: 12 }, // the rift: open ground to dodge on
     { at: GYM_SPOT, r: 4 },
+    ...Array.from({ length: 9 }, (_, k) => ({ at: parkourPoint(-2 + k * 3), r: 2.5 })),
   ];
   for (const secret of resume.secrets ?? []) {
     const town = towns.find((t) => t.id === secret.near);
@@ -862,6 +867,23 @@ export const MARATHON_CHECKPOINTS: Vec3[] = Array.from({ length: 8 }, (_, k) => 
 
 /** Dodge the skillshots: the rift's middle (its start pad), in the meadow west of the trail. */
 export const RIFT_CENTER: Vec3 = [-21, 0, -24];
+
+/** The parkour course: a straight line behind the mountain (games/parkour's `s` runs along it). */
+export const PARKOUR_FROM: Vec3 = ringPoint((147 * Math.PI) / 180, 53);
+const PARKOUR_END = ringPoint((167 * Math.PI) / 180, 53);
+const PARKOUR_LEN = Math.hypot(PARKOUR_END[0] - PARKOUR_FROM[0], PARKOUR_END[2] - PARKOUR_FROM[2]);
+/** Unit vectors: along the course, and across it (to its left). */
+export const PARKOUR_DIR: [number, number] = [(PARKOUR_END[0] - PARKOUR_FROM[0]) / PARKOUR_LEN, (PARKOUR_END[2] - PARKOUR_FROM[2]) / PARKOUR_LEN];
+export const parkourPoint = (s: number, side = 0): Vec3 => [PARKOUR_FROM[0] + PARKOUR_DIR[0] * s - PARKOUR_DIR[1] * side, 0, PARKOUR_FROM[2] + PARKOUR_DIR[1] * s + PARKOUR_DIR[0] * side];
+/** A world point on the course's frame: [s, side]. */
+export const parkourFrame = (x: number, z: number): [number, number] => {
+  const [dx, dz] = [x - PARKOUR_FROM[0], z - PARKOUR_FROM[2]];
+  return [dx * PARKOUR_DIR[0] + dz * PARKOUR_DIR[1], -dx * PARKOUR_DIR[1] + dz * PARKOUR_DIR[0]];
+};
+export const PARKOUR_BOXES: Box[] = PARKOUR_COURSE.map((p) => {
+  const c = parkourPoint((p.s0 + p.s1) / 2);
+  return { center: [c[0], p.top / 2, c[2]], size: [p.width, p.top, p.s1 - p.s0], yaw: Math.atan2(PARKOUR_DIR[0], PARKOUR_DIR[1]) };
+});
 
 /** The gym's bench (its E spot is the bench itself). */
 export const GYM_SPOT: Vec3 = [-21, 0, -8];

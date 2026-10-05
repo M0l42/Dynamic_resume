@@ -29,6 +29,7 @@ export type GameApi = {
   toyButton: (id: string) => Vec3 | null;
   setWalkYaw: (yaw: number) => void;
   walkerSpeed: () => number | null;
+  parkourDir: () => [number, number];
   shadowCenter: () => Vec3;
   carUp: () => number | null;
 };

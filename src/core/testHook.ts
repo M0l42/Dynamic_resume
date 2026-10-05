@@ -6,6 +6,7 @@ import { CAR_PARK } from "../world/layout";
 import { pitchById } from "../world/pitches";
 import { versionCheck } from "../ui/UpdateToast";
 import { PLAN, exhibitById } from "../world/plan";
+import { PARKOUR_DIR } from "../world/worldPlan";
 
 /**
  * ?test=1 exposes a tiny API so Playwright can assert on game state instead of pixels,
@@ -65,6 +66,8 @@ export function installTestHook() {
         return v ? Math.hypot(v.x, v.z) : null;
       },
       shadowCenter: () => bodies.shadowCenter.toArray(),
+      /** The parkour course's direction (x, z unit vector), to teleport along it. */
+      parkourDir: () => PARKOUR_DIR,
       carUp: () => bodies.car?.bodyYAxis.y ?? null,
       bodies,
     },
