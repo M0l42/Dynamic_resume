@@ -52,9 +52,12 @@ export function Prompts() {
     const machine = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "shredder");
     const smashPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "smash");
     const marathonPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "marathon");
+    const riftPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "rift");
     const label =
       toyId
-        ? marathonPad
+        ? riftPad
+          ? t.dodgeSkillshots
+          : marathonPad
           ? t.runMarathon
           : smashPad
           ? t.fightInkling

@@ -260,3 +260,19 @@ test("the marathon: one lap through the checkpoints in order, timed against Soni
   await expect.poll(async () => (await state()).phase).toBe(3);
   await expect(page.locator(".fight-hint", { hasText: "You beat Sonic!" })).toBeVisible();
 });
+
+test("dodge the skillshots: they come, they hit if you stand still, and Ekko's R rewinds you (M5)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openWorld(page);
+  const pad = (await page.evaluate(() => window.__game.toyButton("rift")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  await expect.poll(() => nearby(page)).toBe("toy:rift");
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("rift") as unknown as { phase: number; hp: number; rewindIn: number });
+  await expect.poll(async () => (await state()).phase, { timeout: 15_000 }).toBe(2);
+  await expect.poll(async () => (await state()).hp, { timeout: 30_000 }).toBeLessThan(3);
+  await page.keyboard.press("KeyR");
+  await expect.poll(async () => (await state()).rewindIn).toBeGreaterThan(0);
+  await expect.poll(async () => (await state()).phase, { timeout: 60_000 }).toBe(3);
+  await expect(page.locator(".fight-hint", { hasText: "You lasted" })).toBeVisible();
+});

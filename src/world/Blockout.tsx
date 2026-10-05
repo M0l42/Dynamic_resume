@@ -17,6 +17,7 @@ import { GauntletToy } from "../games/gauntlet/view";
 import { ShredderToy } from "../games/shredder/view";
 import { SmashToy } from "../games/smash/view";
 import { MarathonToy } from "../games/marathon/view";
+import { RiftToy } from "../games/rift/view";
 import { Decor } from "./Decor";
 import { DistanceCull } from "./DistanceCull";
 
@@ -273,6 +274,8 @@ export function Blockout() {
           <SmashToy key={t.id} toy={t} />
         ) : t.display === "marathon" ? (
           <MarathonToy key={t.id} toy={t} />
+        ) : t.display === "rift" ? (
+          <RiftToy key={t.id} toy={t} />
 
         ) : (
           <ScreenFootage key={t.id} toy={t} />

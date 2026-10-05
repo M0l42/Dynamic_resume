@@ -18,6 +18,7 @@ export type FightHud = {
   result: "won" | "lost" | "gave-up" | null;
 };
 
+export type RiftHud = { phase: "idle" | "countdown" | "running" | "over"; t: number; hp: number; rewindIn: number; best: number | null; improved: boolean };
 export type MarathonHud = { phase: "idle" | "countdown" | "running" | "done" | "dq"; t: number; next: number; total: number; time: number | null; best: number | null; improved: boolean };
 export type SmashHud = {
   phase: "intro" | "fight" | "won" | "lost" | "gave-up";
@@ -62,6 +63,9 @@ type GameState = {
   /** What just happened on a graded boulder (the bloc park): sent (time, best) or fell. Fades on its own. */
   climbNote: ClimbNote | null;
   setClimbNote: (note: ClimbNote | null) => void;
+  /** Dodge the skillshots' HUD (games/rift): time lasted, HP, Chronobreak's cooldown, your best. */
+  rift: RiftHud | null;
+  setRift: (r: RiftHud | null) => void;
   /** The marathon's HUD (games/marathon): clock, checkpoints, your best. */
   marathon: MarathonHud | null;
   setMarathon: (m: MarathonHud | null) => void;
@@ -133,6 +137,8 @@ export const useGame = create<GameState>((set, get) => ({
   climbNote: null,
   smash: null,
   marathon: null,
+  rift: null,
+  setRift: (rift) => set({ rift }),
   setMarathon: (marathon) => set({ marathon }),
   setSmash: (smash) => set({ smash }),
   setClimbNote: (climbNote) => set({ climbNote }),
