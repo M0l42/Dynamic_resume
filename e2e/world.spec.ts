@@ -326,7 +326,7 @@ test("the text resume renders in both languages", async ({ page }) => {
   await expect(page.locator("h2", { hasText: "Parcours" })).toBeVisible();
 });
 
-test("the bloc park: a quick climber sends N5 (Nathan's grade), a slow one pumps off N7 (M5)", async ({ page }) => {
+test("the bloc park: a quick climber sends N5, a slow one pumps off N7 (M5)", async ({ page }) => {
   test.setTimeout(120_000);
   await openWorld(page);
   const go = async (id: string) => {
@@ -335,12 +335,12 @@ test("the bloc park: a quick climber sends N5 (Nathan's grade), a slow one pumps
     await expect.poll(() => nearby(page)).toBe(`pitch:${id}`);
   };
   await go("bloc-n5");
-  await expect(page.locator(".prompt", { hasText: "Climb · N5 boulder · Nathan's latest send" })).toBeVisible();
+  await expect(page.locator(".prompt", { hasText: "Climb · N5 boulder" })).toBeVisible();
   await page.keyboard.press("KeyE");
   await expect(page.locator(".prompt .grip")).toBeVisible();
   await climbWithHints(page, 40);
   await expect.poll(() => mode(page), { timeout: 5_000 }).toBe("walk");
-  await expect(page.locator(".climb-note")).toContainText(/Sent N5 in .*a new best.*That's Nathan's best grade/);
+  await expect(page.locator(".climb-note")).toContainText(/Sent N5 in .*a new best/);
 
   // Too slow on N7: the grip runs out and you're off the wall.
   await go("bloc-n7");

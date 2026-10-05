@@ -1,5 +1,4 @@
 import type { GripConfig } from "../games/climb/grip";
-import type { Localized } from "../content/schema";
 import type { Boulder } from "./boulders";
 import { BLOC_THETAS_DEG, SHELF_Y, shelfWidth, surfacePoint } from "./mountain";
 import { shelfPoint } from "./arena";
@@ -11,8 +10,7 @@ import type { Hold, Route } from "../games/climb/logic";
  * the mountain's shelf (up the bouldering wall; Nathan's idea), each near the cliff edge,
  * its face to the mountain: you climb with the valley behind the boulder. Each grade is taller, steeper (slab →
  * vertical → overhang) and longer (more traverses), and pumps harder (see
- * games/climb/grip). Nathan's own story rides on each: he climbs N4s, sent his first N5 on
- * 2026-09-28, and N6–N7 are his next projects. Pure (no three.js).
+ * games/climb/grip). Pure (no three.js).
  */
 
 export type Grade = {
@@ -23,8 +21,6 @@ export type Grade = {
   grip: GripConfig;
   /** Every how many holds (after the start) there's a jug to rest on; 0: none needed. */
   jugEvery: number;
-  /** Where Nathan is with this grade. */
-  nathan: Localized;
 };
 
 const DEG = Math.PI / 180;
@@ -34,20 +30,20 @@ const EDGE_MARGIN = 1.3;
 
 /** A problem's moves from the start holds: Up, or sideways (Left/Right) at the same height. */
 type Move = "U" | "L" | "R";
-type Spec = Omit<Grade, "name" | "nathan"> & { lean: number; moves: Move[]; status: "climbs" | "sent" | "project" };
+type Spec = Omit<Grade, "name"> & { lean: number; moves: Move[] };
 
 // Nathan's gym's old circuit colors, easiest to hardest (before it switched to N grades):
 // yellow, green, blue, red, white, orange, purple. Longer chains, more sideways moves, steeper
 // faces, more pump. Traverses are at least two holds (so you can't reach past one), and a
 // turn back comes after two Up moves (so the chain never folds within reach of itself).
 const SPECS: Spec[] = [
-  { color: "#F2C230", grip: { drain: 0, perMove: 0, rest: 0 }, jugEvery: 0, lean: 25, moves: ["U", "U", "U"], status: "climbs" },
-  { color: "#3FB950", grip: { drain: 0.03, perMove: 0.01, rest: 0.25 }, jugEvery: 0, lean: 16, moves: ["U", "R", "R", "U", "U"], status: "climbs" },
-  { color: "#3B82F6", grip: { drain: 0.06, perMove: 0.015, rest: 0.25 }, jugEvery: 0, lean: 6, moves: ["U", "L", "L", "U", "U", "R", "R", "U"], status: "climbs" },
-  { color: "#E5392F", grip: { drain: 0.08, perMove: 0.02, rest: 0.25 }, jugEvery: 0, lean: 0, moves: ["U", "R", "R", "U", "U", "L", "L", "U", "U"], status: "climbs" },
-  { color: "#F4F2EC", grip: { drain: 0.11, perMove: 0.02, rest: 0.25 }, jugEvery: 0, lean: -8, moves: ["U", "L", "L", "L", "U", "U", "R", "R", "U", "U"], status: "sent" },
-  { color: "#F97316", grip: { drain: 0.17, perMove: 0.03, rest: 0.35 }, jugEvery: 7, lean: -16, moves: ["U", "R", "R", "U", "U", "L", "L", "L", "U", "U", "R", "R", "U"], status: "project" },
-  { color: "#A855F7", grip: { drain: 0.19, perMove: 0.035, rest: 0.35 }, jugEvery: 6, lean: -24, moves: ["U", "L", "L", "U", "U", "R", "R", "R", "U", "U", "L", "L", "L", "U", "U"], status: "project" },
+  { color: "#F2C230", grip: { drain: 0, perMove: 0, rest: 0 }, jugEvery: 0, lean: 25, moves: ["U", "U", "U"] },
+  { color: "#3FB950", grip: { drain: 0.03, perMove: 0.01, rest: 0.25 }, jugEvery: 0, lean: 16, moves: ["U", "R", "R", "U", "U"] },
+  { color: "#3B82F6", grip: { drain: 0.06, perMove: 0.015, rest: 0.25 }, jugEvery: 0, lean: 6, moves: ["U", "L", "L", "U", "U", "R", "R", "U"] },
+  { color: "#E5392F", grip: { drain: 0.08, perMove: 0.02, rest: 0.25 }, jugEvery: 0, lean: 0, moves: ["U", "R", "R", "U", "U", "L", "L", "U", "U"] },
+  { color: "#F4F2EC", grip: { drain: 0.11, perMove: 0.02, rest: 0.25 }, jugEvery: 0, lean: -8, moves: ["U", "L", "L", "L", "U", "U", "R", "R", "U", "U"] },
+  { color: "#F97316", grip: { drain: 0.17, perMove: 0.03, rest: 0.35 }, jugEvery: 7, lean: -16, moves: ["U", "R", "R", "U", "U", "L", "L", "L", "U", "U", "R", "R", "U"] },
+  { color: "#A855F7", grip: { drain: 0.19, perMove: 0.035, rest: 0.35 }, jugEvery: 6, lean: -24, moves: ["U", "L", "L", "U", "U", "R", "R", "R", "U", "U", "L", "L", "L", "U", "U"] },
 ];
 
 const STEP = 0.9;
@@ -82,13 +78,8 @@ export function problemRoute(moves: Move[]): Route {
   return { holds, start: [0, 1], top: holds.length - 1, reach: REACH, sequence: true };
 }
 
-const NATHAN = {
-  climbs: { en: "Nathan climbs these", fr: "Nathan grimpe ce niveau" },
-  sent: { en: "Nathan's latest send: his first N5, on 28 Sept 2026", fr: "Dernière réussite de Nathan : son premier N5, le 28 sept. 2026" },
-  project: { en: "Nathan's next project: not sent yet", fr: "Prochain projet de Nathan : pas encore réussi" },
-} as const;
 
-export const GRADES: Grade[] = SPECS.map((s, i) => ({ name: `N${i + 1}`, color: s.color, grip: s.grip, jugEvery: s.jugEvery, nathan: NATHAN[s.status] }));
+export const GRADES: Grade[] = SPECS.map((s, i) => ({ name: `N${i + 1}`, color: s.color, grip: s.grip, jugEvery: s.jugEvery }));
 
 /**
  * The boulders round the shelf (mountain.ts BLOC_THETAS_DEG: N1–N5 east of the arena, N6–N7

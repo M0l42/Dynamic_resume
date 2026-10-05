@@ -76,7 +76,7 @@ export function Prompts() {
         ? t.drive
         : pitch
           ? pitch.grade
-            ? [`${t.climb} · ${pitch.label[lang]}`, pitch.grade.nathan[lang], ...(bestTime(pitch.id) !== null ? [`${t.yourBest} ${fmt(bestTime(pitch.id)!)}`] : [])].join(" · ")
+            ? [`${t.climb} · ${pitch.label[lang]}`, ...(bestTime(pitch.id) !== null ? [`${t.yourBest} ${fmt(bestTime(pitch.id)!)}`] : [])].join(" · ")
             : `${t.climb} · ${pitch.label[lang]}`
           : exhibit?.kind === "secret"
             ? `${t.inspect} · ?`
@@ -128,8 +128,6 @@ export function Prompts() {
 /** What just happened on a graded boulder, with Nathan's grade for scale (he sent his first N5 on 2026-09-28). */
 function noteText(note: ClimbNote, t: Strings): string {
   if (note.kind === "fell") return t.fellOff.replace("{grade}", note.grade);
-  const n = Number(note.grade.slice(1));
-  const vsNathan = n === 5 ? t.matchedNathan : n > 5 ? t.beatNathan : "";
   const best = note.improved ? t.newBest : `${t.yourBest} ${fmt(note.best)}`;
-  return [t.sent.replace("{grade}", note.grade).replace("{time}", fmt(note.seconds)), best, vsNathan].filter(Boolean).join(" · ");
+  return [t.sent.replace("{grade}", note.grade).replace("{time}", fmt(note.seconds)), best].join(" · ");
 }

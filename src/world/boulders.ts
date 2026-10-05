@@ -111,7 +111,9 @@ function boulderPitch(b: Boulder): Pitch {
   const up = norm(toWorld({ ...b, center: [0, 0, 0] }, [0, Math.cos(b.lean), -Math.sin(b.lean)]));
   const right = norm(toWorld({ ...b, center: [0, 0, 0] }, [1, 0, 0]));
   const faceBottom = toWorld(b, [0, 0, faceZ(b, 0)]);
-  const route = b.route ?? makeRoute(b.startX, 0.9, b.segments);
+  // Routes count height from the ground the boulder stands on (the shelf's are 8 m up).
+  const base = b.route ?? makeRoute(b.startX, 0.9, b.segments);
+  const route = b.center[1] === 0 ? base : { ...base, holds: base.holds.map((h) => ({ x: h.x, y: h.y + b.center[1] })) };
   // Jugs: every `jugEvery`-th hold after the start (never the top one), to rest on.
   const every = b.grade?.jugEvery ?? 0;
   const jugs = every > 0 ? route.holds.flatMap((_, i) => (i >= 2 && i !== route.top && (i - 1) % every === 0 ? [i] : [])) : [];

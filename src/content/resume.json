@@ -355,7 +355,10 @@
         "TODO"
       ],
       "style": "lab",
-      "video": ["media/sonic_ai.webm", "media/sonic_ai.mp4"]
+      "video": [
+        "media/sonic_ai.webm",
+        "media/sonic_ai.mp4"
+      ]
     },
     {
       "id": "arduino-shredder",
@@ -377,7 +380,10 @@
       "style": "garage",
       "display": "shredder",
       "screenshot": "media/arduino-shredder.webp",
-      "video": ["media/laser-cutter.webm", "media/laser-cutter.mp4"],
+      "video": [
+        "media/laser-cutter.webm",
+        "media/laser-cutter.mp4"
+      ],
       "offRoad": true
     },
     {
@@ -595,22 +601,9 @@
         "fr": "Escalade de bloc"
       },
       "fact": {
-        "en": "Started bouldering in December 2025. Best so far: an N5 on my gym's N1–N7 scale.",
-        "fr": "Escalade de bloc depuis décembre 2025. Meilleur niveau : N5 sur l'échelle N1–N7 de ma salle."
-      },
-      "personalBest": "N5"
-    },
-    {
-      "id": "smash",
-      "name": {
-        "en": "Super Smash Bros.",
-        "fr": "Super Smash Bros."
-      },
-      "fact": {
-        "en": "I main Inkling (the purple girl), with Sonic on the side (yes, like my agent).",
-        "fr": "Je joue surtout Inkling (la fille violette), et Sonic à côté (oui, comme mon agent)."
-      },
-      "at": "arena"
+        "en": "Started bouldering in December 2025, on my gym's N1–N7 scale.",
+        "fr": "Escalade de bloc depuis décembre 2025, sur l'échelle N1–N7 de ma salle."
+      }
     },
     {
       "id": "league",

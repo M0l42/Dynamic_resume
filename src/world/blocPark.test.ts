@@ -38,11 +38,9 @@ function attempt(p: Pitch, perMove: number, rests: boolean): "sent" | "fell" {
 }
 
 describe("the bloc park (M5)", () => {
-  it("grades seven boulders N1 to N7, each with its own hold color, and Nathan's story on each", () => {
+  it("grades seven boulders N1 to N7, each with its own hold color", () => {
     expect(GRADES.map((g) => g.name)).toEqual(["N1", "N2", "N3", "N4", "N5", "N6", "N7"]);
     expect(new Set(GRADES.map((g) => g.color)).size).toBe(7);
-    expect(GRADES[4]!.nathan.en).toMatch(/first N5/);
-    expect(GRADES.slice(5).every((g) => /project/.test(g.nathan.en))).toBe(true);
   });
 
   it("climbs in order: a grade's moves are its moves, no shortcuts, never a trap", () => {
@@ -93,6 +91,17 @@ describe("the bloc park (M5)", () => {
       }
       for (const t of SHELF_TREES) expect(flat(b.center, t.position), `${b.id} vs a shelf tree`).toBeGreaterThan(boulderRadius(b) + t.size);
       for (const c of BOULDERS) if (c !== b) expect(flat(b.center, c.center), c.id).toBeGreaterThan(boulderRadius(b) + boulderRadius(c));
+    }
+  });
+
+  it("puts its holds on the boulder, up on the shelf (not 8 m down inside the mountain)", () => {
+    for (const p of pitches) {
+      const b = BLOC_PARK.find((x) => x.id === p.id)!;
+      for (const h of p.route.holds) {
+        const [, y] = p.surface.point(h.x, h.y);
+        expect(y, p.id).toBeGreaterThan(SHELF_Y);
+        expect(y, p.id).toBeLessThan(SHELF_Y + b.height + 0.1);
+      }
     }
   });
 
