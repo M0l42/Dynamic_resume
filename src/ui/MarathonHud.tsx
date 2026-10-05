@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useGame } from "../core/store";
 import { SONIC_LAP } from "../games/marathon/logic";
 import { STRINGS } from "./strings";
+import { useCountdownBeep } from "./useCountdownBeep";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
@@ -15,6 +16,7 @@ export function MarathonHud() {
     const id = setTimeout(() => useGame.getState().setMarathon(null), 6000);
     return () => clearTimeout(id);
   }, [over]);
+  useCountdownBeep(h?.phase === "countdown" ? Math.max(1, Math.ceil(3 - h.t)) : 0);
   if (!h) return null;
   if (h.phase === "countdown") return <div className="fight-banner smash-banner" role="status">{Math.max(1, Math.ceil(3 - h.t))}</div>;
   if (h.phase === "dq") return <div className="fight-banner" role="status">{t.noCars}</div>;

@@ -1,6 +1,7 @@
 import { isTouchDevice } from "../core/input";
 import { useGame } from "../core/store";
 import { STRINGS } from "./strings";
+import { useCountdownBeep } from "./useCountdownBeep";
 
 /**
  * The Smash fight's HUD, the way Smash shows it: a card for each fighter with the damage %
@@ -9,6 +10,7 @@ import { STRINGS } from "./strings";
 export function SmashHud() {
   const h = useGame((s) => s.smash);
   const t = STRINGS[useGame((s) => s.lang)];
+  useCountdownBeep(h?.phase === "intro" ? h.countdown : 0);
   if (!h || h.phase === "gave-up") return null;
   const card = (name: string, pct: number, stocks: number, color: string) => (
     <div className="smash-card" style={{ "--fighter": color } as React.CSSProperties}>

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useGame } from "../core/store";
 import { HP } from "../games/rift/logic";
 import { STRINGS } from "./strings";
+import { useCountdownBeep } from "./useCountdownBeep";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
@@ -15,6 +16,7 @@ export function RiftHud() {
     const id = setTimeout(() => useGame.getState().setRift(null), 6000);
     return () => clearTimeout(id);
   }, [over]);
+  useCountdownBeep(h?.phase === "countdown" ? Math.max(1, Math.ceil(3 - h.t)) : 0);
   if (!h) return null;
   if (h.phase === "countdown") return <div className="fight-banner smash-banner" role="status">{Math.max(1, Math.ceil(3 - h.t))}</div>;
   return (
