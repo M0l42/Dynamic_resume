@@ -632,7 +632,11 @@
         "en": "Not on my resume, but part of the road here: McDonald's before High Testing, Burger King after. Rush hours teach you speed, teamwork and staying calm under pressure. Big Mac or Whopper? I've made both.",
         "fr": "Pas sur mon CV, mais sur le chemin : McDonald's avant High Testing, Burger King après. Les coups de feu apprennent la vitesse, le travail d'équipe et le calme sous pression. Big Mac ou Whopper ? J'ai préparé les deux."
       },
-      "before": "cenareo"
+      "before": "cenareo",
+      "vote": [
+        "Big Mac",
+        "Whopper"
+      ]
     }
   ],
   "secrets": [

@@ -63,6 +63,9 @@ type GameState = {
   /** What just happened on a graded boulder (the bloc park): sent (time, best) or fell. Fades on its own. */
   climbNote: ClimbNote | null;
   setClimbNote: (note: ClimbNote | null) => void;
+  /** Your burger vote (the burger joint), kept in this browser. */
+  vote: string | null;
+  setVote: (v: string) => void;
   /** Dodge the skillshots' HUD (games/rift): time lasted, HP, Chronobreak's cooldown, your best. */
   rift: RiftHud | null;
   setRift: (r: RiftHud | null) => void;
@@ -138,6 +141,21 @@ export const useGame = create<GameState>((set, get) => ({
   smash: null,
   marathon: null,
   rift: null,
+  vote: (() => {
+    try {
+      return localStorage.getItem("burger-vote");
+    } catch {
+      return null;
+    }
+  })(),
+  setVote(vote) {
+    try {
+      localStorage.setItem("burger-vote", vote);
+    } catch {
+      // Non-persistent is fine.
+    }
+    set({ vote });
+  },
   setRift: (rift) => set({ rift }),
   setMarathon: (marathon) => set({ marathon }),
   setSmash: (smash) => set({ smash }),

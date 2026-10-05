@@ -18,6 +18,7 @@ import { ShredderToy } from "../games/shredder/view";
 import { SmashToy } from "../games/smash/view";
 import { MarathonToy } from "../games/marathon/view";
 import { RiftToy } from "../games/rift/view";
+import { VoteToy } from "../games/vote/view";
 import { Decor } from "./Decor";
 import { DistanceCull } from "./DistanceCull";
 
@@ -276,6 +277,8 @@ export function Blockout() {
           <MarathonToy key={t.id} toy={t} />
         ) : t.display === "rift" ? (
           <RiftToy key={t.id} toy={t} />
+        ) : t.display === "vote" ? (
+          <VoteToy key={t.id} toy={t} />
 
         ) : (
           <ScreenFootage key={t.id} toy={t} />

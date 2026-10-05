@@ -91,7 +91,7 @@ const Secret = z.object({ id, title: Localized, fact: Localized, near: id.option
  * A side job: part of the journey but not the resume (never listed on /resume). It
  * stands by the road just before the town of the career entry named in `before`.
  */
-const SideJob = z.object({ id, title: Localized, subtitle: Localized, fact: Localized, before: id });
+const SideJob = z.object({ id, title: Localized, subtitle: Localized, fact: Localized, before: id, vote: z.array(text).length(2).optional() });
 
 const Hobby = z.object({
   id,

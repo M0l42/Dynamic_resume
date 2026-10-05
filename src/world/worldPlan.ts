@@ -44,7 +44,7 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder"
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "vote";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
@@ -55,7 +55,7 @@ export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [numbe
  * `building`: the set piece or building it belongs to (none for a secret's barrier, whose
  * `button` is where the barrier stands dormant, see games/barrier).
  */
-export type Toy = { id: string; display: ToyKind; button: Vec3; building?: Building; video?: string[] };
+export type Toy = { id: string; display: ToyKind; button: Vec3; building?: Building; video?: string[]; /** A vote's choice (its index, its name). */ choice?: { index: number; name: string } };
 /** A toy's button post: solid, like the signs (kept out of the layout colliders). The barrier moves: not solid. */
 export function toyButtonCollider(t: Toy): Box | null {
   if (!t.building) return null;
@@ -527,6 +527,7 @@ export function worldPlan(resume: Resume): WorldPlan {
 
   // --- Side jobs (not on the resume): a stop by the road, in the gap before their town ---
   // (the burger joint, just before Cenareo City: office districts have their lunch spots).
+  const voteSpots: Toy[] = [];
   for (const job of resume.sideJobs ?? []) {
     const k = towns.findIndex((t) => t.buildings.some((b) => b.exhibitId === job.before));
     if (k < 0) continue;
@@ -536,6 +537,12 @@ export function worldPlan(resume: Resume): WorldPlan {
     exhibits.push({ id: job.id, zone: "career", kind: "place", position: placed.sign, approach: placed.approach, facing: placed.facing, radius: SIGN_RADIUS, title: job.title, role: job.subtitle });
     // Drawn with the town before the gap (it's on that stretch of road).
     towns[Math.max(0, k - 1)]!.buildings.push({ exhibitId: job.id, box: placed.box, zone: "career", tall: false, style: "cafe", display: "building", front: placed.front, model });
+    // A vote (the burger joint: Big Mac or Whopper?): a pedestal each side of its door.
+    job.vote?.forEach((name, index) => {
+      const [w, , d] = placed.box.size;
+      const button = offsetBy(placed.box.center, placed.box.yaw, (index === 0 ? -1 : 1) * (w / 2 - 1), placed.front * (d / 2 + 1.6), 0);
+      voteSpots.push({ id: `${job.id}-vote-${index}`, display: "vote", button, choice: { index, name } });
+    });
   }
 
   // --- Workshop: east arc, counter-clockwise from spawn -------------------------------
@@ -621,6 +628,7 @@ export function worldPlan(resume: Resume): WorldPlan {
 
   // --- The marathon: its start pad by spawn, on the ring road's outer edge ------------
   toys.push({ id: "marathon", display: "marathon", button: MARATHON_START });
+  toys.push(...voteSpots);
   // --- Dodge the skillshots (LoL): the rift in the meadow west of the trail -------------
   toys.push({ id: "rift", display: "rift", button: RIFT_CENTER });
 

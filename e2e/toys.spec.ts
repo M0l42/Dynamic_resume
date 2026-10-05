@@ -276,3 +276,14 @@ test("dodge the skillshots: they come, they hit if you stand still, and Ekko's R
   await expect.poll(async () => (await state()).phase, { timeout: 60_000 }).toBe(3);
   await expect(page.locator(".fight-hint", { hasText: "You lasted" })).toBeVisible();
 });
+
+test("the burger joint's vote: Big Mac or Whopper, and your pick is remembered (M5)", async ({ page }) => {
+  await openWorld(page);
+  const spot = (await page.evaluate(() => window.__game.toyButton("burger-joint-vote-1")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), spot);
+  await expect.poll(() => nearby(page)).toBe("toy:burger-joint-vote-1");
+  await expect(page.locator(".prompt", { hasText: "Vote Whopper" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".prompt", { hasText: "✓ Your pick: Whopper" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("burger-vote"))).toBe("Whopper");
+});
