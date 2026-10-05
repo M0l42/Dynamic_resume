@@ -4,6 +4,7 @@ import { Color, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Ve
 import { bodies } from "../../core/bodies";
 import { KEYS, pressCount } from "../../core/input";
 import { useGame } from "../../core/store";
+import { playEvents } from "../../core/sfx";
 import { NearOnly } from "../../world/NearOnly";
 import { RIFT_CENTER, type Toy } from "../../world/worldPlan";
 import { RADIUS, ghostAt, init, shotAt, step, type Run } from "./logic";
@@ -67,6 +68,7 @@ export function RiftToy({ toy }: { toy: Toy }) {
       center,
     );
     seenR.current = presses;
+    playEvents(events, { go: "go", hit: "hurt", rewind: "rewind", over: "lose" });
     pressed.current = false;
     if (r.rewindTo && w) w.body.setTranslation({ x: r.rewindTo[0], y: (p?.y ?? 1) + 0.2, z: r.rewindTo[1] }, true);
     let improved = false;

@@ -1,3 +1,4 @@
+import { playEvents } from "../../core/sfx";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BoxGeometry, Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
@@ -167,6 +168,7 @@ function LiveFight({ toy }: { toy: Toy }) {
         fire: (isDown(...KEYS.fire) || buttonDown(TOUCH.fire)) && !isDown(...KEYS.focus) && !buttonDown(TOUCH.focus),
       });
       if (events.includes("won")) game.winFight();
+      playEvents(events, { hit: "hit", down: "ko", hurt: "hurt", won: "win", lost: "lose" });
     }
 
     const hud = hudOf(f);

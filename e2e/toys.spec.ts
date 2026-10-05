@@ -334,3 +334,13 @@ test("the parkour course: E starts the clock, the crates hold you, the finish st
   await page.evaluate(([x, z]) => window.__game.teleport(x, 1.5, z), along(6, 2.5));
   await expect.poll(async () => (await state()).phase).toBe(3);
 });
+
+test("sound: the HUD's mute button toggles it and is remembered (M6)", async ({ page }) => {
+  await openWorld(page);
+  const mute = page.getByRole("button", { name: "Mute sound" });
+  await expect(mute).toBeVisible();
+  await mute.click();
+  await expect(page.getByRole("button", { name: "Turn sound on" })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Turn sound on" })).toBeVisible();
+});

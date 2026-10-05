@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { bodies } from "../../core/bodies";
 import { KEYS, pressCount } from "../../core/input";
 import { useGame } from "../../core/store";
+import { playEvents } from "../../core/sfx";
 import { NearOnly } from "../../world/NearOnly";
 import type { Toy } from "../../world/worldPlan";
 import { LIFT, init, step, weight, zone, type Set } from "./logic";
@@ -74,6 +75,7 @@ export function GymToy({ toy }: { toy: Toy }) {
       away: game.mode.kind !== "walk" || !p || Math.hypot(p.x - toy.button[0], p.z - toy.button[2]) > 4,
     });
     seen.current = presses;
+    playEvents(events, { rep: "rep", fail: "fail", done: "lose" });
     pressed.current = false;
     let improved = false;
     if (events.includes("done") && s.reps > 0 && (best.current === null || weight(s) - 5 > best.current)) {

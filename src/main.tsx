@@ -1,3 +1,4 @@
+import { installSfx } from "./core/sfx";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -15,6 +16,7 @@ import "@fontsource/jetbrains-mono/500.css";
 import "./ui/tokens.css";
 
 installTestHook();
+installSfx();
 // Read (and clear) the reload resume point once, before React renders anything.
 bodies.pendingResume = takeResumePoint();
 document.documentElement.lang = useGame.getState().lang;

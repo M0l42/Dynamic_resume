@@ -49,6 +49,9 @@ type GameState = {
   dispatch: (event: ModeEvent) => boolean;
   setNearby: (nearby: Nearby) => void;
   setLang: (lang: Lang) => void;
+  /** Sound effects off (core/sfx), remembered in this browser. */
+  muted: boolean;
+  toggleMuted: () => void;
   /** Which toys (M3 set pieces: the snake, the life grid) are switched on, by id. */
   toys: Readonly<Record<string, boolean>>;
   toggleToy: (id: string) => void;
@@ -110,6 +113,22 @@ export const useGame = create<GameState>((set, get) => ({
   pendingAnchor: null,
   nearby: null,
   lang: initialLang(),
+  muted: (() => {
+    try {
+      return localStorage.getItem("muted") === "1";
+    } catch {
+      return false;
+    }
+  })(),
+  toggleMuted() {
+    const muted = !get().muted;
+    try {
+      localStorage.setItem("muted", muted ? "1" : "0");
+    } catch {
+      // Non-persistent is fine.
+    }
+    set({ muted });
+  },
   contextLost: false,
   setContextLost: (contextLost) => set({ contextLost }),
   hasMoved: false,

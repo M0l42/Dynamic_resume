@@ -8,6 +8,8 @@ import { STRINGS } from "./strings";
 export function Hud() {
   const lang = useGame((s) => s.lang);
   const setLang = useGame((s) => s.setLang);
+  const muted = useGame((s) => s.muted);
+  const toggleMuted = useGame((s) => s.toggleMuted);
   const t = STRINGS[lang];
   const other = lang === "en" ? "fr" : "en";
   return (
@@ -19,6 +21,9 @@ export function Hud() {
       <nav className="hud-links" aria-label={t.resume}>
         <a href={url(resumePath(lang))}>{t.resume}</a>
         <a className="hud-extra" href={`mailto:${resume.person.email}`}>{t.contact}</a>
+        <button type="button" className="hud-extra" aria-label={muted ? t.unmute : t.mute} aria-pressed={muted} onClick={toggleMuted}>
+          {muted ? "🔇" : "🔊"}
+        </button>
         <button type="button" className="hud-extra" aria-label={t.switchLangLabel} onClick={() => setLang(other)}>
           {t.switchLang}
         </button>

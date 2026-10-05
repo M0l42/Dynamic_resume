@@ -1,3 +1,4 @@
+import { playEvents } from "../../core/sfx";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -165,6 +166,7 @@ function WornGauntlet({ toy }: { toy: Toy }) {
     blinkWasDown.current = touchDown;
     const events = step(g, Math.min(delta, 1 / 20), { focus: walking && (isDown(...KEYS.focus) || buttonDown(TOUCH.focus)), blink });
 
+    playEvents(events, { stone: "checkpoint", lost: "fail", charged: "go", snap: "ko" });
     if (events.includes("snap")) {
       // Half of everything alive in the valley.
       let taken = 0;

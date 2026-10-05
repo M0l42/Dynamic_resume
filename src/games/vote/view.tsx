@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SphereGeometry, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useGame } from "../../core/store";
+import { play } from "../../core/sfx";
 import { NearOnly } from "../../world/NearOnly";
 import type { Toy } from "../../world/worldPlan";
 
@@ -31,7 +32,10 @@ export function VoteToy({ toy }: { toy: Toy }) {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) first.current = false;
-    else if (toy.choice) useGame.getState().setVote(toy.choice.name);
+    else if (toy.choice) {
+      useGame.getState().setVote(toy.choice.name);
+      play("rep");
+    }
   }, [flips, toy.choice]);
   return (
     <NearOnly at={toy.button} radius={35}>

@@ -4,9 +4,10 @@ import { Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Icosahed
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bodies } from "../../core/bodies";
 import { useGame } from "../../core/store";
+import { playEvents } from "../../core/sfx";
 import { MARATHON_CHECKPOINTS, MARATHON_START, ringPoint } from "../../world/worldPlan";
 import type { Toy } from "../../world/worldPlan";
-import { init, sonicLap, step, type Race } from "./logic";
+import { SONIC_LAP, init, sonicLap, step, type Race } from "./logic";
 
 function painted(g: BufferGeometry, color: string): BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g;
@@ -70,6 +71,7 @@ export function MarathonToy({ toy }: { toy: Toy }) {
       cps,
     );
     pressed.current = false;
+    playEvents(events, { go: "go", checkpoint: "checkpoint", finish: r.time !== null && r.time < SONIC_LAP ? "win" : "lose", dq: "lose" });
     let improved = false;
     if (events.includes("finish") && r.time !== null && (best.current === null || r.time < best.current)) {
       best.current = r.time;

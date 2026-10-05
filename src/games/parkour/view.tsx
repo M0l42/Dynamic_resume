@@ -4,6 +4,7 @@ import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStand
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bodies } from "../../core/bodies";
 import { useGame } from "../../core/store";
+import { playEvents } from "../../core/sfx";
 import { NearOnly } from "../../world/NearOnly";
 import { PARKOUR_BOXES, parkourFrame, parkourPoint, type Toy } from "../../world/worldPlan";
 import { COURSE, LENGTH, init, step, type Run } from "./logic";
@@ -63,6 +64,7 @@ export function ParkourToy({ toy }: { toy: Toy }) {
       away: game.mode.kind !== "walk" || !p || Math.abs(side) > 6 || s < -6 || s > LENGTH + 6,
     });
     pressed.current = false;
+    playEvents(events, { go: "go", finish: "win", fell: "fail" });
     let improved = false;
     if (events.includes("finish") && r.time !== null && (best.current === null || r.time < best.current)) {
       best.current = r.time;

@@ -20,6 +20,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { bodies } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
 import { useGame } from "../../core/store";
+import { playEvents } from "../../core/sfx";
 import { ARENA_LEASH, ARENA_MIDDLE, FIGHT_PAD, groundAt } from "../../world/arena";
 import { SHELF_Y } from "../../world/mountain";
 import { NearOnly } from "../../world/NearOnly";
@@ -142,6 +143,7 @@ function LiveFight({ toy }: { toy: Toy }) {
       ENV,
     );
     seenTaps.current = taps;
+    playEvents(events, { go: "go", jab: "swing", smash: "swing", hit: "hit", hurt: "hurt", "foe-ko": "ko", "you-ko": "ko", won: "win", lost: "lose" });
     // Knocked flying: your real body takes the launch.
     if (f.launch && w) w.body.setLinvel({ x: f.launch[0], y: f.launch[1], z: f.launch[2] }, true);
     // Fell off: back on the pad (your stock's gone).
