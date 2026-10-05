@@ -15,6 +15,7 @@ import { ScreenFootage } from "./ScreenFootage";
 import { BarrierToy } from "../games/barrier/view";
 import { GauntletToy } from "../games/gauntlet/view";
 import { ShredderToy } from "../games/shredder/view";
+import { SmashToy } from "../games/smash/view";
 import { Decor } from "./Decor";
 import { DistanceCull } from "./DistanceCull";
 
@@ -267,6 +268,8 @@ export function Blockout() {
           <GauntletToy key={t.id} toy={t} />
         ) : t.display === "shredder" ? (
           <ShredderToy key={t.id} toy={t} />
+        ) : t.display === "smash" ? (
+          <SmashToy key={t.id} toy={t} />
 
         ) : (
           <ScreenFootage key={t.id} toy={t} />

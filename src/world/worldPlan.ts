@@ -1,7 +1,7 @@
 import type { BuildingStyle, Localized, Resume } from "../content/schema";
 import { BOULDERS, boulderRadius } from "./boulders";
 import { VALLEY_CENTER } from "./valley";
-import { shelfPoint } from "./arena";
+import { FIGHT_PAD, shelfPoint } from "./arena";
 import { gateWidth } from "./fitText";
 import { modelSize, townModel, workshopModel, type ModelRef, type TownLook } from "./kits";
 
@@ -44,7 +44,7 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder"
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
@@ -618,6 +618,9 @@ export function worldPlan(resume: Resume): WorldPlan {
     const [x, z] = toyButtonLocal(kind, b.box.size, b.front);
     return [{ id: b.exhibitId, display: kind, button: offsetBy(b.box.center, b.box.yaw, x, z, 0), building: b, ...(b.video ? { video: b.video } : {}) }];
   });
+
+  // --- The Smash fight: its pad on the mountain shelf's arena ---------------------------
+  toys.push({ id: "smash-fight", display: "smash", button: FIGHT_PAD });
 
   // --- Hobbies: signs along the trail toward the mountain ------------------------------
   const trailHalf = TRAIL.width / 2;

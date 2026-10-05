@@ -52,14 +52,14 @@ export function InputRouter() {
           p &&
           PITCHES.find((pt) => Math.abs(p.y - pt.base[1]) < 1.8 && Math.hypot(p.x - pt.base[0], p.z - pt.base[2]) < NEAR_PITCH);
         // A toy's button wins when you stand right at it (it's small; the sign is nearby).
-        // The barrier is only a "button" while it stands dormant: mid-fight it's coming at you.
+        // The barrier and the Smash pad are only "buttons" between fights.
         const toy =
           p &&
           PLAN.toys.find(
             (tb) =>
               Math.abs(p.y - tb.button[1] - 1) < 2.5 && // at its level (the target pad is up on the shelf)
               Math.hypot(p.x - tb.button[0], p.z - tb.button[2]) < (tb.display === "barrier" ? NEAR_BARRIER : NEAR_TOY) &&
-              !(tb.display === "barrier" && game.toys[tb.id]),
+              !((tb.display === "barrier" || tb.display === "smash") && game.toys[tb.id]),
           );
         if (p && car && p.distanceTo(car) < NEAR_CAR) nearby = "car";
         else if (toy) nearby = `toy:${toy.id}`;

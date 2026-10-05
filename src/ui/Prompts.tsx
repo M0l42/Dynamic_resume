@@ -50,9 +50,12 @@ export function Prompts() {
     const barrier = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "barrier");
     const gauntlet = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "gauntlet");
     const machine = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "shredder");
+    const smashPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "smash");
     const label =
       toyId
-        ? machine
+        ? smashPad
+          ? t.fightInkling
+          : machine
           ? shredder?.phase === "full"
             ? t.emptyBasket
             : shredder?.phase === "idle" || !shredder

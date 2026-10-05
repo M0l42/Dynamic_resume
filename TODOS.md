@@ -10,6 +10,15 @@
 - All boulders are one mesh (2 draw calls with shadows); their holds are the mountain's StaticHolds.
 - The mountain, the wall and the practice boulders are unchanged (no grip).
 
+## M5: the Smash fight (done 2026-09-30; tune by playing)
+
+- On the mountain shelf's arena (up the bouldering wall): you against the purple Inkling (Nathan's main; real names are fine, he said). Smash rules: hits raise the damage %, the higher it is the farther a hit launches, and you lose a stock by going off the cliff edge. 3 stocks each.
+- You: F or a click jabs; hold F to charge a smash attack (up to 20%, much more knockback).
+- Her: she keeps her distance and sprays purple ink (2%); up close she winds up a roller dash (9%, a launch; read the windup and back off). Knocked off, she jumps back once, but only if she isn't still flying outward fast.
+- Rules in `games/smash/logic.ts` (unit tested), her low-poly model and the fight in `games/smash/view.tsx`, the Smash-style damage cards in `ui/SmashHud.tsx`. `world/arena.ts` tells shelf, wall (the mountain, the arena's sides) and drop apart.
+- Replaced the "break the targets" idea (Nathan wanted a fight against a Smash character).
+- **Next ideas:** her hit sounds and "GAME!" voice (M6 sound), a bigger launch effect, Sonic as a second opponent.
+
 ## M5 facts from Nathan (2026-09-30)
 
 - **Climbing:** his gym grades blocks N1 to N7 (maybe up to N9/N10). He climbs N4s and sent his first N5 on Monday 2026-09-28. The mountain's routes can use that scale:

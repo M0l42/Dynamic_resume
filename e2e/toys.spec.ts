@@ -208,3 +208,36 @@ test("the shredder & laser cutter: feed it sheets, it cuts and shreds them, the 
   await expect.poll(async () => (await state()).sheets).toBe(0);
   await expect(page.locator(".prompt", { hasText: "Feed it a sheet" })).toBeVisible();
 });
+
+test("the Smash fight: 3-2-1 GO, jab and smash Inkling's % up, and falling off costs you a stock (M5)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openWorld(page);
+  const pad = (await page.evaluate(() => window.__game.toyButton("smash-fight")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  await expect.poll(() => nearby(page)).toBe("toy:smash-fight");
+  await expect(page.locator(".prompt", { hasText: "Fight Inkling" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".smash-hud")).toBeVisible();
+  const state = () => page.evaluate(() => window.__game.toy("smash-fight"));
+  await expect.poll(async () => (await state()).phase, { timeout: 15_000 }).toBe(1); // after 3-2-1
+
+  // Right next to her, facing her: a few jabs, then a charged smash.
+  const face = async () => {
+    const s = await state();
+    await page.evaluate(([x, y, z]) => {
+      window.__game.teleport(x + 1.1, y + 1.2, z);
+      window.__game.setWalkYaw(Math.PI / 2); // facing -X, at her
+    }, [s.fx!, s.fy!, s.fz!] as [number, number, number]);
+  };
+  for (let i = 0; i < 20 && ((await state()).foePct ?? 0) === 0; i++) {
+    await face();
+    await page.keyboard.press("KeyF");
+    await page.waitForTimeout(150);
+  }
+  expect((await state()).foePct).toBeGreaterThan(0);
+  await expect(page.locator(".smash-card", { hasText: "Inkling" }).locator(".smash-pct")).not.toHaveText("0%");
+
+  // Off the cliff edge yourself: a stock gone, back on the pad.
+  await page.evaluate(([x, , z]) => window.__game.teleport(x, 2, z + 30), pad);
+  await expect.poll(async () => (await state()).youStocks, { timeout: 10_000 }).toBe(2);
+});

@@ -18,6 +18,12 @@ export type FightHud = {
   result: "won" | "lost" | "gave-up" | null;
 };
 
+export type SmashHud = {
+  phase: "intro" | "fight" | "won" | "lost" | "gave-up";
+  countdown: number;
+  you: { pct: number; stocks: number };
+  foe: { pct: number; stocks: number };
+};
 export type ClimbNote =
   | { kind: "sent"; grade: string; seconds: number; best: number; improved: boolean }
   | { kind: "fell"; grade: string };
@@ -55,6 +61,9 @@ type GameState = {
   /** What just happened on a graded boulder (the bloc park): sent (time, best) or fell. Fades on its own. */
   climbNote: ClimbNote | null;
   setClimbNote: (note: ClimbNote | null) => void;
+  /** The Smash fight's HUD (games/smash): the countdown, your % and stocks, hers. */
+  smash: SmashHud | null;
+  setSmash: (smash: SmashHud | null) => void;
   /** The shredder & laser cutter's state, for its prompt (games/shredder). */
   shredder: { phase: string; sheets: number } | null;
   setShredder: (shredder: { phase: string; sheets: number } | null) => void;
@@ -118,6 +127,8 @@ export const useGame = create<GameState>((set, get) => ({
   snaps: 0,
   shredder: null,
   climbNote: null,
+  smash: null,
+  setSmash: (smash) => set({ smash }),
   setClimbNote: (climbNote) => set({ climbNote }),
   setShredder: (shredder) => set({ shredder }),
   setGauntlet: (gauntlet) => set({ gauntlet }),

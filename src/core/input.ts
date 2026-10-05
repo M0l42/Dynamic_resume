@@ -28,7 +28,11 @@ export function installKeyboard(): () => void {
   const up = (e: KeyboardEvent) => held.delete(e.code);
   const clear = () => held.clear();
   // A held left click on the world counts as a key ("Mouse0"): the barrier fight fires with it.
-  const press = (e: PointerEvent) => e.button === 0 && e.pointerType === "mouse" && e.target instanceof HTMLCanvasElement && held.add("Mouse0");
+  const press = (e: PointerEvent) => {
+    if (e.button !== 0 || e.pointerType !== "mouse" || !(e.target instanceof HTMLCanvasElement)) return;
+    held.add("Mouse0");
+    pressCounts.set("Mouse0", (pressCounts.get("Mouse0") ?? 0) + 1); // a quick click still counts (the Smash jab)
+  };
   const release = (e: PointerEvent) => e.button === 0 && held.delete("Mouse0");
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
