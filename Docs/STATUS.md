@@ -30,10 +30,9 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 
 - M1–M4 done. M4 = the gauntlet secret, the shredder & laser cutter, LeaseMate's site,
   GitHub stats, the burger joint's building.
-- M5 done so far: the bloc park (N1–N7 on the mountain shelf, grip meter), the Smash fight
-  (purple Inkling, % and stocks, on the shelf's arena), the marathon (ring lap vs a Sonic ghost).
-- M5 left: the LoL challenge (Ekko or Heimer), the gym stations, parkour (risky: touches the
-  movement code), the burger vote (and the diner look).
+- M5 done (2026-10-06): the bloc park, the Smash fight, the marathon, dodge the skillshots (Ekko),
+  the burger vote, the gym (bench press), the parkour course. Details and what's left of each:
+  the "M5 wrap-up" section of TODOS.md. None of the numbers have been tuned by playing yet.
 - M6 (art and feel): lighting/post, sound, the loading intro, a real avatar (arms holding
   props are placeholders), Philippines and Teesside set dressing.
 - Content still TODO in resume.json: the Sonic agent's text and stack (3 placeholders).

@@ -1,5 +1,14 @@
 # TODOS
 
+## M5 wrap-up (done 2026-10-06; tune all of these by playing)
+
+- **Bloc park fix:** shelf routes now start at the shelf's height (they were 8 m down, inside the mountain). The Smash hobby sign and Nathan's grade notes on the boulders are gone (not every game needs an explanation).
+- **Marathon:** start pad just past spawn, 8 checkpoint flags round the ring (in order, no shortcuts), the car disqualifies you. Sonic runs a 53 s lap; beating him needs the inside line at a full run. Best time kept locally.
+- **Dodge the skillshots (LoL, Ekko):** a rift in the meadow west of the trail. Skillshots from all round, a red line first, faster as you last; 3 HP; R = Chronobreak (back 3 s, +1 HP, 12 s cooldown, Ekko's ghost shows where). Score = time lasted. Heimer's turrets not done.
+- **Burger vote:** a Big Mac and a Whopper on pedestals by the burger joint; E votes; your pick is remembered in your browser (no shared tally: that needs a backend). The diner look of the building isn't done.
+- **Gym:** an open-air bench between the rift and spawn. Bench press on the beat: F in the green zone lifts a rep (+5 kg); the zone narrows and the cursor speeds up; 3 misses end the set. Plank and treadmill stations not done.
+- **Parkour course:** behind the mountain (~155°), crates, a beam and a finish platform, timed; touching the ground is a fall. Rises ≤ 0.45 m, gaps ≤ 1.6 m (checked with the real jump). The moves themselves (vault, ledge climb, wall jump) are still open below: they need the movement controller.
+
 ## M5: the bloc park (done 2026-09-30; tune by playing)
 
 - Seven boulders graded N1–N7 spread round the mountain's shelf (Nathan's idea: up the bouldering wall; N1–N5 east of the arena, N6–N7 west), each backed to the cliff edge and facing the mountain, so the valley is behind the boulder. You jump off the top when you send one, landing beside it. Each is each in its own circuit color, the old circuit colors of Nathan's gym: yellow, green, blue, red, white, orange, purple (he isn't sure of the order of the last two).
