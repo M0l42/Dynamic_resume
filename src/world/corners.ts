@@ -6,7 +6,7 @@
  */
 export type DecorKind =
   | "jeepney" | "tricycle" | "parol" | "hoop" | "mango"
-  | "phonebox" | "postbox" | "fingerpost" | "parmo" | "terrace" | "transporter";
+  | "phonebox" | "postbox" | "fingerpost" | "parmo" | "terrace" | "transporter" | "mannequin";
 export type Corner = "philippines" | "teesside";
 export type Decor = { kind: DecorKind; corner: Corner; position: [number, number, number]; yaw: number };
 
@@ -22,7 +22,9 @@ export const DECOR: Record<DecorKind, { corner: Corner; clearance: number; solid
   fingerpost: { corner: "teesside", clearance: 1.4, solid: [[0, 1.5, 0, 0.3, 3, 0.3]] },
   parmo: { corner: "teesside", clearance: 2.6, solid: [[0, 1.5, 0, 3, 3, 2.6]] },
   terrace: { corner: "teesside", clearance: 7, solid: [[0, 3, 0, 12.8, 6, 6]] },
+  /** From Nathan's photos: a mannequin in a pink wig on a bench, a phone and a can, a parmo box beside it. */
+  mannequin: { corner: "teesside", clearance: 1.6, solid: [[0, 0.45, -0.1, 1.8, 0.9, 0.6]] },
   transporter: { corner: "teesside", clearance: 6.5, solid: [[-5, 4, 0, 0.8, 8, 1.2], [5, 4, 0, 0.8, 8, 1.2]] },
 };
 /** Placed in this order (big pieces first, so they find room), each searching out from its corner's anchor. */
-export const DECOR_ORDER: DecorKind[] = ["terrace", "transporter", "parmo", "phonebox", "postbox", "fingerpost", "jeepney", "mango", "tricycle", "hoop", "parol", "parol", "parol"];
+export const DECOR_ORDER: DecorKind[] = ["terrace", "transporter", "parmo", "phonebox", "postbox", "fingerpost", "mannequin", "jeepney", "mango", "tricycle", "hoop", "parol", "parol", "parol"];

@@ -115,6 +115,21 @@ const MODELS: Record<DecorKind, () => BufferGeometry[]> = {
       box(0.9, 1, 0.05, x + 0.7, 3.6, 3.01, "#2A3340"),
       box(0.5, 1, 0.5, x + 1.2, 6.6, -1, "#7A3428"),
     ]),
+  // The mannequin on its bench: pink wig, a phone up, a can in the other hand, the parmo box beside.
+  mannequin: () => [
+    box(1.8, 0.08, 0.5, 0, 0.48, 0, "#7A5634"),
+    box(1.8, 0.45, 0.06, 0, 0.8, -0.24, "#7A5634"),
+    ...[-0.8, 0.8].map((x) => box(0.08, 0.48, 0.45, x, 0.24, 0, "#2B2F36")),
+    box(0.4, 0.55, 0.25, 0.1, 0.82, -0.05, "#E9D3C0"),
+    box(0.36, 0.14, 0.45, 0.1, 0.55, 0.2, "#3A4250"),
+    ...[-0.0, 0.2].map((x) => box(0.12, 0.45, 0.12, x, 0.3, 0.42, "#3A4250")),
+    paint(new IcosahedronGeometry(0.14, 1).translate(0.1, 1.24, -0.03), "#E9D3C0"),
+    paint(new IcosahedronGeometry(0.19, 1).scale(1, 1.2, 1).translate(0.1, 1.3, -0.08), "#FF6FB5"),
+    box(0.07, 0.3, 0.07, -0.13, 1.05, 0.1, "#E9D3C0"),
+    box(0.06, 0.12, 0.02, -0.11, 1.22, 0.12, "#1E1E22"),
+    paint(new CylinderGeometry(0.035, 0.035, 0.12, 8).translate(0.33, 0.75, 0.15), "#C8102E"),
+    box(0.3, 0.1, 0.3, 0.6, 0.57, 0.02, "#F4F4F0"),
+  ],
   // A small Transporter Bridge: two lattice towers, the high girder, the gondola on its cables.
   transporter: () => [
     ...[-5, 5].flatMap((x) => [box(0.25, 8, 0.25, x - 0.3, 4, -0.45, "#2E5C8A"), box(0.25, 8, 0.25, x + 0.3, 4, 0.45, "#2E5C8A"), box(0.25, 8, 0.25, x - 0.3, 4, 0.45, "#2E5C8A"), box(0.25, 8, 0.25, x + 0.3, 4, -0.45, "#2E5C8A")]),
