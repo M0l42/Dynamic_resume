@@ -85,7 +85,7 @@
 
 ## Avatar pass (M6): arms
 
-- DONE 2026-10-06: the real avatar has its own arms (`Arm` draws nothing now). Still to do: attach pistols, the gauntlet glove and the tray to the hand bones. (Old note: held props follow the body's real rotation (`followBody`). Arms were simple cylinders to the pistols; the gauntlet replaces the left arm. Nathan: "a bit better, maybe we'll make it better when creating the avatar". Revisit with the real avatar (proper shoulders, a grip pose, the gauntlet fitted to the forearm).)
+- DONE 2026-10-06: the real avatar has its own arms (`Arm` draws nothing now). DONE 2026-10-07: pistols, the gauntlet glove and the tray follow the real hands. (Old note: held props follow the body's real rotation (`followBody`). Arms were simple cylinders to the pistols; the gauntlet replaces the left arm. Nathan: "a bit better, maybe we'll make it better when creating the avatar". Revisit with the real avatar (proper shoulders, a grip pose, the gauntlet fitted to the forearm).)
 
 ## Mindhand: the mind-controlled robotic hand (gauntlet done 2026-09-30; tune by playing)
 

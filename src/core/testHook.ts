@@ -58,7 +58,7 @@ export function installTestHook() {
       /** Runs the new-version check now (5A); resolves true when a newer deploy was found. */
       checkVersion: () => versionCheck.run(),
       /** Moves the walking chase camera (close-ups for screenshots). */
-      setWalkCamera: (back: number, up: number, lookAhead = 0) => Object.assign(WALK, { back, up, lookAhead }),
+      setWalkCamera: (back: number, up: number, lookAhead = 0, lookY = 1) => Object.assign(WALK, { back, up, lookAhead, lookY }),
       /** Faces the walker a heading (radians, 0 = north), so tests don't steer by keyboard timing. */
       setWalkYaw: (yaw: number) => {
         bodies.walkYaw = yaw;

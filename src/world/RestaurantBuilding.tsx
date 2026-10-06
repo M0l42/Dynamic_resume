@@ -1,11 +1,11 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SphereGeometry, type BufferGeometry, type Group } from "three";
+import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SphereGeometry, Vector3, type BufferGeometry, type Group } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { burgerGeometry } from "../games/restaurant/burgers";
 import type { Tray } from "../games/restaurant/logic";
 import { useGame } from "../core/store";
-import { Arm, SHOULDERS, followBody } from "./Arm";
+import { followBody, jointPosition } from "./Arm";
 import { Label } from "./Label";
 import { NearOnly } from "./NearOnly";
 import { PLAN } from "./plan";
@@ -153,20 +153,28 @@ function TrayMesh({ tray, at, y }: { tray: Tray; at: [number, number]; y: number
   return <mesh geometry={geometry} material={material} position={[at[0], 0, at[1]]} castShadow />;
 }
 
-/** The tray in your hands: out in front of you, held by both arms (follows the walker's body). */
+/** The tray sits a little above the hands' bones (the palms are under it). */
+const TRAY_ON_PALMS = 0.03;
+const handL = new Vector3();
+const handR = new Vector3();
+
+/** The tray in your hands: carried between the avatar's two hands (follows the body's turn, rests on the palms). */
 export function CarriedTray() {
   const tray = useGame((s) => s.carrying);
   const group = useRef<Group>(null);
   const geometry = useMemo(() => (tray ? trayGeometry(tray, 0) : null), [tray]);
   useFrame(() => {
-    if (group.current) group.current.visible = useGame.getState().mode.kind === "walk" && followBody(group.current);
+    const o = group.current;
+    if (!o) return;
+    o.visible = useGame.getState().mode.kind === "walk" && followBody(o);
+    // Between the two hands, resting on the palms; with no avatar, out in front of the body.
+    if (jointPosition("hand", "left", handL) && jointPosition("hand", "right", handR)) o.position.copy(handL).add(handR).multiplyScalar(0.5);
+    else o.translateZ(-0.6);
   });
   if (!tray || !geometry) return null;
   return (
     <group ref={group}>
-      <mesh geometry={geometry} material={material} position={[0, -0.05, -0.6]} castShadow />
-      <Arm from={SHOULDERS[0]} to={[-0.32, -0.02, -0.5]} />
-      <Arm from={SHOULDERS[1]} to={[0.32, -0.02, -0.5]} />
+      <mesh geometry={geometry} material={material} position={[0, TRAY_ON_PALMS, 0]} castShadow />
     </group>
   );
 }

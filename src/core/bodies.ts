@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Vector3, type Object3D } from "three";
 import type { EcctrlHandle } from "ecctrl";
 import type { EcctrlVehicleHandle } from "ecctrl/vehicle";
 import type { ResumePoint } from "./resumePoint";
@@ -20,8 +20,16 @@ export const bodies = {
    */
   walkYaw: 0,
   walker: null as EcctrlHandle | null,
-  /** Arms something else draws right now (held pistols, the tray, the gauntlet): the avatar hides its own on that side. */
-  armsHeld: { left: 0, right: 0 },
+  /**
+   * The avatar's hand-holding rig, set by world/Avatar while it's mounted: the bones props
+   * attach to (hands, shoulders), so a pistol or the gauntlet follows the real arm.
+   */
+  rig: null as null | { hand: Record<"left" | "right", Object3D>; shoulder: Record<"left" | "right", Object3D> },
+  /**
+   * Where a side's arm should point (a unit vector in the props' frame, -Z ahead), or null to
+   * leave it to the animation. Whatever holds something out in front of you sets it while it's held.
+   */
+  armAim: { left: null, right: null } as Record<"left" | "right", Vector3 | null>,
   car: null as EcctrlVehicleHandle | null,
   /** Set by the climber while mounted: moves toward a direction (keyboard) or grabs a hold (tap). */
   climb: null as null | { move: (dir: { x: number; y: number }) => void; route: Route; state: () => ClimbState },

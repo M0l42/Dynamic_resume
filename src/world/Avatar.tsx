@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useAnimations, useGLTF } from "@react-three/drei";
-import { Color, LoopOnce, LoopRepeat, type AnimationAction, type BufferAttribute, type Group, type Mesh, type MeshStandardMaterial } from "three";
+import { Color, LoopOnce, LoopRepeat, Quaternion, Vector3, type AnimationAction, type BufferAttribute, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
@@ -28,6 +28,34 @@ const FEET_BELOW_CENTER = 0.84;
 const FADE = 0.18;
 
 const tint = new Color();
+
+/** Scratch values for steering an arm. */
+const from = new Vector3();
+const to = new Vector3();
+const current = new Vector3();
+const wanted = new Vector3();
+const turn = new Quaternion();
+const world = new Quaternion();
+const parentWorld = new Quaternion();
+const holderQuat = new Quaternion();
+
+/**
+ * Turns `bone` so the line from it to `child` points `weight` of the way from where the
+ * animation left it toward `aim` (world space), then refreshes the chain below it.
+ */
+function steerBone(bone: Object3D, child: Object3D, aim: Vector3, weight: number) {
+  bone.updateWorldMatrix(true, false);
+  child.updateWorldMatrix(true, false);
+  from.setFromMatrixPosition(bone.matrixWorld);
+  to.setFromMatrixPosition(child.matrixWorld);
+  current.subVectors(to, from).normalize();
+  wanted.copy(current).lerp(aim, weight).normalize();
+  turn.setFromUnitVectors(current, wanted);
+  bone.getWorldQuaternion(world).premultiply(turn);
+  bone.parent!.getWorldQuaternion(parentWorld);
+  bone.quaternion.copy(parentWorld.invert().multiply(world));
+  bone.updateMatrixWorld(true);
+}
 
 /** The body's color slots, in the order scripts/build-avatar.ts numbers them. */
 function regionColors(look: Look): string[] {
@@ -98,13 +126,31 @@ export function Avatar() {
     });
     return copy;
   }, [gltf]);
-  const group = useRef<Group>(null);
-  const { actions } = useAnimations(clips, group);
+  const rootRef = useRef<Group>(null);
+  const { actions } = useAnimations(clips, rootRef);
   const loco = useMemo(() => new Locomotion(), []);
   const current = useRef<AnimationAction | null>(null);
   const look = useLook((s) => s.look);
 
   useEffect(() => applyLook(model, look), [model, look]);
+
+  // The bones props attach to, and the arms' aim blend (0 = the animation's, 1 = pointed at the aim).
+  const bones = useMemo(() => {
+    const get = (name: string) => model.getObjectByName(name)!;
+    return {
+      upper: { left: get("upperarm_l"), right: get("upperarm_r") },
+      lower: { left: get("lowerarm_l"), right: get("lowerarm_r") },
+      hand: { left: get("hand_l"), right: get("hand_r") },
+    };
+  }, [model]);
+  useEffect(() => {
+    bodies.rig = { hand: bones.hand, shoulder: bones.upper };
+    return () => {
+      bodies.rig = null;
+    };
+  }, [bones]);
+  const aim = useRef({ left: 0, right: 0 });
+  const aimDir = useMemo(() => ({ left: new Vector3(0, 0, 1), right: new Vector3(0, 0, 1) }), []);
 
   useFrame((_, delta) => {
     const w = bodies.walker;
@@ -124,10 +170,25 @@ export function Avatar() {
       current.current = next;
     }
     next.timeScale = play.timeScale;
+
+    // After the animation: point the arms where held props want them (pistols out ahead, the gauntlet).
+    // Props' frame has -Z ahead; the model's has +Z: a half turn about Y.
+    const root = rootRef.current;
+    if (!root) return;
+    root.getWorldQuaternion(holderQuat);
+    for (const side of ["left", "right"] as const) {
+      const want = bodies.armAim[side];
+      if (want) aimDir[side].set(-want.x, want.y, -want.z).applyQuaternion(holderQuat);
+      aim.current[side] += ((want ? 1 : 0) - aim.current[side]) * Math.min(1, delta * 12);
+      const w = aim.current[side];
+      if (w < 0.01) continue;
+      steerBone(bones.upper[side], bones.lower[side], aimDir[side], w);
+      steerBone(bones.lower[side], bones.hand[side], aimDir[side], w);
+    }
   });
 
   return (
-    <group ref={group} position={[0, -FEET_BELOW_CENTER, 0]} scale={SCALE}>
+    <group ref={rootRef} position={[0, -FEET_BELOW_CENTER, 0]} scale={SCALE}>
       <primitive object={model} />
     </group>
   );

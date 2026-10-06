@@ -60,7 +60,8 @@ export class Locomotion {
     if (this.phase === "land") return { clip: "Jump_Land", timeScale: 1, once: true };
 
     const speed = Math.abs(m.forward);
-    if (speed < 0.4) return { clip: "Idle_Loop", timeScale: 1, once: false };
+    // Standing with a tray: the carry clip held on its first frame (arms out, tray level).
+    if (speed < 0.4) return m.carrying ? { clip: "Walk_Carry_Loop", timeScale: 0, once: false } : { clip: "Idle_Loop", timeScale: 1, once: false };
     const sign = m.forward < 0 ? -1 : 1;
     if (m.carrying) return { clip: "Walk_Carry_Loop", timeScale: sign * clamp(speed / CARRY_SPEED, 0.6, 2.2), once: false };
     if (speed < SPRINT_FROM) return { clip: "Jog_Fwd_Loop", timeScale: sign * clamp(speed / JOG_SPEED, 0.6, 2.2), once: false };

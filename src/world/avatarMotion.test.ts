@@ -24,9 +24,10 @@ describe("avatar motion", () => {
     expect(quick).toBeGreaterThan(slow);
   });
 
-  it("carries the tray while walking with one, but still idles when standing", () => {
+  it("walks with the tray held out, and stands holding it still", () => {
     expect(run(new Locomotion(), 1, { forward: 4, vy: 0, carrying: true }).clip).toBe("Walk_Carry_Loop");
-    expect(run(new Locomotion(), 1, { forward: 0, vy: 0, carrying: true }).clip).toBe("Idle_Loop");
+    const standing = run(new Locomotion(), 1, { forward: 0, vy: 0, carrying: true });
+    expect(standing).toMatchObject({ clip: "Walk_Carry_Loop", timeScale: 0 });
   });
 
   it("takes off, loops in the air, and lands", () => {

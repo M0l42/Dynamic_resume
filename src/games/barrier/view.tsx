@@ -8,7 +8,7 @@ import { useGame, type FightHud } from "../../core/store";
 import { PLAN } from "../../world/plan";
 import { SNAKE_CELL, valleyMap } from "../../world/snakeMap";
 import { NearOnly } from "../../world/NearOnly";
-import { Arm, GRIPS, SHOULDERS, followBody } from "../../world/Arm";
+import { holdInHand, useArmAim } from "../../world/Arm";
 import type { Toy } from "../../world/worldPlan";
 import { PLAYER_HP, SLAM_LANDS, SLAM_TIME, WAKE_UP, isFree, nextRound, snap, standing, start, step, type Fight } from "./logic";
 
@@ -104,6 +104,14 @@ function hudOf(f: Fight): FightHud {
   };
 }
 
+/** Arm directions while shooting (props' frame, -Z ahead): out in front, a touch apart. */
+const AIM_LEFT: [number, number, number] = [-0.16, 0.0, -1];
+const AIM_RIGHT: [number, number, number] = [0.16, 0.0, -1];
+/** The pistols were modeled for a bigger body: shrunk to sit in this avatar's hand. */
+const GUN_SCALE = 0.55;
+/** The pistol's origin sits this far (props' frame) from the palm, so its grip (0.1 below the origin, scaled) is in the hand. */
+const GUN_IN_HAND: [number, number, number] = [0, 0.1 * GUN_SCALE, -0.05 * GUN_SCALE];
+
 function LiveFight({ toy }: { toy: Toy }) {
   const gauntletOn = useGame((s) => s.gauntlet !== null);
   const [initial] = useState(() => {
@@ -119,7 +127,11 @@ function LiveFight({ toy }: { toy: Toy }) {
   const scale = initial.round <= 1 ? BOSS_SCALE : 1;
   const shown = useRef("");
   const parts = useRef<(InstancedMesh | null)[]>([]);
-  const guns = useRef<Group>(null);
+  const gunL = useRef<Group>(null);
+  const gunR = useRef<Group>(null);
+  // Both arms out ahead, each with its pistol (the gauntlet, when worn, is the left arm and aims itself).
+  useArmAim("left", gauntletOn ? null : AIM_LEFT);
+  useArmAim("right", AIM_RIGHT);
   const bullets = useRef<InstancedMesh>(null);
   /** Each barrier's heading, kept once it's down so it topples where it faced. */
   const yaws = useRef<number[]>([]).current;
@@ -227,8 +239,9 @@ function LiveFight({ toy }: { toy: Toy }) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
 
-    // Your pistols, one each side, pointing where you face.
-    if (guns.current) followBody(guns.current);
+    // Your pistols, one in each hand, pointing where you face.
+    if (gunL.current) holdInHand(gunL.current, "left", GUN_IN_HAND);
+    if (gunR.current) holdInHand(gunR.current, "right", GUN_IN_HAND);
 
     const mesh = bullets.current;
     if (mesh) {
@@ -253,22 +266,16 @@ function LiveFight({ toy }: { toy: Toy }) {
           castShadow
         />
       ))}
-      <group ref={guns}>
-        {/* Your arms, shoulders to grips: you're holding them. Wearing the gauntlet, it's
-            your left arm, and it holds the left pistol itself (games/gauntlet). */}
-        {!gauntletOn && <Arm from={SHOULDERS[0]} to={GRIPS[0]} />}
-        <Arm from={SHOULDERS[1]} to={GRIPS[1]} />
-        {[-1, 1].map((side) => (
-          <group key={side} position={[side * 0.45, 0.05, -0.25]}>
-            <mesh material={gunMaterial} position={[0, -0.1, 0.05]} rotation-x={-0.25} castShadow>
-              <boxGeometry args={[0.1, 0.24, 0.13]} />
-            </mesh>
-            <mesh material={gunMaterial} position={[0, 0.04, -0.14]} castShadow>
-              <boxGeometry args={[0.11, 0.12, 0.46]} />
-            </mesh>
-          </group>
-        ))}
-      </group>
+      {[gunL, gunR].map((ref, i) => (
+        <group key={i} ref={ref} scale={GUN_SCALE}>
+          <mesh material={gunMaterial} position={[0, -0.1, 0.05]} rotation-x={-0.25} castShadow>
+            <boxGeometry args={[0.1, 0.24, 0.13]} />
+          </mesh>
+          <mesh material={gunMaterial} position={[0, 0.04, -0.14]} castShadow>
+            <boxGeometry args={[0.11, 0.12, 0.46]} />
+          </mesh>
+        </group>
+      ))}
       <instancedMesh ref={bullets} args={[undefined, bulletMaterial, MAX_BULLETS]} frustumCulled={false}>
         <sphereGeometry args={[0.09, 6, 4]} />
       </instancedMesh>

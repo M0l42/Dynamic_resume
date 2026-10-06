@@ -21,7 +21,7 @@ import { bodies } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
 import { useGame, type GauntletHud } from "../../core/store";
 import { NearOnly } from "../../world/NearOnly";
-import { GRIPS, SHOULDERS, followBody, useHeldArm } from "../../world/Arm";
+import { followBody, jointPosition } from "../../world/Arm";
 import type { Toy } from "../../world/worldPlan";
 import { STONE_COLORS, init, step, type Gauntlet } from "./logic";
 
@@ -66,17 +66,16 @@ const DUST_BITS = 90;
  * out to the side (clear of the body, so the chase camera sees it), charged up to 45°
  * ahead, or reaching the left pistol's grip with its palm.
  */
-/** Sized so its palm (0.77 up the model) lands on the pistol's grip when it reaches for it. */
-const GAUNTLET_SCALE = new Vector3(...GRIPS[0]).distanceTo(new Vector3(...SHOULDERS[0])) / 0.77;
-const POSE = (() => {
-  const down = new Vector3(0, -1, 0);
-  const toGrip = new Vector3(...GRIPS[0]).sub(new Vector3(...SHOULDERS[0])).normalize();
-  return {
-    rest: new Quaternion().setFromEuler(new Euler(0.45, 0, -0.45)),
-    charged: new Quaternion().setFromEuler(new Euler(Math.PI / 4, 0, -0.45)),
-    grip: new Quaternion().setFromUnitVectors(down, toGrip),
-  };
-})();
+/** The glove's palm sits this far along its model (0.77 of its length); it's scaled so the palm lands on the avatar's hand. */
+const PALM = 0.77;
+/** Shooting: the arm out ahead, a touch to the left (props' frame, -Z ahead), where the left pistol is. */
+const AIM_FIGHT = new Vector3(-0.16, 0, -1).normalize();
+const DOWN = new Vector3(0, -1, 0);
+const POSE = {
+  rest: new Quaternion().setFromEuler(new Euler(0.45, 0, -0.45)),
+  charged: new Quaternion().setFromEuler(new Euler(Math.PI / 4, 0, -0.45)),
+  grip: new Quaternion().setFromUnitVectors(DOWN, AIM_FIGHT),
+};
 const DUST_TIME = 1.4;
 
 /** The hand with its five stones on the back; `lit` stones glow, all pulse when charged. */
@@ -132,10 +131,10 @@ function hudOf(g: Gauntlet): GauntletHud {
 }
 
 function WornGauntlet({ toy }: { toy: Toy }) {
-  useHeldArm("left");
   const state = useRef<Gauntlet>(init((Math.floor(performance.now()) % 9973) + 1));
   const glove = useRef<Group>(null);
   const shoulder = useRef<Group>(null);
+  const palm = useRef<Group>(null);
   const dust = useRef<InstancedMesh>(null);
   const burst = useRef<{ at: Vector3; t: number } | null>(null);
   const blinkWasDown = useRef(false);
@@ -148,6 +147,7 @@ function WornGauntlet({ toy }: { toy: Toy }) {
   useEffect(
     () => () => {
       useGame.getState().setGauntlet(null);
+      bodies.armAim.left = null;
       delete bodies.toyStates[toy.id];
       materials.forEach((m) => m.dispose());
     },
@@ -188,13 +188,22 @@ function WornGauntlet({ toy }: { toy: Toy }) {
 
     // The glove, on your left hand, fingers forward, stones glowing (breathing once charged).
     lightStones(materials, g.stones, g.charged ? (Math.sin(clock.elapsedTime * 6) + 1) / 2 : 0);
-    if (glove.current) glove.current.visible = walking && followBody(glove.current);
+    // The glove is on the avatar's left hand: anchored at its shoulder, sized so the palm meets the hand.
+    if (glove.current) {
+      glove.current.visible = walking && followBody(glove.current);
+      if (jointPosition("shoulder", "left", scratch.v)) {
+        glove.current.position.copy(scratch.v);
+        if (palm.current && jointPosition("hand", "left", scratch.s)) palm.current.scale.setScalar(scratch.s.distanceTo(scratch.v) / PALM);
+      }
+    }
     // The arm: in a fight it holds the left pistol; otherwise it rests out to the side, and
     // comes up to 45° ahead once charged, no higher.
     if (shoulder.current) {
       const fighting = game.fight !== null && game.fight.result === null;
       const target = fighting ? POSE.grip : g.charged ? POSE.charged : POSE.rest;
       shoulder.current.quaternion.slerp(target, Math.min(1, delta * 8));
+      // The avatar's own arm follows it.
+      (bodies.armAim.left ??= new Vector3()).copy(DOWN).applyQuaternion(shoulder.current.quaternion);
     }
 
     // The snap's dust: a ring of grains blown outward from you, fading.
@@ -223,8 +232,8 @@ function WornGauntlet({ toy }: { toy: Toy }) {
     <>
       <group ref={glove}>
         {/* The gauntlet is your left arm: its forearm hinges at the shoulder (stones toward the camera). */}
-        <group ref={shoulder} position={SHOULDERS[0]} quaternion={POSE.rest}>
-          <group rotation={[Math.PI, Math.PI, 0]} scale={GAUNTLET_SCALE}>
+        <group ref={shoulder} quaternion={POSE.rest}>
+          <group ref={palm} rotation={[Math.PI, Math.PI, 0]}>
             <Hand stones={materials} />
           </group>
         </group>
