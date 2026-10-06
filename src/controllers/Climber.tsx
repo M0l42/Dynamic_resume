@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Avatar } from "../world/Avatar";
-import { HOLD_OUT, climbPose } from "./climbPose";
+import { useRapier } from "@react-three/rapier";
+import { HOLD_OUT, climbPose, type GroundAt } from "./climbPose";
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
 import {
@@ -113,6 +114,11 @@ export function Climber({ pitch }: { pitch: Pitch }) {
 
   // The avatar on the wall (./climbPose): hands on the holds, the body hanging from them.
   const climber = useMemo(climbPose, []);
+  const { world, rapier } = useRapier();
+  const groundAt = useMemo<GroundAt>(() => (x, y, z) => {
+    const hit = world.castRay(new rapier.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 60, true, rapier.QueryFilterFlags.EXCLUDE_SENSORS);
+    return hit ? y - hit.timeOfImpact : null;
+  }, [world, rapier]);
   useEffect(() => {
     bodies.pose = climber.pose;
     return () => {
@@ -121,7 +127,7 @@ export function Climber({ pitch }: { pitch: Pitch }) {
   }, [climber]);
   useFrame((_, delta) => {
     const s = stateRef.current;
-    climber.update(delta, route.holds[s.left]!, route.holds[s.right]!, pitch.surface, pitch.base[1]);
+    climber.update(delta, route.holds[s.left]!, route.holds[s.right]!, pitch.surface, groundAt);
   });
 
   const reachable = new Set(reachableHolds(route, state));

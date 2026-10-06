@@ -33,7 +33,10 @@ const spot = new Vector3();
 const a = new Vector3();
 const b = new Vector3();
 
-export function climbPose(): { pose: AvatarPose; update: (delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, groundY: number) => void; reset: () => void } {
+/** The height of whatever is solid straight below a point (the ground, a ledge, the foot of a slab), or null. */
+export type GroundAt = (x: number, y: number, z: number) => number | null;
+
+export function climbPose(): { pose: AvatarPose; update: (delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, groundAt: GroundAt) => void; reset: () => void } {
   const pose: AvatarPose = {
     origin: new Vector3(),
     quaternion: new Quaternion(),
@@ -51,12 +54,22 @@ export function climbPose(): { pose: AvatarPose; update: (delta: number, holdA: 
   const handA = new Vector3();
   const handB = new Vector3();
   let ready = false;
+  let ground = -Infinity;
   const size = CLIMB_SCALE;
 
-  function update(delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, groundY: number) {
+  function update(delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, groundAt: GroundAt) {
     const k = ready ? 1 - Math.exp(-Math.min(delta, 0.1) * 14) : 1;
-    ready = true;
     const cx = (holdA.x + holdB.x) / 2;
+    // What's solid under the climber: a point just off the rock at the hands' height, looking straight down.
+    const handsY = Math.max(holdA.y, holdB.y);
+    const lookOut = new Vector3(...surface.frame(cx, handsY).out);
+    lookOut.y = 0;
+    if (lookOut.lengthSq() < 1e-6) lookOut.set(0, 0, 1);
+    const probe = new Vector3(...surface.point(cx, handsY, 0)).addScaledVector(lookOut.normalize(), 0.5);
+    const found = groundAt(probe.x, probe.y, probe.z);
+    ground = found === null ? -Infinity : ready && Number.isFinite(ground) ? ground + (found - ground) * k : found;
+    const groundY = ground;
+    ready = true;
     // The shoulders hang an arm under the higher hand, but never so low the feet would be under the ground.
     const shoulderY = Math.max(Math.max(holdA.y, holdB.y) - ARM * size * 0.8, groundY + (TORSO + PELVIS) * size);
 
