@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Ecctrl, type EcctrlHandle } from "ecctrl";
 import { Vector3 } from "three";
@@ -131,7 +131,9 @@ export function Walker({ active }: { active: boolean }) {
       maxRunVel={runVel}
       name="walker"
     >
-      <Avatar />
+      <Suspense fallback={null}>
+        <Avatar />
+      </Suspense>
     </Ecctrl>
   );
 }

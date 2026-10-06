@@ -12,7 +12,7 @@ const smoothedLook = new Vector3();
 const forward = new Vector3();
 
 /** Chase-camera distances (m). Walking sits closer and a bit lower than driving. */
-const WALK = { back: 7, up: 3.6, lookAhead: 2 };
+export const WALK = { back: 7, up: 3.6, lookAhead: 2 };
 const DRIVE = { back: 9, up: 4, lookAhead: 0 };
 
 /**

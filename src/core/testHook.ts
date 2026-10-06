@@ -7,6 +7,7 @@ import { pitchById } from "../world/pitches";
 import { versionCheck } from "../ui/UpdateToast";
 import { PLAN, exhibitById } from "../world/plan";
 import { PARKOUR_DIR } from "../world/worldPlan";
+import { WALK } from "../world/FollowCamera";
 
 /**
  * ?test=1 exposes a tiny API so Playwright can assert on game state instead of pixels,
@@ -56,6 +57,8 @@ export function installTestHook() {
       gauntlet: () => useGame.getState().gauntlet,
       /** Runs the new-version check now (5A); resolves true when a newer deploy was found. */
       checkVersion: () => versionCheck.run(),
+      /** Moves the walking chase camera (close-ups for screenshots). */
+      setWalkCamera: (back: number, up: number, lookAhead = 0) => Object.assign(WALK, { back, up, lookAhead }),
       /** Faces the walker a heading (radians, 0 = north), so tests don't steer by keyboard timing. */
       setWalkYaw: (yaw: number) => {
         bodies.walkYaw = yaw;

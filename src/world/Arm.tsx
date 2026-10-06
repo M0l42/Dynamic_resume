@@ -1,10 +1,7 @@
-import { useEffect, useMemo } from "react";
-import { CylinderGeometry, MeshStandardMaterial, Quaternion, Vector3, type Object3D } from "three";
+import { useEffect } from "react";
+import { Quaternion, Vector3, type Object3D } from "three";
 import { bodies } from "../core/bodies";
 
-/** The avatar's sleeve color (world/Avatar): arms read as part of the body. */
-export const AVATAR_COLOR = "#C8743A";
-export const armMaterial = new MeshStandardMaterial({ color: AVATAR_COLOR, flatShading: true });
 /** The avatar faces its local +Z; arms and props are laid out with -Z ahead: a half turn apart. */
 const HALF_TURN = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 
@@ -38,21 +35,11 @@ export function useHeldArm(side: "left" | "right") {
 }
 
 /**
- * An arm from a shoulder to a hand (the avatar's local frame: center of the capsule, -Z
- * ahead), for props the player holds, like the barrier fight's pistols.
+ * Marks that a prop is drawn on the avatar's `from` shoulder side while mounted (held
+ * pistols, the carried tray). The avatar's own arm is the real one and does the holding
+ * (its clips), so this draws nothing; the prop's mesh stays where the hand is.
  */
-export function Arm({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
+export function Arm({ from }: { from: [number, number, number]; to?: [number, number, number] }) {
   useHeldArm(from[0] < 0 ? "left" : "right");
-  const { geometry, position, quaternion } = useMemo(() => {
-    const a = new Vector3(...from);
-    const b = new Vector3(...to);
-    const dir = b.clone().sub(a);
-    const length = dir.length();
-    return {
-      geometry: new CylinderGeometry(0.07, 0.06, length, 6),
-      position: a.clone().add(b).multiplyScalar(0.5),
-      quaternion: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir.normalize()),
-    };
-  }, [from, to]);
-  return <mesh geometry={geometry} material={armMaterial} position={position} quaternion={quaternion} castShadow />;
+  return null;
 }

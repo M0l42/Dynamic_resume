@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "size": "size-limit",
     "check:privacy": "tsx scripts/check-privacy.ts",
-    "assets": "tsx scripts/assets.ts"
+    "assets": "tsx scripts/assets.ts",
+    "avatar": "tsx scripts/build-avatar.ts"
   },
   "private": true,
   "dependencies": {
