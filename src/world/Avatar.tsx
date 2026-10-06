@@ -6,6 +6,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
 import { useLook, type Look } from "../core/look";
+import { STONE_COLORS } from "../games/gauntlet/logic";
 import { Locomotion } from "./avatarMotion";
 
 /**
@@ -87,13 +88,16 @@ function paintBody(mesh: Mesh, look: Look) {
   colors.needsUpdate = true;
 }
 
-/** Applies the look to the cloned model: colors, which hair, beard, glasses and hood show. */
-function applyLook(root: Group, look: Look) {
+/** The printed hand's off-white (the gauntlet pedestal's). */
+const GAUNTLET_WHITE = "#EDE6DA";
+
+/** Applies the look to the cloned model: colors, which hair, beard, glasses and hood show, and the arm or the gauntlet. */
+function applyLook(root: Group, look: Look, gauntlet: boolean) {
   root.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
     const paint = (hex: string) => (mesh.material as MeshStandardMaterial).color.set(hex);
-    if (o.name === "body") paintBody(mesh, look);
+    if (o.name === "body" || o.name === "ArmLeft") paintBody(mesh, look);
     else if (/^Hair_/.test(o.name)) {
       o.visible = o.name === look.hair;
       paint(look.hairColor);
@@ -108,6 +112,34 @@ function applyLook(root: Group, look: Look) {
       paint(look.topColor);
     }
   });
+  // The left arm, or the gauntlet in its place (a mesh each; the gauntlet's stones are lit by its game).
+  const show = (name: string, on: boolean) => {
+    const o = root.getObjectByName(name);
+    if (o) o.visible = on;
+  };
+  show("ArmLeft", !gauntlet);
+  show("Gauntlet", gauntlet);
+  show("GauntletStones", gauntlet);
+}
+
+/** The gauntlet's glove color and its five stones' materials (colors from the game's rules), found in the model. */
+function gauntletMaterials(root: Group): MeshStandardMaterial[] {
+  const stones: MeshStandardMaterial[] = [];
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const material = mesh.material as MeshStandardMaterial;
+    if (material.name === "Gauntlet") material.color.set(GAUNTLET_WHITE);
+    const stone = /^stone(\d)$/.exec(material.name);
+    if (stone) {
+      const i = Number(stone[1]);
+      material.color.set(STONE_COLORS[i]!);
+      material.emissive.set(STONE_COLORS[i]!);
+      material.emissiveIntensity = 0.05;
+      stones[i] = material;
+    }
+  });
+  return stones;
 }
 
 export function Avatar() {
@@ -119,7 +151,7 @@ export function Avatar() {
       const mesh = o as Mesh;
       if (mesh.isMesh) {
         // Only the big pieces cast shadows: each caster is another draw call in the shadow pass.
-        mesh.castShadow = mesh.name === "body";
+        mesh.castShadow = mesh.name === "body" || mesh.name === "ArmLeft" || mesh.name === "Gauntlet";
         // Skinned bounds follow the bind pose, not the animation: never cull by them.
         mesh.frustumCulled = false;
       }
@@ -131,8 +163,9 @@ export function Avatar() {
   const loco = useMemo(() => new Locomotion(), []);
   const current = useRef<AnimationAction | null>(null);
   const look = useLook((s) => s.look);
+  const gauntlet = useGame((s) => s.gauntlet !== null);
 
-  useEffect(() => applyLook(model, look), [model, look]);
+  useEffect(() => applyLook(model, look, gauntlet), [model, look, gauntlet]);
 
   // The bones props attach to, and the arms' aim blend (0 = the animation's, 1 = pointed at the aim).
   const bones = useMemo(() => {
@@ -143,12 +176,13 @@ export function Avatar() {
       hand: { left: get("hand_l"), right: get("hand_r") },
     };
   }, [model]);
+  const stones = useMemo(() => gauntletMaterials(model), [model]);
   useEffect(() => {
-    bodies.rig = { hand: bones.hand, shoulder: bones.upper };
+    bodies.rig = { hand: bones.hand, shoulder: bones.upper, stones };
     return () => {
       bodies.rig = null;
     };
-  }, [bones]);
+  }, [bones, stones]);
   const aim = useRef({ left: 0, right: 0 });
   const aimDir = useMemo(() => ({ left: new Vector3(0, 0, 1), right: new Vector3(0, 0, 1) }), []);
 

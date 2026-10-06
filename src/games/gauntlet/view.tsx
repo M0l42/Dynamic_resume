@@ -13,7 +13,6 @@ import {
   TorusGeometry,
   Vector3,
   type BufferGeometry,
-  type Group,
   type InstancedMesh,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -21,7 +20,6 @@ import { bodies } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
 import { useGame, type GauntletHud } from "../../core/store";
 import { NearOnly } from "../../world/NearOnly";
-import { followBody, jointPosition } from "../../world/Arm";
 import type { Toy } from "../../world/worldPlan";
 import { STONE_COLORS, init, step, type Gauntlet } from "./logic";
 
@@ -62,37 +60,17 @@ const dustMaterial = new MeshStandardMaterial({ color: "#B9A58A", emissive: new 
 const DUST_BITS = 90;
 /** The worn arm's swing forward from hanging straight down (radians). */
 /**
- * The worn arm's poses (hanging straight down is identity): resting forward a little and
- * out to the side (clear of the body, so the chase camera sees it), charged up to 45°
- * ahead, or reaching the left pistol's grip with its palm.
+ * The worn arm only leaves its animation for two moments: raised 45° ahead once charged,
+ * and out in front holding the left pistol in a fight (props' frame, -Z ahead; hanging
+ * straight down is identity). The rest of the time it swings with the walk like any arm.
  */
-/** The glove's palm sits this far along its model (0.77 of its length); it's scaled so the palm lands on the avatar's hand. */
-const PALM = 0.77;
-/** Shooting: the arm out ahead, a touch to the left (props' frame, -Z ahead), where the left pistol is. */
 const AIM_FIGHT = new Vector3(-0.16, 0, -1).normalize();
 const DOWN = new Vector3(0, -1, 0);
 const POSE = {
-  rest: new Quaternion().setFromEuler(new Euler(0.45, 0, -0.45)),
   charged: new Quaternion().setFromEuler(new Euler(Math.PI / 4, 0, -0.45)),
   grip: new Quaternion().setFromUnitVectors(DOWN, AIM_FIGHT),
 };
 const DUST_TIME = 1.4;
-
-/** The hand with its five stones on the back; `lit` stones glow, all pulse when charged. */
-function Hand({ stones }: { stones: MeshStandardMaterial[] }) {
-  return (
-    <group>
-      <mesh geometry={handGeometry} material={handMaterial} castShadow />
-      {stones.map((material, i) => (
-        <mesh key={i} material={material} position={stoneAt(i)}>
-          <boxGeometry args={[0.038, 0.038, 0.03]} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-const stoneMaterials = () => STONE_COLORS.map((c) => new MeshStandardMaterial({ color: c, emissive: new Color(c), emissiveIntensity: 0.05 }));
 
 /** Lights `lit` stones; `pulse` (0..1) makes them all breathe once charged. */
 function lightStones(materials: MeshStandardMaterial[], lit: number, pulse = 0) {
@@ -132,16 +110,14 @@ function hudOf(g: Gauntlet): GauntletHud {
 
 function WornGauntlet({ toy }: { toy: Toy }) {
   const state = useRef<Gauntlet>(init((Math.floor(performance.now()) % 9973) + 1));
-  const glove = useRef<Group>(null);
-  const shoulder = useRef<Group>(null);
-  const palm = useRef<Group>(null);
+  // The raised arm's pose, eased between charged and shooting (it swings, it doesn't snap).
+  const pose = useRef(new Quaternion().copy(POSE.charged));
   const dust = useRef<InstancedMesh>(null);
   const burst = useRef<{ at: Vector3; t: number } | null>(null);
   const blinkWasDown = useRef(false);
   const blinks = useRef(pressCount(...KEYS.blink));
   const shown = useRef("");
   const snaps = useRef(0);
-  const materials = useMemo(stoneMaterials, []);
   const scratch = useMemo(() => ({ m: new Matrix4(), q: new Quaternion(), v: new Vector3(), s: new Vector3(), hidden: new Matrix4().makeScale(0, 0, 0) }), []);
 
   useEffect(
@@ -149,9 +125,8 @@ function WornGauntlet({ toy }: { toy: Toy }) {
       useGame.getState().setGauntlet(null);
       bodies.armAim.left = null;
       delete bodies.toyStates[toy.id];
-      materials.forEach((m) => m.dispose());
     },
-    [toy.id, materials],
+    [toy.id],
   );
 
   useFrame(({ clock }, delta) => {
@@ -186,24 +161,17 @@ function WornGauntlet({ toy }: { toy: Toy }) {
     }
     bodies.toyStates[toy.id] = { ...hud, charged: g.charged ? 1 : 0, snaps: snaps.current };
 
-    // The glove, on your left hand, fingers forward, stones glowing (breathing once charged).
-    lightStones(materials, g.stones, g.charged ? (Math.sin(clock.elapsedTime * 6) + 1) / 2 : 0);
-    // The glove is on the avatar's left hand: anchored at its shoulder, sized so the palm meets the hand.
-    if (glove.current) {
-      glove.current.visible = walking && followBody(glove.current);
-      if (jointPosition("shoulder", "left", scratch.v)) {
-        glove.current.position.copy(scratch.v);
-        if (palm.current && jointPosition("hand", "left", scratch.s)) palm.current.scale.setScalar(scratch.s.distanceTo(scratch.v) / PALM);
-      }
-    }
-    // The arm: in a fight it holds the left pistol; otherwise it rests out to the side, and
-    // comes up to 45° ahead once charged, no higher.
-    if (shoulder.current) {
-      const fighting = game.fight !== null && game.fight.result === null;
-      const target = fighting ? POSE.grip : g.charged ? POSE.charged : POSE.rest;
-      shoulder.current.quaternion.slerp(target, Math.min(1, delta * 8));
-      // The avatar's own arm follows it.
-      (bodies.armAim.left ??= new Vector3()).copy(DOWN).applyQuaternion(shoulder.current.quaternion);
+    // The stones on the avatar's gauntlet (world/Avatar), glowing; they breathe once charged.
+    const stones = bodies.rig?.stones;
+    if (stones) lightStones(stones, g.stones, g.charged ? (Math.sin(clock.elapsedTime * 6) + 1) / 2 : 0);
+    // The arm: raised once charged, out in front in a fight (it holds the left pistol); otherwise
+    // the animation's. The avatar's arm points the way while this is set.
+    const fighting = game.fight !== null && game.fight.result === null;
+    if (fighting || g.charged) {
+      pose.current.slerp(fighting ? POSE.grip : POSE.charged, Math.min(1, delta * 8));
+      (bodies.armAim.left ??= new Vector3()).copy(DOWN).applyQuaternion(pose.current);
+    } else {
+      bodies.armAim.left = null;
     }
 
     // The snap's dust: a ring of grains blown outward from you, fading.
@@ -230,14 +198,6 @@ function WornGauntlet({ toy }: { toy: Toy }) {
 
   return (
     <>
-      <group ref={glove}>
-        {/* The gauntlet is your left arm: its forearm hinges at the shoulder (stones toward the camera). */}
-        <group ref={shoulder} quaternion={POSE.rest}>
-          <group ref={palm} rotation={[Math.PI, Math.PI, 0]}>
-            <Hand stones={materials} />
-          </group>
-        </group>
-      </group>
       <instancedMesh ref={dust} args={[undefined, dustMaterial, DUST_BITS]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
       </instancedMesh>

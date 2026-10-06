@@ -154,11 +154,15 @@ class Part {
 
 // ---- the body ---------------------------------------------------------------------------------
 const parts: Part[] = [];
-const on = (joint: string) => {
+/** The left forearm and hand are their own mesh, so the game can swap them for the gauntlet. */
+const leftArm: Part[] = [];
+const part = (joint: string, into: Part[]) => {
   const p = new Part(jointIndex.get(joint)!);
-  parts.push(p);
+  into.push(p);
   return p;
 };
+const on = (joint: string) => part(joint, parts);
+const onLeft = (joint: string) => part(joint, leftArm);
 
 const pelvis = at("pelvis");
 
@@ -189,15 +193,16 @@ for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
   on(`upperarm_${side}`).ellipsoid(up, [0.068, 0.068, 0.068], 7, 4, REGION.top);
   on(`upperarm_${side}`).tube(up, sleeveEnd, [0.064, 0.064], [0.06, 0.06], 6, REGION.top);
   on(`upperarm_${side}`).tube(lerp(up, low, 0.5), sleeveEnd, [0.066, 0.066], [0.066, 0.066], 6, REGION.sleeveHem);
-  on(`upperarm_${side}`).tube(sleeveEnd, low, [0.056, 0.056], [0.05, 0.05], 6, REGION.arm);
-  on(`lowerarm_${side}`).ellipsoid(low, [0.053, 0.053, 0.053], 6, 3, REGION.arm);
-  on(`lowerarm_${side}`).tube(low, lerp(low, hand, 0.8), [0.05, 0.05], [0.044, 0.044], 6, REGION.arm);
-  on(`lowerarm_${side}`).tube(lerp(low, hand, 0.78), add(hand, [sign * 0.02, 0, 0]), [0.049, 0.049], [0.047, 0.047], 6, REGION.wrist);
-  on(`hand_${side}`).ellipsoid(add(hand, [sign * 0.07, -0.005, 0]), [0.07, 0.04, 0.05], 6, 4, REGION.skin);
+  const lower = side === "l" ? onLeft : on;
+  lower(`upperarm_${side}`).tube(sleeveEnd, low, [0.056, 0.056], [0.05, 0.05], 6, REGION.arm);
+  lower(`lowerarm_${side}`).ellipsoid(low, [0.053, 0.053, 0.053], 6, 3, REGION.arm);
+  lower(`lowerarm_${side}`).tube(low, lerp(low, hand, 0.8), [0.05, 0.05], [0.044, 0.044], 6, REGION.arm);
+  lower(`lowerarm_${side}`).tube(lerp(low, hand, 0.78), add(hand, [sign * 0.02, 0, 0]), [0.049, 0.049], [0.047, 0.047], 6, REGION.wrist);
+  lower(`hand_${side}`).ellipsoid(add(hand, [sign * 0.07, -0.005, 0]), [0.07, 0.04, 0.05], 6, 4, REGION.skin);
   if (side === "l") {
     // A smartwatch on the left wrist.
-    on("lowerarm_l").tube(lerp(low, hand, 0.62), lerp(low, hand, 0.8), [0.056, 0.056], [0.054, 0.054], 6, REGION.dark);
-    on("lowerarm_l").box(add(lerp(low, hand, 0.71), [0, 0.05, 0]), [0.03, 0.01, 0.03], REGION.dark);
+    onLeft("lowerarm_l").tube(lerp(low, hand, 0.62), lerp(low, hand, 0.8), [0.056, 0.056], [0.054, 0.054], 6, REGION.dark);
+    onLeft("lowerarm_l").box(add(lerp(low, hand, 0.71), [0, 0.05, 0]), [0.03, 0.01, 0.03], REGION.dark);
   }
 
   // Legs: trousers, knee, shin, and a rounded shoe.
@@ -210,8 +215,11 @@ for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
   on(`foot_${side}`).ellipsoid([foot[0], 0.058, 0.035], [0.066, 0.06, 0.14], 8, 4, REGION.shoes);
 }
 
-/** A skinned mesh node whose every vertex follows one bone (rigid parts). */
-function skinned(name: string, positions: number[], joints: number[], regions: number[] | null) {
+/** A skinned primitive whose every vertex follows one bone (rigid parts). */
+function primitiveOf(material: string, ps: Part[] | Part, regions: number[] | null = null) {
+  const list = Array.isArray(ps) ? ps : [ps];
+  const positions = list.flatMap((p) => p.positions);
+  const joints = list.flatMap((p) => p.joints);
   const count = positions.length / 3;
   const acc = (data: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>, type: "SCALAR" | "VEC3" | "VEC4") =>
     doc.createAccessor().setArray(data).setType(type).setBuffer(buffer);
@@ -221,26 +229,52 @@ function skinned(name: string, positions: number[], joints: number[], regions: n
     weights[i * 4] = 1;
     jointIds[i * 4] = joints[i]!;
   }
-  const prim = doc
+  return doc
     .createPrimitive()
     .setAttribute("POSITION", acc(new Float32Array(positions), "VEC3"))
     .setAttribute("JOINTS_0", acc(jointIds, "VEC4"))
     .setAttribute("WEIGHTS_0", acc(weights, "VEC4"))
-    // The vertex colors start white; the game paints them (the body by region, hair by material tint).
+    // The vertex colors start white; the game paints them (the body by region, the rest by material tint).
     .setAttribute("COLOR_0", acc(new Float32Array(count * 3).fill(1), "VEC3"))
-    .setAttribute("_REGION", acc(new Float32Array(regions ?? new Array<number>(count).fill(0)), "SCALAR"))
-    .setMaterial(doc.createMaterial(name).setRoughnessFactor(0.85).setMetallicFactor(0).setDoubleSided(name !== "body"));
-  return doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setSkin(skin);
+    .setAttribute("_REGION", acc(new Float32Array(regions ?? list.flatMap((p) => p.regions)), "SCALAR"))
+    .setMaterial(doc.createMaterial(material).setRoughnessFactor(0.85).setMetallicFactor(0).setDoubleSided(material !== "body"));
 }
+/** A skinned mesh node from primitives (one material each). */
+const meshNode = (name: string, prims: ReturnType<typeof primitiveOf>[]) => {
+  const mesh = doc.createMesh(name);
+  prims.forEach((p) => mesh.addPrimitive(p));
+  scene.addChild(doc.createNode(name).setMesh(mesh).setSkin(skin));
+};
+/** A skinned mesh node whose vertices are all in one `region` (or the parts' own). */
+const skinned = (name: string, ps: Part[] | Part, regions: number[] | null = null) => meshNode(name, [primitiveOf(name, ps, regions)]);
 
-scene.addChild(
-  skinned(
-    "body",
-    parts.flatMap((p) => p.positions),
-    parts.flatMap((p) => p.joints),
-    parts.flatMap((p) => p.regions),
-  ),
-);
+skinned("body", parts);
+skinned("ArmLeft", leftArm);
+
+// ---- the gauntlet: the white robotic arm that replaces the left forearm and hand --------------
+// Same bones as the arm it replaces, so it bends with it. The hand matches the one on its pedestal
+// (palm, four fingers, thumb); the five stones sit on its back, each its own material the game lights.
+{
+  const low = at("lowerarm_l");
+  const hand = at("hand_l");
+  const arm = new Part(jointIndex.get("lowerarm_l")!);
+  const palm = new Part(jointIndex.get("hand_l")!);
+  arm.tube(sub(low, [0.02, 0, 0]), add(hand, [0.015, 0, 0]), [0.078, 0.078], [0.066, 0.066], 6, REGION.skin); // the forearm
+  arm.tube(lerp(low, hand, 0.35), lerp(low, hand, 0.5), [0.085, 0.085], [0.085, 0.085], 6, REGION.skin); // a collar around it
+  palm.box(add(hand, [0.07, 0, 0]), [0.06, 0.02, 0.07], REGION.skin);
+  [-0.0495, -0.0165, 0.0165, 0.0495].forEach((z, i) => {
+    const len = i === 0 || i === 3 ? 0.085 : 0.105;
+    palm.box(add(hand, [0.13 + len / 2, 0, z]), [len / 2, 0.014, 0.0155], REGION.skin); // fingers
+  });
+  palm.box(add(hand, [0.09, -0.018, 0.09]), [0.045, 0.014, 0.017], REGION.skin); // the thumb
+  const stones = [-0.05, -0.025, 0, 0.025, 0.05].map((z, i) => {
+    const stone = new Part(jointIndex.get("hand_l")!);
+    stone.box(add(hand, [0.085, 0.03, z]), [0.012, 0.01, 0.012], REGION.skin);
+    return primitiveOf(`stone${i}`, stone);
+  });
+  skinned("Gauntlet", [arm, palm]);
+  meshNode("GauntletStones", stones);
+}
 
 // ---- extras (separate meshes: the game shows what the look asks for) -----------------------------
 const HEAD_C: V = [0, 1.715, -0.005];
@@ -248,7 +282,7 @@ const R = REGION.skin; // these have their own tint; the region is unused
 function extra(name: string, joint: string, build: (p: Part) => void) {
   const p = new Part(jointIndex.get(joint)!);
   build(p);
-  scene.addChild(skinned(name, p.positions, p.joints, null));
+  skinned(name, p);
 }
 const cap = (p: Part, grow: number, from = 30) => p.ellipsoid(add(HEAD_C, [0, 0.012, -0.006]), [0.145 + grow, 0.16 + grow, 0.152 + grow], 10, 4, R, [from, 90]);
 /** The back and sides of the hair, from the cap down toward the nape. */
@@ -298,7 +332,7 @@ extra("Glasses", "Head", (p) => {
 });
 extra("Hood", "spine_03", (p) => p.ellipsoid([0, 1.5, -0.1], [0.12, 0.085, 0.07], 8, 4, R, [-30, 90])); // bunched behind the neck
 
-await doc.transform(dedup(), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
 await io.write(`${OUT}/avatar.glb`, doc);
 console.log("avatar.glb", Math.round(readFileSync(`${OUT}/avatar.glb`).length / 1024), "kB");
 

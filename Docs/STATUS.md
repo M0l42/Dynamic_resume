@@ -63,12 +63,15 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
   - Held props (done 2026-10-07): pistols, the gauntlet glove and the burger tray are attached to the avatar's real
     hands. `Avatar` registers the hand and shoulder bones in `bodies.rig` and, after the animation, steers each
     arm toward `bodies.armAim` (a direction in the props' -Z-ahead frame) so props hold things out in front:
-    barrier pistols (`useArmAim`, `holdInHand`), the gauntlet (arm follows its rest/charged/fight pose; the glove
-    is anchored at the shoulder and scaled so its palm meets the hand), the tray (midpoint of both hands, with
+    barrier pistols (`useArmAim`, `holdInHand`), the tray (midpoint of both hands, with
     the carry clip held still when standing). Helpers in `world/Arm.tsx`.
+  - Gauntlet (2026-10-07): it is part of the avatar, not a prop: `build-avatar.ts` makes the left forearm+hand
+    a separate mesh (`ArmLeft`, hidden while worn) and a white robotic `Gauntlet` on the same bones plus five
+    `stone0..4` materials the game lights (`bodies.rig.stones`). The arm follows the walk animation; it is only
+    steered when charged (raised 45°) and in a fight (out front with the left pistol). The optimizer must keep
+    materials apart (`dedup({ keepUniqueNames: true })`): merged ones made hair, beard, glasses and hood share a tint.
   - Avatar left: the picker UI (hair, beard, glasses, top, colors); gym/climb/parkour clips (write our own:
-    the free pack has none); pistol clips; foot sliding (clips are time-scaled to speed); the left mitten shows
-    through the gauntlet.
+    the free pack has none); pistol clips; foot sliding (clips are time-scaled to speed).
 - M6 left: lighting/post, music, loading intro / flyover, Heimer's turrets, the gym's plank, parkour moves
   (vault, ledge, wall jump: they touch ecctrl).
 - Not run since the Smash fight: the software-WebGL e2e suite; GPU runs pass (49).
