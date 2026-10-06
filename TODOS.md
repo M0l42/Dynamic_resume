@@ -2,8 +2,15 @@
 
 ## M6 so far (2026-10-06; check by playing)
 
-- **Sound:** core/sfx.ts synthesizes every effect (no audio files); unlocked on the first key/tap; the HUD's 🔊 button mutes (remembered). Games call `playEvents(events, map)` after their step. Music isn't done.
-- **Corners:** world/corners.ts places the pieces (big first, searching out from an anchor, clear of signs, paths and each other) and adds their colliders; world/Corners.tsx draws each corner as one merged mesh plus one text mesh (a canvas atlas: the finger signpost's three towns, CHICKEN PARMO, TELEPHONE). The Teesside corner now sits outside the road, in the gap between the workshop's last building and the career's first (anchor at ring angle 243°, worldPlan.ts); it was crowding OpenClassrooms. Bunting and the sari-sari store window aren't done.
+- **Sound:** core/sfx.ts synthesizes every effect (no audio files); unlocked on the first key/tap; the HUD's 🔊 button mutes (remembered). Games call `playEvents(events, map)` after their step; countdown beeps for the Smash fight, the marathon and the rift. Music isn't done.
+- **Corners:** world/corners.ts places the pieces (big first, searching out from an anchor, clear of signs, paths and each other) and adds their colliders; world/Corners.tsx draws each corner as one merged mesh plus one text mesh (a canvas atlas: the finger signpost's three towns, CHICKEN PARMO, TELEPHONE).
+  - Philippine corner by the CaZa buildings. Bunting and the sari-sari store window aren't done.
+  - Teesside corner outside the road, between CaZa de Pinoy and the architecture studio: finger post, phone box, terrace, bench with the pink-wig mannequin (phone, can, parmo box). Each piece has its slot in `TEESSIDE_SLOTS` (worldPlan.ts: ring angle, meters past the road edge) and faces the road. Valley hills are ~23 m past the road edge, so nothing sits further back.
+  - The chicken parmo takeaway is its own corner by the burger joint. The post box and the Transporter Bridge were removed.
+- **Gym:** now a walk-in hall; see the gym entry in M5 wrap-up. Added a 5 m road spur from the main road to its door (`placeGym` picks a clear spot).
+- **Marathon sprint:** run speed is a Shift-tap rhythm (holding = 9 m/s, ~4 taps/s = `SPRINT_SPEED` 11; touch pushes the stick for ~10 m/s). You stand still during the 3-2-1; flags and poles show only during a race. Untuned: `SPRINT_SPEED`, `TAP_BOOST`, `BOOST_DECAY`, `SONIC_LAP` 53. e2e not re-run.
+- **Known bug:** the "E pressed" auto-start misfired under StrictMode in the marathon (fixed there). The same `first.current` pattern is in the parkour, gym, vote, rift and shredder views.
+- **Left:** lighting/post, music, loading intro / flyover, a real avatar, the burger joint's diner look, Heimer's turrets, the gym's plank, parkour moves.
 
 ## M5 wrap-up (done 2026-10-06; tune all of these by playing)
 
@@ -11,7 +18,7 @@
 - **Marathon:** start pad just past spawn, 8 checkpoint flags round the ring (in order, no shortcuts), the car disqualifies you. Sonic runs a 53 s lap; beating him needs the inside line at a full run. Best time kept locally.
 - **Dodge the skillshots (LoL, Ekko):** a rift in the meadow west of the trail. Skillshots from all round, a red line first, faster as you last; 3 HP; R = Chronobreak (back 3 s, +1 HP, 12 s cooldown, Ekko's ghost shows where). Score = time lasted. Heimer's turrets not done.
 - **Burger vote:** a Big Mac and a Whopper on pedestals by the burger joint; E votes; your pick is remembered in your browser (no shared tally: that needs a backend). The diner look of the building isn't done.
-- **Gym:** a walk-in hall (20×14 m, door to the road, roof lifts and walls turn see-through when you step in) outside the ring road behind the workshop (layout in `world/gym.ts`, placed by `placeGym`). Inside: 3 benches (bench press on the beat: F in the green zone lifts a rep, +5 kg; the zone narrows and the cursor speeds up; 3 misses end the set), 2 pull-up towers (same rhythm, reps are the score, own best), 2 squat racks (same rhythm, kg), 3 treadmills side by side (30 s sprint: tap F fast, belt stripes scroll with your speed, distance is the score, own best), and a decorative dumbbell rack. Plank not done.
+- **Gym:** a walk-in hall (20×14 m, door to the road via a spur, roof lifts and walls turn see-through when you step in) outside the ring road behind the workshop (layout in `world/gym.ts`, placed by `placeGym`). Inside: 3 benches (bench press on the beat: F in the green zone lifts a rep, +5 kg; the zone narrows and the cursor speeds up; 3 misses end the set), 2 pull-up towers (same rhythm, reps are the score, own best), 2 squat racks (same rhythm, kg), 3 treadmills side by side (30 s sprint: tap F fast, belt stripes scroll with your speed, distance is the score, own best), and a decorative dumbbell rack. Plank not done.
 - **Gym, character poses (later, with the real character):** show the player lying on the bench, hanging from the pull-up bar (pulling up with each rep), squatting under the bar, and running on the treadmill (matching the belt speed). Today the walker just stands beside or on the station.
 - **Parkour course:** behind the mountain (~155°), crates, a beam and a finish platform, timed; touching the ground is a fall. Rises ≤ 0.45 m, gaps ≤ 1.6 m (checked with the real jump). The moves themselves (vault, ledge climb, wall jump) are still open below: they need the movement controller.
 
@@ -40,25 +47,19 @@
   - N1–N4 as the warm-ups
   - an N5 marked as his latest send
   - N6/N7 as his next projects (the score to beat is his own)
-- **Smash:** main Inkling, second Sonic (like the agent). The summit target challenge can be Inkling-flavored, e.g. ink the targets. Unbranded: text labels only, no Nintendo art.
-- **LoL:** mid laner (ADC second). Mains: Ekko, Heimerdinger, Tristana (a bit of Malzahar); on mobile, Mel and Ryze. If one has to be picked: Ekko or Heimer. Challenge ideas, unbranded like Smash:
+- **Smash:** main Inkling, second Sonic (like the agent). The summit target challenge can be Inkling-flavored, e.g. ink the targets.
+- **LoL:** mid laner (ADC second). Mains: Ekko, Heimerdinger, Tristana (a bit of Malzahar); on mobile, Mel and Ryze. If one has to be picked: Ekko or Heimer. Challenge ideas:
   - Ekko: dodge skillshots with a one-time rewind
   - Heimer: place turrets to hold a lane
 
-## Gym (new building + mini-game)
+## Gym (building and stations done in M5/M6; tune by playing)
 
-- **What:** A gym the visitor can walk into and work out in, as a new mini-game.
-- **Why:** Losing weight has been part of Nathan's journey since December 2025. It's a personal, true story that fits the hobbies side.
-- **Pros:** A human, relatable exhibit that isn't about code, and a natural home for a light fitness mini-game.
-- **Cons:** It's another mini-game to design and build. The first step is choosing its mechanic and where it sits (hobby side vs. a town).
-- **Context:** Nathan raised it on 2026-09-29 and wants to decide details after resting. It would be a new `place`/exhibit kind with its own lazy mini-game chunk (exhibit registry), following `logic.ts`/`view.tsx` (9A).
-- **Depends on / blocked by:** Nathan's go-ahead and mechanic choice; the M3 mini-game convention.
-- **Mini-game ideas (2026-09-30):** a few short stations rather than one big game:
-  - rhythm reps: press on the beat for push-ups and squats, like a lifting-bar timing meter
+- **Why:** Losing weight has been part of Nathan's journey since December 2025: a personal, true story for the hobbies side. Nathan raised it on 2026-09-29.
+- **Done:** a walk-in hall with a road spur, and a station per exercise (see "Gym" in M5 wrap-up): bench and squat rhythm reps, pull-ups, treadmill sprint, a decorative dumbbell rack. Each station keeps its own best locally.
+- **Still open:**
   - a plank hold: hold a key while the bar wobbles
-  - a treadmill sprint
-  - a before/after "journey" board with the true numbers, if Nathan wants to share them
-- **Milestone:** M5, with the other hobbies.
+  - the player's pose on each station (needs the real avatar)
+  - a before/after "journey" board with the true numbers, only if Nathan wants to share them
 
 ## Parkour (movement, 2026-09-30)
 
@@ -97,7 +98,6 @@
   - **Charge:** hold a key to concentrate. A noisy attention meter (like the real headset) climbs, and each threshold (30/40/50/60/70) lights the next stone. A tap ("blink") locks the current level.
   - **Snap:** with all five lit, one snap. In a barrier fight, half the herd turns to dust (the counter to a 40-barrier herd, and a reason to find both secrets). Otherwise, half the loose props dust away for a few seconds, then drift back.
   - **Keep it:** you keep wearing it as a glowing glove; the snap recharges slowly.
-  - **Unbranded:** no Marvel names or art on screen ("the gauntlet", five colored stones, "snap"). The fact text can tell Nathan's own comparison.
   - **Done:**
     - Rules in `games/gauntlet/logic.ts` (unit tested). Each toy registers in `bodies.snapTargets`: the fight dusts half the standing barriers (a lone one loses half its HP), the snake loses half its body, the life grid half its cells.
     - Keys: hold C, tap B (same place on AZERTY and QWERTY); Focus and Blink buttons on touch. You can't shoot while concentrating.
@@ -109,10 +109,9 @@
 ## Fast-food restaurant: Big Mac vs Whopper (building in 2026-09-30; interaction in M5)
 
 - **In:** `sideJobs` in resume.json: part of the journey, never listed on /resume. The burger joint stands on the road just before Cenareo City (McDonald's was before High Testing, Burger King after; office districts have their lunch spots). It has a sign and a panel; for now it's a plain kit building (cafe).
-- **M5:** the diner look (red/yellow and flame colors, a "Big Mac or Whopper?" board, unbranded) and the choice below.
+- **M5:** the diner look (red/yellow and flame colors, a "Big Mac or Whopper?" board) and the choice below.
 
 - **What:** A burger joint where Nathan worked at both McDonald's and Burger King. Visitors pick a side, Big Mac or Whopper, and see the tally.
-- **Keep it unbranded:** no real logos or names on the building (same takedown reasoning as the Sonic assets). A generic diner in red/yellow and flame colors, with a sign like "Two burger chains, one crew member"; the text can name them.
 - **The stats question:** GitHub Pages is static, so a shared tally needs a tiny backend. Options:
   1. **Per-visitor only** (localStorage): your own vote, plus a fixed "Nathan's pick". No backend, ships today.
   2. **A counter endpoint:** e.g. a Cloudflare Worker with KV on the free tier: two counters, one vote per browser, rate-limited. That's a small service to own. It stores no personal data, but it's the site's first outside dependency and needs a privacy note.
@@ -142,16 +141,16 @@
 
 - **What:** A nod to Nathan's two years in England at 19, with no Mormon church or missionary reference:
   - a red phone box
-  - a pillar post box
+  - ~~a pillar post box~~ (removed in M6)
   - a double-decker bus
   - a pub-style hanging sign
   - maybe a drizzle cloud that follows you for a few seconds
 - **Where Nathan lived (2026-09-30):** Teesside and County Durham: Hartlepool, Peterlee, Middlesbrough. His favorite food there: the chicken parmo. A "Teesside corner" could have:
   - a finger signpost to Hartlepool, Peterlee and Middlesbrough
-  - a small Transporter Bridge (Middlesbrough's landmark), maybe spanning a stream or a footpath
+  - ~~a small Transporter Bridge~~ (removed in M6)
   - the Apollo Pavilion (Peterlee's concrete sculpture)
   - a nod to Hartlepool's marina and its old tall ship
-  - a takeaway with a "Chicken Parmo" board
+  - a takeaway with a "Chicken Parmo" board (done, M6)
   - a row of terraced brick houses
 - **Easter egg from his photos:** a mannequin with a pink wig on a bench, holding a phone and a can, a takeaway box beside it. Only the mannequin and the parmo box: no book, no badge.
 - **Photos:** Nathan shared two (the bench, his first flat). Both show missionary items (a Book of Mormon, a name badge, "Area Book" binders), so they are design references only and never go in the repo. The flat's red/grey/white striped wall with a Union Jack could inspire an interior or a wall texture.

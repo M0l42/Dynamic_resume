@@ -28,16 +28,22 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 
 ## Where it stands (2026-10-06)
 
-- M1–M4 done. M4 = the gauntlet secret, the shredder & laser cutter, LeaseMate's site,
-  GitHub stats, the burger joint's building.
-- M5 done (2026-10-06): the bloc park, the Smash fight, the marathon, dodge the skillshots (Ekko),
-  the burger vote, the gym (bench press), the parkour course. Details and what's left of each:
-  the "M5 wrap-up" section of TODOS.md. None of the numbers have been tuned by playing yet.
-- M6 started (2026-10-06): sound effects (core/sfx.ts, a WebAudio synth, no files) with the
-  HUD mute button and countdown beeps; the Philippine corner (by the CaZa buildings) and the
-  Teesside corner (west of the ring, with the pink-wig mannequin), laid out by world/corners.ts.
-- M6 left: lighting/post, music, the loading intro / flyover, a real avatar (arms holding props
-  are placeholders), the diner look of the burger joint, Heimer's turrets, the gym's plank and
-  treadmill, the parkour moves (vault, ledge, wall jump: they touch ecctrl).
-- Not run since the Smash fight: the software-WebGL e2e suite (`npx playwright test`); GPU runs pass (49).
+- M1–M5 done (world, DOOH city, secrets, bloc park, Smash fight, marathon, skillshots, burger vote,
+  gym, parkour). Per-feature details and what's left: `TODOS.md`. No number has been tuned by playing.
+- M6 so far:
+  - Sound: `core/sfx.ts` (WebAudio synth), HUD mute button, countdown beeps. No music yet.
+  - Corners (`world/corners.ts`): Philippine corner by the CaZa buildings; Teesside corner outside the
+    road between CaZa de Pinoy and the architecture studio (finger post, phone box, terrace, bench with
+    the pink-wig mannequin, slots in `TEESSIDE_SLOTS`); the chicken parmo takeaway by the burger joint.
+    Valley hills sit ~23 m past the road edge, so nothing can go further back. Not yet seen in the game.
+  - Gym: a walk-in hall (`world/gym.ts`, `GymBuilding.tsx`, placed by `placeGym`) with a road spur;
+    benches, squat racks, pull-up towers, treadmills, each with its own best. Plank and player poses open.
+  - Marathon: no auto-start at spawn (the "E pressed" effect misfired under StrictMode; the same
+    `first.current` pattern remains in the parkour, gym, vote, rift and shredder views, so they probably
+    auto-start in dev too). Run speed is a Shift-tap rhythm (`Walker.tsx`, `SPRINT_SPEED` 11); flags
+    only show during a race. Marathon e2e not re-run.
+- M6 left: lighting/post, music, loading intro / flyover, a real avatar (held-prop arms are
+  placeholders), the burger joint's diner look, Heimer's turrets, the gym's plank, parkour moves
+  (vault, ledge, wall jump: they touch ecctrl).
+- Not run since the Smash fight: the software-WebGL e2e suite; GPU runs pass (49).
 - Content still TODO in resume.json: the Sonic agent's text and stack (3 placeholders).
