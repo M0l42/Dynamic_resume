@@ -244,8 +244,13 @@ export type Gym = {
   /** Local +Z points away from the road; its door is in the -Z face. */
   yaw: number;
   size: Vec3;
+  /** A spur of road from the ring road's edge to the door (GYM_ROAD_WIDTH wide). */
+  road: Footpath;
   stations: { id: string; kind: GymStationKind; /** The bench or tower, in the world. */ at: Vec3; yaw: number }[];
 };
+
+/** The road spur to the gym's door. */
+export const GYM_ROAD_WIDTH = 5;
 
 export const PLAZA_RADIUS = 12;
 export { VALLEY_CENTER };
@@ -757,7 +762,7 @@ export function worldPlan(resume: Resume): WorldPlan {
   }
   for (const c of candidates) {
     const hill: Hill = { center: ringPoint(c.theta, c.r), radius: c.radius };
-    if (hillIsClear(hill, colliders, exhibits) && footpaths.every((f) => distToFootpath(hill.center, f) > hill.radius + 2)) hills.push(hill);
+    if (hillIsClear(hill, colliders, exhibits) && footpaths.every((f) => distToFootpath(hill.center, f) > hill.radius + 2) && (!gym || distToFootpath(hill.center, gym.road) > hill.radius + GYM_ROAD_WIDTH)) hills.push(hill);
   }
 
   // --- Secrets: hidden off-road, behind their town or on the far side ---------------
@@ -778,7 +783,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     ...toys.filter((t) => t.display === "barrier").map((t) => ({ at: t.button, r: BARRIER_ARENA })),
     ...toys.filter((t) => t.display === "gauntlet").map((t) => ({ at: t.button, r: 2.5 })),
     { at: RIFT_CENTER, r: 12 }, // the rift: open ground to dodge on
-    ...(gym ? [{ at: gym.center, r: Math.hypot(GYM_SIZE[0], GYM_SIZE[2]) / 2 + 3 }] : []),
+    ...(gym ? [{ at: gym.center, r: Math.hypot(GYM_SIZE[0], GYM_SIZE[2]) / 2 + 3 }, ...gymRoadSamples(gym).map((at) => ({ at, r: GYM_ROAD_WIDTH / 2 }))] : []),
     ...Array.from({ length: 9 }, (_, k) => ({ at: parkourPoint(-2 + k * 3), r: 2.5 })),
   ];
   for (const secret of resume.secrets ?? []) {
@@ -946,6 +951,13 @@ export const PARKOUR_BOXES: Box[] = PARKOUR_COURSE.map((p) => {
   return { center: [c[0], p.top / 2, c[2]], size: [p.width, p.top, p.s1 - p.s0], yaw: Math.atan2(PARKOUR_DIR[0], PARKOUR_DIR[1]) };
 });
 
+/** Points along the gym's road spur (every 2 m), for keeping trees and decor off it. */
+function gymRoadSamples(gym: Gym): Vec3[] {
+  const [a, b] = [gym.road.from, gym.road.to];
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+  return Array.from({ length: n + 1 }, (_, k): Vec3 => [a[0] + ((b[0] - a[0]) * k) / n, 0, a[1] + ((b[1] - a[1]) * k) / n]);
+}
+
 /**
  * The gym's spot: behind the workshop, past its back row, the first clear stretch of the arc
  * (searching along the workshop's way, then a little farther from the road).
@@ -958,7 +970,10 @@ function placeGym(colliders: Box[], exhibits: ExhibitSpot[], footpaths: Footpath
     for (let deg = 0; deg < 110; deg += 1) {
       const theta = WORKSHOP_START - deg * DEG;
       const center = ringPoint(theta, roadEdge + offset + d / 2);
+      const road: Footpath = { from: [ringPoint(theta, roadEdge - 0.5)[0], ringPoint(theta, roadEdge - 0.5)[2]], to: [ringPoint(theta, roadEdge + offset)[0], ringPoint(theta, roadEdge + offset)[2]] };
+      const spur = Array.from({ length: Math.ceil((offset + 0.5) / 2) + 1 }, (_, k): Vec3 => ringPoint(theta, roadEdge - 0.5 + Math.min(offset + 0.5, k * 2)));
       const clear =
+        spur.every((at) => colliders.every((b) => flatDist(at, b.center) > boxRadius(b) + GYM_ROAD_WIDTH / 2 + 1) && exhibits.every((e) => flatDist(at, e.position) > GYM_ROAD_WIDTH / 2 + 2) && footpaths.every((f) => distToFootpath(at, f) > FOOTPATH_WIDTH / 2 + GYM_ROAD_WIDTH / 2 + 1)) &&
         flatDist(center, VALLEY_CENTER) + radius < WORLD_RADIUS - 4 &&
         colliders.every((b) => flatDist(center, b.center) > boxRadius(b) + radius + 3) &&
         exhibits.every((e) => flatDist(center, e.position) > e.radius + radius) &&
@@ -969,6 +984,7 @@ function placeGym(colliders: Box[], exhibits: ExhibitSpot[], footpaths: Footpath
         center: [center[0], h / 2, center[2]],
         yaw,
         size: [w, h, d],
+        road,
         stations: GYM_STATIONS.map((st) => {
           const at = gymToWorld(center, yaw, st.at[0], st.at[1]);
           // Benches lie with their rack to the back wall: turned half a round from the building's frame.

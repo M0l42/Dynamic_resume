@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "../content/resume.json" with { type: "json" };
 import { Resume } from "../content/schema";
-import { BARRIER_ARENA, BILLBOARD, BOUNDARY_RADIUS, footprintOf, SIGN_CLEARANCE, FOOTPATH_WIDTH, distToFootpath, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
+import { BARRIER_ARENA, BILLBOARD, BOUNDARY_RADIUS, footprintOf, SIGN_CLEARANCE, FOOTPATH_WIDTH, GYM_ROAD_WIDTH, distToFootpath, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
 
 const resume = Resume.parse(raw);
 const plan = worldPlan(resume);
@@ -163,6 +163,13 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     for (const z of [-d / 2 - 2, -d / 2, -d / 2 + 2, 0]) for (const x of [-1.2, 0, 1.2]) {
       for (const b of plan.colliders) expect(inBox(world(x, z), b, 0.3), `door lane at ${x},${z}`).toBe(false);
     }
+    // A road spur runs from the ring road's edge to the door, clear of everything solid and of trees.
+    const spur = gym.road;
+    expect(Math.abs(Math.hypot(spur.from[0] - plan.ring.center[0], spur.from[1] - plan.ring.center[2]) - (plan.ring.radius + plan.ring.width / 2 - 0.5))).toBeLessThan(0.01);
+    expect(distToFootpath(world(0, -d / 2), spur)).toBeLessThan(0.05);
+    for (const b of plan.colliders) expect(distToFootpath(b.center, spur), `solid ${b.center} on the gym road`).toBeGreaterThan(Math.min(b.size[0], b.size[2]) / 2 + 1.5);
+    for (const pr of plan.props) expect(distToFootpath(pr.position, spur), `${pr.kind} on the gym road`).toBeGreaterThan(pr.size + GYM_ROAD_WIDTH / 2);
+    for (const h of plan.hills) expect(distToFootpath(h.center, spur)).toBeGreaterThan(h.radius);
     // Every station's spot is inside, free to stand on, and not shared.
     const stations = plan.toys.filter((t) => t.id.startsWith("gym"));
     expect(stations.length).toBeGreaterThanOrEqual(10);

@@ -29,7 +29,7 @@ import { DistanceCull } from "./DistanceCull";
 /** Signs are unreadable (and fogged) past these distances: don't pay draw calls for them. */
 const SIGN_VISIBLE = 70;
 const TEXT_VISIBLE = 40;
-import { FOOTPATH_WIDTH, RIM, SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./worldPlan";
+import { FOOTPATH_WIDTH, GYM_ROAD_WIDTH, RIM, SIGNPOST_POSITION, signBoardHeight, type ExhibitSpot } from "./worldPlan";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /**
@@ -62,6 +62,20 @@ function Footpaths() {
   );
 }
 
+/** The spur of road from the ring road to the gym's door. */
+function GymRoad({ road }: { road: { from: [number, number]; to: [number, number] } }) {
+  const [ax, az] = road.from;
+  const [bx, bz] = road.to;
+  return (
+    <group position={[(ax + bx) / 2, 0.023, (az + bz) / 2]} rotation-y={Math.atan2(bx - ax, bz - az)}>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow name="gym-road">
+        <planeGeometry args={[GYM_ROAD_WIDTH, Math.hypot(bx - ax, bz - az)]} />
+        <meshStandardMaterial color={ROAD_COLOR.career} />
+      </mesh>
+    </group>
+  );
+}
+
 /** The loop road around the mountain (a flat ring), plus the trail up to the wall. */
 function Roads() {
   const { ring, trail } = PLAN;
@@ -73,6 +87,7 @@ function Roads() {
         <ringGeometry args={[ring.radius - ring.width / 2, ring.radius + ring.width / 2, 160, 1]} />
         <meshStandardMaterial color={ROAD_COLOR.career} />
       </mesh>
+      {PLAN.gym && <GymRoad road={PLAN.gym.road} />}
       <mesh rotation-x={-Math.PI / 2} position={[trail.from[0], 0.025, (trail.from[1] + trail.to[1]) / 2]} receiveShadow>
         <planeGeometry args={[trail.width, trailLength]} />
         <meshStandardMaterial color={ROAD_COLOR.hobby} />
