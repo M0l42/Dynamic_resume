@@ -89,7 +89,6 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
   - Avatar left: the picker UI (hair, beard, glasses, top, colors); a gym plank; pistol clips; foot sliding (clips are
     time-scaled to speed); slide and roll moves (free clips exist: Slide_*, Roll); the vault/climb poses are first
     passes (look at them in play and tune `parkour.ts`, `moves.ts`, `gym/pose.ts`).
-- M6 left: lighting/post, music, loading intro / flyover, Heimer's turrets, the gym's plank, parkour moves
-  (vault, ledge, wall jump: they touch ecctrl).
-- Not run since the Smash fight: the software-WebGL e2e suite; GPU runs pass (49).
+- M6 left: lighting/post, music, loading intro / flyover, Heimer's turrets, the gym's plank.
+- Not run since the Smash fight: the software-WebGL e2e suite; GPU runs pass (all 53, 2026-10-07).
 - Content still TODO in resume.json: the Sonic agent's text and stack (3 placeholders).
