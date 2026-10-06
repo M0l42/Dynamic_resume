@@ -19,7 +19,7 @@ export type FightHud = {
 };
 
 export type ParkourHud = { phase: "idle" | "running" | "done" | "fell"; t: number; time: number | null; best: number | null; improved: boolean };
-export type GymHud = { phase: "idle" | "lifting" | "done"; reps: number; fails: number; cursor: number; zone: number; kg: number; best: number | null; improved: boolean };
+export type GymHud = { station: "bench" | "pullup" | "squat" | "treadmill"; /** A treadmill run: speed (km/h), meters run, seconds left. */ run?: { kmh: number; m: number; left: number }; phase: "idle" | "lifting" | "done"; reps: number; fails: number; cursor: number; zone: number; kg: number; best: number | null; improved: boolean };
 export type RiftHud = { phase: "idle" | "countdown" | "running" | "over"; t: number; hp: number; rewindIn: number; best: number | null; improved: boolean };
 export type MarathonHud = { phase: "idle" | "countdown" | "running" | "done" | "dq"; t: number; next: number; total: number; time: number | null; best: number | null; improved: boolean };
 export type SmashHud = {

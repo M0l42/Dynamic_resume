@@ -21,6 +21,7 @@ import { RiftToy } from "../games/rift/view";
 import { VoteToy } from "../games/vote/view";
 import { Corners } from "./Corners";
 import { GymToy } from "../games/gym/view";
+import { GymBuilding } from "./GymBuilding";
 import { ParkourToy } from "../games/parkour/view";
 import { Decor } from "./Decor";
 import { DistanceCull } from "./DistanceCull";
@@ -263,6 +264,7 @@ export function Blockout() {
         ))}
       <Decor />
       <Corners />
+      <GymBuilding />
       <Totems totems={PLAN.totems} />
       {PLAN.toys.map((t) =>
         t.display === "life" ? (

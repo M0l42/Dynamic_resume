@@ -291,7 +291,7 @@ test("the burger joint's vote: Big Mac or Whopper, and your pick is remembered (
 test("the gym: E starts a set, F on the beat lifts reps, three misses end it (M5)", async ({ page }) => {
   await openWorld(page);
   const spot = (await page.evaluate(() => window.__game.toyButton("gym")))!;
-  await page.evaluate(([x, y, z]) => window.__game.teleport(x + 1.2, y + 1.5, z), spot);
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), spot);
   await expect.poll(() => nearby(page)).toBe("toy:gym");
   await expect(page.locator(".prompt", { hasText: "Bench press" })).toBeVisible();
   await page.keyboard.press("KeyE");
@@ -306,6 +306,38 @@ test("the gym: E starts a set, F on the beat lifts reps, three misses end it (M5
   await expect.poll(async () => (await state()).phase).toBe(2);
   expect((await state()).fails).toBe(3);
   await expect(page.locator(".fight-hint", { hasText: "Set over" })).toBeVisible();
+});
+
+test("the gym hall has pull-up towers too, each its own station (M6)", async ({ page }) => {
+  await openWorld(page);
+  const spot = (await page.evaluate(() => window.__game.toyButton("gym-pullup-1")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), spot);
+  await expect.poll(() => nearby(page)).toBe("toy:gym-pullup-1");
+  await expect(page.locator(".prompt", { hasText: "Pull-ups" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("gym-pullup-1") as unknown as { phase: number });
+  await expect.poll(async () => (await state()).phase).toBe(1);
+  await expect(page.locator(".gym-meter")).toBeVisible();
+});
+
+test("the gym's treadmill: E starts a run, tapping F builds speed and distance; the squat rack takes sets too (M6)", async ({ page }) => {
+  await openWorld(page);
+  const spot = (await page.evaluate(() => window.__game.toyButton("gym-treadmill-2")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), spot);
+  await expect.poll(() => nearby(page)).toBe("toy:gym-treadmill-2");
+  await expect(page.locator(".prompt", { hasText: "Treadmill" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("gym-treadmill-2") as unknown as { phase: number; dist: number });
+  await expect.poll(async () => (await state()).phase).toBe(1);
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("KeyF");
+    await page.waitForTimeout(120);
+  }
+  await expect.poll(async () => (await state()).dist).toBeGreaterThan(0);
+  const squat = (await page.evaluate(() => window.__game.toyButton("gym-squat-1")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), squat);
+  await expect.poll(() => nearby(page)).toBe("toy:gym-squat-1");
+  await expect(page.locator(".prompt", { hasText: "Squats" })).toBeVisible();
 });
 
 test("the parkour course: E starts the clock, the crates hold you, the finish stops it, the ground is a fall (M5)", async ({ page }) => {

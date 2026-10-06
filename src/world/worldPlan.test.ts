@@ -139,6 +139,45 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     }
   });
 
+  it("stands the gym hall outside the road behind the workshop: a door to walk in by, every station reachable inside", () => {
+    const gym = plan.gym!;
+    expect(gym).not.toBeNull();
+    const [w, , d] = gym.size;
+    // Outside the ring road, past the workshop's roadside row, on the workshop's side.
+    expect(fromCenter(plan, gym.center) - plan.ring.radius).toBeGreaterThan(plan.ring.width / 2 + 20);
+    const workshopThetas = plan.workshop.map((b) => thetaOf(plan, b.box.center));
+    expect(thetaOf(plan, gym.center)).toBeLessThan(0);
+    expect(thetaOf(plan, gym.center)).toBeGreaterThan(Math.min(...workshopThetas) - 0.5);
+    // The door faces the road and nothing solid blocks the way in.
+    const local = (at: Vec3): [number, number] => {
+      const [dx, dz] = [at[0] - gym.center[0], at[2] - gym.center[2]];
+      return [dx * Math.cos(gym.yaw) - dz * Math.sin(gym.yaw), dx * Math.sin(gym.yaw) + dz * Math.cos(gym.yaw)];
+    };
+    const inBox = (at: Vec3, b: Box, margin = 0) => {
+      const [dx, dz] = [at[0] - b.center[0], at[2] - b.center[2]];
+      const [c, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+      return Math.abs(dx * c - dz * sn) < b.size[0] / 2 + margin && Math.abs(dx * sn + dz * c) < b.size[2] / 2 + margin;
+    };
+    const world = (x: number, z: number): Vec3 => [gym.center[0] + x * Math.cos(gym.yaw) + z * Math.sin(gym.yaw), 0, gym.center[2] - x * Math.sin(gym.yaw) + z * Math.cos(gym.yaw)];
+    expect(fromCenter(plan, world(0, -d / 2 - 3))).toBeLessThan(fromCenter(plan, world(0, d / 2)));
+    for (const z of [-d / 2 - 2, -d / 2, -d / 2 + 2, 0]) for (const x of [-1.2, 0, 1.2]) {
+      for (const b of plan.colliders) expect(inBox(world(x, z), b, 0.3), `door lane at ${x},${z}`).toBe(false);
+    }
+    // Every station's spot is inside, free to stand on, and not shared.
+    const stations = plan.toys.filter((t) => t.id.startsWith("gym"));
+    expect(stations.length).toBeGreaterThanOrEqual(10);
+    for (const kind of ["squat", "treadmill"]) expect(plan.gym!.stations.filter((st) => st.kind === kind).length).toBeGreaterThanOrEqual(2);
+    expect(plan.gym!.stations.filter((st) => st.kind === "bench").length).toBeGreaterThanOrEqual(3);
+    expect(plan.gym!.stations.filter((st) => st.kind === "pullup").length).toBeGreaterThanOrEqual(2);
+    for (const t of stations) {
+      const [x, z] = local(t.button);
+      expect(Math.abs(x), t.id).toBeLessThan(w / 2 - 1);
+      expect(Math.abs(z), t.id).toBeLessThan(d / 2 - 1);
+      for (const b of plan.colliders) expect(inBox(t.button, b, 0.3), `${t.id} stands inside a solid`).toBe(false);
+      for (const o of stations.filter((o) => o !== t)) expect(flat(t.button, o.button), `${t.id} vs ${o.id}`).toBeGreaterThan(2.1);
+    }
+  });
+
   it("stands the high school game's barrier beside its secret, hidden, with room around it to fight", () => {
     const secrets = (resume.secrets ?? []).filter((sc) => sc.game === "barrier");
     expect(secrets.length).toBeGreaterThan(0);

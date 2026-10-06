@@ -5,6 +5,7 @@ import { BOULDERS, boulderRadius } from "./boulders";
 import { VALLEY_CENTER } from "./valley";
 import { FIGHT_PAD, shelfPoint } from "./arena";
 import { gateWidth } from "./fitText";
+import { GYM_SIZE, GYM_STATIONS, gymLocalBoxes, gymToWorld, type GymStationKind } from "./gym";
 import { modelSize, townModel, workshopModel, type ModelRef, type TownLook } from "./kits";
 
 /**
@@ -228,11 +229,22 @@ export type WorldPlan = {
   totems: Box[];
   /** Set pieces you can switch on with a button (M3 games: the snake, the life grid). */
   toys: Toy[];
+  /** The gym building, outside the road behind the workshop (null if the layout left no room). */
+  gym: Gym | null;
   installations: Installation[];
   /** Boxes that block movement (buildings, totems). */
   colliders: Box[];
   /** Car resets past this distance from the valley center (D20). */
   worldRadius: number;
+};
+
+/** The walk-in gym (gym.ts has its layout): where it stands, and its stations (each toy id is a station's). */
+export type Gym = {
+  center: Vec3;
+  /** Local +Z points away from the road; its door is in the -Z face. */
+  yaw: number;
+  size: Vec3;
+  stations: { id: string; kind: GymStationKind; /** The bench or tower, in the world. */ at: Vec3; yaw: number }[];
 };
 
 export const PLAZA_RADIUS = 12;
@@ -621,6 +633,15 @@ export function worldPlan(resume: Resume): WorldPlan {
     });
   }
 
+  // --- The gym: a walk-in hall outside the road behind the workshop, door to the road ---
+  const gym = placeGym(colliders, exhibits, footpaths);
+  if (gym) {
+    for (const [x, y, z, w, h, d] of gymLocalBoxes()) {
+      const at = gymToWorld(gym.center, gym.yaw, x, z);
+      colliders.push({ center: [at[0], y, at[2]], size: [w, h, d], yaw: gym.yaw });
+    }
+  }
+
   // --- Toys: set pieces and footage with a button (M3) --------------------------------
   const toys: Toy[] = workshop.flatMap((b) => {
     const kind: ToyKind | null =
@@ -635,8 +656,8 @@ export function worldPlan(resume: Resume): WorldPlan {
   toys.push(...voteSpots);
   // --- Dodge the skillshots (LoL): the rift in the meadow west of the trail -------------
   toys.push({ id: "rift", display: "rift", button: RIFT_CENTER });
-  // --- The gym: a bench under the open sky, between the rift and spawn -----------------
-  toys.push({ id: "gym", display: "gym", button: GYM_SPOT });
+  // --- The gym's stations (its building is placed below): one toy each, where you stand -----
+  if (gym) toys.push(...gym.stations.map((st) => ({ id: st.id, display: "gym" as const, button: gymToWorld(gym.center, gym.yaw, ...(GYM_STATIONS.find((g) => g.id === st.id)!.stand)) })));
   // --- The parkour course: behind the mountain, its pieces solid --------------------
   toys.push({ id: "parkour", display: "parkour", button: parkourPoint(-1.5) });
   colliders.push(...PARKOUR_BOXES);
@@ -757,7 +778,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     ...toys.filter((t) => t.display === "barrier").map((t) => ({ at: t.button, r: BARRIER_ARENA })),
     ...toys.filter((t) => t.display === "gauntlet").map((t) => ({ at: t.button, r: 2.5 })),
     { at: RIFT_CENTER, r: 12 }, // the rift: open ground to dodge on
-    { at: GYM_SPOT, r: 4 },
+    ...(gym ? [{ at: gym.center, r: Math.hypot(GYM_SIZE[0], GYM_SIZE[2]) / 2 + 3 }] : []),
     ...Array.from({ length: 9 }, (_, k) => ({ at: parkourPoint(-2 + k * 3), r: 2.5 })),
   ];
   for (const secret of resume.secrets ?? []) {
@@ -892,6 +913,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     footpaths,
     totems,
     toys,
+    gym,
     installations,
     mountain: MOUNTAIN,
     colliders,
@@ -924,8 +946,39 @@ export const PARKOUR_BOXES: Box[] = PARKOUR_COURSE.map((p) => {
   return { center: [c[0], p.top / 2, c[2]], size: [p.width, p.top, p.s1 - p.s0], yaw: Math.atan2(PARKOUR_DIR[0], PARKOUR_DIR[1]) };
 });
 
-/** The gym's bench (its E spot is the bench itself). */
-export const GYM_SPOT: Vec3 = [-21, 0, -8];
+/**
+ * The gym's spot: behind the workshop, past its back row, the first clear stretch of the arc
+ * (searching along the workshop's way, then a little farther from the road).
+ */
+function placeGym(colliders: Box[], exhibits: ExhibitSpot[], footpaths: Footpath[]): Gym | null {
+  const [w, h, d] = GYM_SIZE;
+  const radius = Math.hypot(w, d) / 2;
+  const roadEdge = RING.radius + RING.width / 2;
+  for (const offset of [26, 30, 34]) {
+    for (let deg = 0; deg < 110; deg += 1) {
+      const theta = WORKSHOP_START - deg * DEG;
+      const center = ringPoint(theta, roadEdge + offset + d / 2);
+      const clear =
+        flatDist(center, VALLEY_CENTER) + radius < WORLD_RADIUS - 4 &&
+        colliders.every((b) => flatDist(center, b.center) > boxRadius(b) + radius + 3) &&
+        exhibits.every((e) => flatDist(center, e.position) > e.radius + radius) &&
+        footpaths.every((f) => distToFootpath(center, f) > radius + FOOTPATH_WIDTH);
+      if (!clear) continue;
+      const yaw = radialYaw(theta);
+      return {
+        center: [center[0], h / 2, center[2]],
+        yaw,
+        size: [w, h, d],
+        stations: GYM_STATIONS.map((st) => {
+          const at = gymToWorld(center, yaw, st.at[0], st.at[1]);
+          // Benches lie with their rack to the back wall: turned half a round from the building's frame.
+          return { id: st.id, kind: st.kind, at, yaw: st.kind === "bench" ? yaw + Math.PI : yaw };
+        }),
+      };
+    }
+  }
+  return null;
+}
 
 /** The totem at the trail's entrance (x, z). */
 const TRAIL_TOTEM: [number, number] = [-3.8, -16];

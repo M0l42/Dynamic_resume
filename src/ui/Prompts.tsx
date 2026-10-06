@@ -55,13 +55,20 @@ export function Prompts() {
     const riftPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "rift");
     const choice = PLAN.toys.find((tb) => tb.id === toyId && tb.display === "vote")?.choice;
     const gymSpot = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "gym");
+    const gymKind = PLAN.gym?.stations.find((st) => st.id === toyId)?.kind;
     const parkourPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "parkour");
     const label =
       toyId
         ? parkourPad
           ? t.runParkour
           : gymSpot
-          ? t.benchPress
+          ? gymKind === "pullup"
+            ? t.pullUps
+            : gymKind === "squat"
+            ? t.squats
+            : gymKind === "treadmill"
+            ? t.runTreadmill
+            : t.benchPress
           : choice
           ? vote === choice.name
             ? `✓ ${t.yourPick}: ${choice.name}`
