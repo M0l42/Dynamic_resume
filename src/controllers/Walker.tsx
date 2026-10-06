@@ -130,6 +130,9 @@ export function Walker({ active }: { active: boolean }) {
       maxWalkVel={WALK_SPEED}
       maxRunVel={runVel}
       name="walker"
+      // The float spring: ecctrl's default damping (6) leaves the body bouncing about 5 cm for
+      // good; 20 settles it. Much more (35) overshoots the integrator and launches it.
+      dampingC={20}
     >
       <Suspense fallback={null}>
         <Avatar />

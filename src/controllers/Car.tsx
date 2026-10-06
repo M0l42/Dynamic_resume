@@ -36,6 +36,8 @@ const MASS_PROPS = {
 // in hard turns vs. a full rollover with a centered mass). While mostly upright, a damped spring pulls it back level
 // and bleeds off roll/pitch spin. Yaw (steering) is never touched. Rollovers are still
 // possible past ~70°; that's where the flip guard takes over. Tune down to allow tumbling.
+/** Longest frame the car's own force math will believe, s (physics steps at 1/60). */
+const MAX_DELTA = 1 / 20;
 const UPRIGHT = { stiffness: 8, damping: 3, maxTilt: 1.2 };
 const worldUp = new Vector3(0, 1, 0);
 const restoreAxis = new Vector3();
@@ -153,9 +155,11 @@ export function Car({ driving }: { driving: boolean }) {
     if (wheelsReady) parkBody();
   }, [wheelsReady]);
 
-  useFrame((_, delta) => {
+  useFrame((_, frameDelta) => {
     const car = ref.current;
     if (!car) return;
+    // A stalled frame (a background tab, a shader compile) must not become a huge torque below.
+    const delta = Math.min(frameDelta, MAX_DELTA);
     bodies.car = car;
     if (bodies.carResetRequested) {
       bodies.carResetRequested = false;

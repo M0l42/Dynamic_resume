@@ -17,6 +17,7 @@ import { FollowCamera } from "./world/FollowCamera";
 import { InputRouter } from "./world/InputRouter";
 import { DrawCallProbe } from "./world/DrawCallProbe";
 import { FpsCap, readFpsCap } from "./world/FpsCap";
+import { ResumeGuard } from "./world/ResumeGuard";
 import { ContextLossGuard } from "./world/ContextLossGuard";
 import { ContextLostCard } from "./ui/ContextLostCard";
 import { UpdateToast } from "./ui/UpdateToast";
@@ -81,6 +82,7 @@ export function App() {
       >
         {fpsCap && <FpsCap fps={fpsCap} />}
         <ContextLossGuard />
+        <ResumeGuard />
         <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} />
         <Suspense fallback={null}>
           <Environment />

@@ -1,29 +1,26 @@
 /**
- * The avatar pipeline: Quaternius' Universal Base Characters (CC0, art/quaternius) plus
- * clothes made here, into two small files for the game.
+ * The avatar pipeline: our own low-poly character, built in code on Quaternius' Universal
+ * Animation Library skeleton (CC0, art/quaternius), so the library's clips play on it.
  *
- *   public/models/avatar.glb         the male body, eyes, brows, six hairstyles (all bound to the
- *                                    one skeleton) and a hoodie, trousers and shoes
- *   public/models/avatar-anims-*.glb the animation clips the game plays (UAL1 + UAL2 rig)
- *   public/models/avatar/skin-*.jpg  the other skin tone, swapped in at runtime
+ *   public/models/avatar.glb         the body (one flat-shaded mesh) and five hairstyles, all skinned to the skeleton
+ *   public/models/avatar-anims-*.glb the animation clips the game plays (UAL1 + UAL2)
  *
- * The clothes are "shells": the triangles of the body that a garment covers (picked by which
- * bone drives each vertex, and a height for the hems), copied and pushed out along their
- * normals. They share the body's vertices' bone weights, so they animate with it for free,
- * and they have no texture, only a color the game can change.
+ * Every part (a faceted head, tapered-prism limbs, mitten hands, a hoodie with a hood and ribbed
+ * trim, shoes) is rigidly bound to one bone, like the blocky characters of the world's own
+ * kits. The body is one mesh: each vertex carries a region (skin, top, trim, trousers,
+ * shoes, dark details, and arm regions that turn from skin to sleeve) and the game paints the regions from the chosen look (core/look.ts), so one
+ * draw call covers it all. Hairstyles are separate meshes the game shows one at a time.
  *
  * Run: npm run avatar (only when art/quaternius or this file changes; the outputs are committed).
  */
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { Accessor, Document, NodeIO, type Material, type Skin } from "@gltf-transform/core";
+import { existsSync, readFileSync } from "node:fs";
+import { Document, NodeIO, type Skin } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, resample } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
-import sharp from "sharp";
 
 const SRC = "art/quaternius";
 const OUT = "public/models";
-const HAIRS = ["Hair_SimpleParted", "Hair_Buzzed", "Hair_Beard", "Hair_Long", "Hair_Buns"];
 
 /** Clips the game plays (names as in the source rig). */
 const CLIPS_1 = [
@@ -37,278 +34,269 @@ const CLIPS_2 = [
   "NinjaJump_Start", "NinjaJump_Land", "Idle_FoldArms_Loop", "Yes",
 ];
 
-/** What each garment covers, by the bone driving the vertex (the skeleton's own names). */
-const TORSO = /^(spine_0\d|clavicle_[lr]|upperarm_[lr]|lowerarm_[lr])$/;
-const LEGS = /^(pelvis|thigh_[lr]|calf_[lr])$/;
-const FEET = /^(foot_[lr]|ball_[lr]|ball_leaf_[lr])$/;
-/** Hems and the garments' thickness, meters (the body is 1.81 tall). */
-const HOODIE_HEM_Y = 0.78;
-const ANKLE_Y = 0.1;
-const THICKNESS = { hoodie: 0.03, trousers: 0.016, shoes: 0.016 };
-/** Ribbed hem and cuffs read darker (vertex color, multiplied into the garment color). */
-const RIB = 0.72;
-const HEM_BAND = 0.05;
+/**
+ * Which color slot a vertex belongs to; the game's paintBody (world/Avatar.tsx) knows the same
+ * order. `arm`, `wrist` and `sleeveHem` are painted differently for short and long sleeves.
+ */
+const REGION = { skin: 0, top: 1, trim: 2, trousers: 3, shoes: 4, dark: 5, arm: 6, wrist: 7, sleeveHem: 8 } as const;
+type Region = (typeof REGION)[keyof typeof REGION];
 
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 
-/** The pack's glTFs reference normal/roughness maps we don't ship: read them without. */
-async function readGltf(path: string): Promise<Document> {
-  const dir = path.slice(0, path.lastIndexOf("/"));
+/** The skeleton, from the pack's character file: its mesh and textures are dropped, the rig stays. */
+async function readSkeleton(): Promise<Document> {
+  const path = `${SRC}/Superhero_Male_FullBody.gltf`;
   const json = JSON.parse(readFileSync(path, "utf8"));
   const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-  const used = new Set<number>();
+  json.images = (json.images ?? []).map((im: object) => ({ ...im, uri: pixel }));
   for (const m of json.materials ?? []) {
     delete m.normalTexture;
     delete m.pbrMetallicRoughness?.metallicRoughnessTexture;
-    const t = m.pbrMetallicRoughness?.baseColorTexture?.index;
-    if (t !== undefined) used.add(json.textures[t].source);
   }
-  const resources: Record<string, Uint8Array<ArrayBuffer>> = {};
-  json.images = (json.images ?? []).map((im: { uri: string }, i: number) => (used.has(i) ? im : { ...im, uri: pixel }));
-  for (const uri of [...json.images.map((i: { uri: string }) => i.uri), ...json.buffers.map((b: { uri: string }) => b.uri)]) {
-    if (uri.startsWith("data:")) continue;
-    const file = [`${dir}/${uri}`, `${dir}/hair/${uri}`].find(existsSync);
-    if (!file) throw new Error(`missing ${uri} for ${path}`);
-    resources[uri] = Uint8Array.from(readFileSync(file));
-  }
-  return io.readJSON({ json, resources });
+  const uri = json.buffers[0].uri as string;
+  const file = `${SRC}/${uri}`;
+  if (!existsSync(file)) throw new Error(`missing ${file}`);
+  return io.readJSON({ json, resources: { [uri]: Uint8Array.from(readFileSync(file)) } });
 }
 
-const small = async (file: string, size: number) => new Uint8Array(await sharp(file).resize(size, size, { fit: "inside" }).webp({ quality: 82 }).toBuffer());
-
-// ---- the body ------------------------------------------------------------------------------
-const doc = await readGltf(`${SRC}/Superhero_Male_FullBody.gltf`);
+const doc = await readSkeleton();
 const root = doc.getRoot();
 const buffer = root.listBuffers()[0]!;
 const skin: Skin = root.listSkins()[0]!;
-const jointNames = skin.listJoints().map((j) => j.getName());
-const bodyMesh = root.listMeshes().find((m) => m.getName() === "Sphere.005_Retopology.004")!;
 const scene = root.listScenes()[0]!;
+for (const n of root.listNodes()) n.setMesh(null);
+root.listMeshes().forEach((m) => m.dispose());
+root.listMaterials().forEach((m) => m.dispose());
+root.listTextures().forEach((t) => t.dispose());
 
-// Textures: the skin (light, in the file; dark goes out beside it), eyes, hair.
-for (const t of root.listTextures()) {
-  const name = t.getURI() || t.getName();
-  if (/Superhero_Male/.test(name) || /Ligh/.test(name)) {
-    t.setImage(await small(`${SRC}/T_Superhero_Male_Light.png`, 1024)).setMimeType("image/webp");
-  } else if (/Eye/.test(name)) t.setImage(await small(`${SRC}/T_Eye_Brown.png`, 256)).setMimeType("image/webp");
-  else if (/Hair_1/.test(name)) t.setImage(await small(`${SRC}/hair/T_Hair_1_BaseColor.png`, 512)).setMimeType("image/webp");
-}
-mkdirSync(`${OUT}/avatar`, { recursive: true });
-await sharp(`${SRC}/T_Superhero_Male_Light.png`).resize(1024, 1024).jpeg({ quality: 85 }).toFile(`${OUT}/avatar/skin-light.jpg`);
-await sharp(`${SRC}/T_Superhero_Male_Dark.png`).resize(1024, 1024).jpeg({ quality: 85 }).toFile(`${OUT}/avatar/skin-dark.jpg`);
+const jointIndex = new Map(skin.listJoints().map((j, i) => [j.getName(), i]));
+const at = (name: string): V => {
+  const j = skin.listJoints().find((x) => x.getName() === name);
+  if (!j) throw new Error(`no joint ${name}`);
+  return j.getWorldTranslation() as V;
+};
 
-const matByName = (n: string) => root.listMaterials().find((m) => m.getName() === n)!;
-matByName("MI_Superhero_Male").setName("skin");
-matByName("MI_Hair_1").setName("hair");
-matByName("MI_Eyes").setName("eyes");
-for (const m of root.listMaterials()) m.setDoubleSided(false);
-const hairMaterial = matByName("hair");
-hairMaterial.setDoubleSided(true);
-const hair2Texture = doc.createTexture("hair2").setImage(await small(`${SRC}/hair/T_Hair_2_BaseColor.png`, 512)).setMimeType("image/webp");
+// ---- a tiny low-poly modeler -------------------------------------------------------------------
+type V = [number, number, number];
+const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a: V, k: number): V => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: V): V => mul(a, 1 / (Math.hypot(...a) || 1));
+const lerp = (a: V, b: V, t: number): V => add(mul(a, 1 - t), mul(b, t));
 
-// ---- clothes ----------------------------------------------------------------------------------
-const bodyPrim = bodyMesh.listPrimitives()[0]!;
-const pos = bodyPrim.getAttribute("POSITION")!;
-const nor = bodyPrim.getAttribute("NORMAL")!;
-const joints = bodyPrim.getAttribute("JOINTS_0")!;
-const weights = bodyPrim.getAttribute("WEIGHTS_0")!;
-const index = bodyPrim.getIndices()!.getArray()!;
-
-/** The bone with the most weight on a vertex. */
-function dominant(v: number): string {
-  const w = weights.getElement(v, [0, 0, 0, 0]);
-  const j = joints.getElement(v, [0, 0, 0, 0]);
-  let best = 0;
-  for (let k = 1; k < 4; k++) if (w[k]! > w[best]!) best = k;
-  return jointNames[j[best]!]!;
-}
-
-/** Taubin smoothing (shrink, then inflate) over a triangle mesh: evens out the bumps without shrinking it. */
-function smooth(p: Float32Array, tris: number[], count: number, passes = 40) {
-  const near: Set<number>[] = Array.from({ length: count }, () => new Set());
-  for (let t = 0; t < tris.length; t += 3) {
-    for (let k = 0; k < 3; k++) {
-      near[tris[t + k]!]!.add(tris[t + (k + 1) % 3]!);
-      near[tris[t + k]!]!.add(tris[t + (k + 2) % 3]!);
-    }
-  }
-  const next = new Float32Array(p.length);
-  for (let pass = 0; pass < passes * 2; pass++) {
-    const f = pass % 2 === 0 ? 0.5 : -0.53;
-    for (let v = 0; v < count; v++) {
-      const ns = near[v]!;
-      for (let k = 0; k < 3; k++) {
-        let mean = 0;
-        for (const o of ns) mean += p[o * 3 + k]!;
-        const here = p[v * 3 + k]!;
-        next[v * 3 + k] = ns.size ? here + f * (mean / ns.size - here) : here;
+class Part {
+  positions: number[] = [];
+  joints: number[] = [];
+  regions: number[] = [];
+  /** The solid being built: triangles are flipped to face away from its center. */
+  private tris: [V, V, V][] = [];
+  constructor(private joint: number) {}
+  /** Closes the current solid: orients its triangles outward from `center`, then emits them. */
+  private emit(center: V, region: Region) {
+    for (const [a, b, c] of this.tris) {
+      const n = cross(sub(b, a), sub(c, a));
+      const out = sub(mul(add(add(a, b), c), 1 / 3), center);
+      const tri: [V, V, V] = dot(n, out) < 0 ? [a, c, b] : [a, b, c];
+      for (const p of tri) {
+        this.positions.push(...p);
+        this.joints.push(this.joint);
+        this.regions.push(region);
       }
     }
-    p.set(next);
+    this.tris = [];
   }
-}
-
-/** Smooth vertex normals from triangle areas. */
-function normals(p: Float32Array, tris: number[]): Float32Array<ArrayBuffer> {
-  const out = new Float32Array(p.length);
-  for (let t = 0; t < tris.length; t += 3) {
-    const [a, b, c] = [tris[t]! * 3, tris[t + 1]! * 3, tris[t + 2]! * 3];
-    const e1 = [p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!];
-    const e2 = [p[c]! - p[a]!, p[c + 1]! - p[a + 1]!, p[c + 2]! - p[a + 2]!];
-    const x = e1[1]! * e2[2]! - e1[2]! * e2[1]!;
-    const y = e1[2]! * e2[0]! - e1[0]! * e2[2]!;
-    const z = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
-    for (const v of [a, b, c]) {
-      out[v] = out[v]! + x;
-      out[v + 1] = out[v + 1]! + y;
-      out[v + 2] = out[v + 2]! + z;
+  /** A tapered prism from `a` to `b` with elliptical ends (radius across, radius deep). */
+  tube(a: V, b: V, ra: [number, number], rb: [number, number], sides: number, region: Region) {
+    const axis = norm(sub(b, a));
+    const u = norm(cross(axis, Math.abs(axis[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]));
+    const v = cross(axis, u);
+    const ring = (c: V, r: [number, number], i: number): V => {
+      const t = ((i % sides) / sides) * Math.PI * 2;
+      return add(c, add(mul(u, Math.cos(t) * r[0]), mul(v, Math.sin(t) * r[1])));
+    };
+    for (let i = 0; i < sides; i++) {
+      this.tris.push([ring(a, ra, i), ring(a, ra, i + 1), ring(b, rb, i + 1)], [ring(a, ra, i), ring(b, rb, i + 1), ring(b, rb, i)]);
+      this.tris.push([a, ring(a, ra, i), ring(a, ra, i + 1)], [b, ring(b, rb, i), ring(b, rb, i + 1)]);
     }
+    this.emit(lerp(a, b, 0.5), region);
   }
-  for (let v = 0; v < out.length; v += 3) {
-    const l = Math.hypot(out[v]!, out[v + 1]!, out[v + 2]!) || 1;
-    out[v] = out[v]! / l;
-    out[v + 1] = out[v + 1]! / l;
-    out[v + 2] = out[v + 2]! / l;
-  }
-  return out;
-}
-
-/** Copies the triangles `pick` accepts into a new primitive, pushed out along the normals. */
-type Shell = { positions: Float32Array<ArrayBuffer>; normals: Float32Array<ArrayBuffer>; shade: Float32Array<ArrayBuffer>; joints: Uint16Array<ArrayBuffer>; weights: Float32Array<ArrayBuffer>; tris: number[]; region: number };
-const REGIONS = ["hoodie", "trousers", "shoes"] as const;
-const shells: Shell[] = [];
-function shell(name: (typeof REGIONS)[number], pick: (bones: string[], y: number) => boolean, shade: (x: number, y: number) => number = () => 1) {
-  const remap = new Map<number, number>();
-  const kept: number[] = [];
-  const tris: number[] = [];
-  const p = [0, 0, 0];
-  for (let t = 0; t < index.length; t += 3) {
-    const vs = [index[t]!, index[t + 1]!, index[t + 2]!];
-    const y = (pos.getElement(vs[0]!, p)[1]! + pos.getElement(vs[1]!, p)[1]! + pos.getElement(vs[2]!, p)[1]!) / 3;
-    if (!pick(vs.map(dominant), y)) continue;
-    for (const v of vs) {
-      if (!remap.has(v)) {
-        remap.set(v, kept.length);
-        kept.push(v);
+  /** A faceted ellipsoid; `lat` limits it to a band of latitudes and `arc` to a span of longitudes (0° = toward +Z), in degrees. */
+  ellipsoid(c: V, r: V, segs: number, rings: number, region: Region, lat: [number, number] = [-90, 90], arc: [number, number] = [0, 360]) {
+    const point = (i: number, j: number): V => {
+      const phi = ((lat[0] + ((lat[1] - lat[0]) * j) / rings) * Math.PI) / 180;
+      const t = ((arc[0] + ((arc[1] - arc[0]) * i) / segs) * Math.PI) / 180;
+      return [c[0] + Math.cos(phi) * Math.sin(t) * r[0], c[1] + Math.sin(phi) * r[1], c[2] + Math.cos(phi) * Math.cos(t) * r[2]];
+    };
+    for (let j = 0; j < rings; j++) {
+      for (let i = 0; i < segs; i++) {
+        this.tris.push([point(i, j), point(i + 1, j), point(i + 1, j + 1)], [point(i, j), point(i + 1, j + 1), point(i, j + 1)]);
       }
-      tris.push(remap.get(v)!);
     }
+    this.emit(c, region);
   }
-  const out = (src: Accessor) => {
-    const size = src.getElementSize();
-    const data = new Float32Array(kept.length * size);
-    kept.forEach((v, i) => data.set(src.getElement(v, new Array(size).fill(0)), i * size));
-    return data;
-  };
-  const outJoints = () => {
-    const data = new Uint16Array(kept.length * 4);
-    kept.forEach((v, i) => data.set(joints.getElement(v, [0, 0, 0, 0]), i * 4));
-    return data;
-  };
-  // Pushed out along the normals, then smoothed: cloth hangs loose, it doesn't trace the muscles.
-  const n = [0, 0, 0];
-  const positions = new Float32Array(kept.length * 3);
-  kept.forEach((v, i) => {
-    pos.getElement(v, p);
-    nor.getElement(v, n);
-    for (let k = 0; k < 3; k++) positions[i * 3 + k] = p[k]! + n[k]! * THICKNESS[name];
-  });
-  smooth(positions, tris, kept.length);
-  const shades = new Float32Array(kept.length);
-  kept.forEach((_, i) => (shades[i] = shade(positions[i * 3]!, positions[i * 3 + 1]!)));
-  shells.push({ positions, normals: normals(positions, tris), shade: shades, joints: outJoints(), weights: out(weights), tris, region: REGIONS.indexOf(name) });
+  box(c: V, h: V, region: Region) {
+    const corner = (sx: number, sy: number, sz: number): V => [c[0] + sx * h[0], c[1] + sy * h[1], c[2] + sz * h[2]];
+    const faces: [number, number, number][][] = [
+      [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]],
+      [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]],
+      [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]],
+    ];
+    for (const f of faces) {
+      const [a, b, cc, d] = f.map((p) => corner(...p)) as [V, V, V, V];
+      this.tris.push([a, b, cc], [a, cc, d]);
+    }
+    this.emit(c, region);
+  }
 }
-const hand = skin.listJoints().find((j) => j.getName() === "hand_l")!.getWorldTranslation();
-/** Where the sleeve ends (the T-pose wrist, with a little cuff before it). */
-const CUFF_X = Math.abs(hand[0]) - 0.08;
-shell(
-  "hoodie",
-  (b, y) => b.every((n) => TORSO.test(n)) || (b.every((n) => n === "pelvis" || TORSO.test(n)) && y > HOODIE_HEM_Y),
-  (x, y) => (Math.abs(x) > CUFF_X || (y < HOODIE_HEM_Y + HEM_BAND && Math.abs(x) < 0.4) ? RIB : 1),
-);
-shell("trousers", (b, y) => b.every((n) => LEGS.test(n)) && y > ANKLE_Y && !(b.every((n) => n === "pelvis") && y > HOODIE_HEM_Y + 0.2));
-shell("shoes", (b, y) => b.every((n) => FEET.test(n) || (/^calf_[lr]$/.test(n) && y < ANKLE_Y)));
 
-/**
- * One mesh for all the clothes (one draw call): the shade of each vertex (ribbed hems darker)
- * goes in COLOR_0, and which garment it belongs to in _REGION, so the game paints the vertex
- * colors from the chosen look (core/look.ts) instead of needing a material per garment.
- */
-{
-  const total = shells.reduce((n, sh) => n + sh.shade.length, 0);
-  const cat = (pick: (sh: Shell) => Float32Array<ArrayBuffer>, size: number) => {
-    const data = new Float32Array(total * size);
-    let at = 0;
-    for (const sh of shells) {
-      data.set(pick(sh), at);
-      at += pick(sh).length;
-    }
-    return data;
-  };
-  const acc = (data: Float32Array<ArrayBuffer>, type: "SCALAR" | "VEC3" | "VEC4") => doc.createAccessor().setArray(data).setType(type).setBuffer(buffer);
-  const tris: number[] = [];
-  let base = 0;
-  for (const sh of shells) {
-    for (const i of sh.tris) tris.push(i + base);
-    base += sh.shade.length;
+// ---- the body ---------------------------------------------------------------------------------
+const parts: Part[] = [];
+const on = (joint: string) => {
+  const p = new Part(jointIndex.get(joint)!);
+  parts.push(p);
+  return p;
+};
+
+const pelvis = at("pelvis");
+
+// Torso: a top (belly, chest, shoulders, ribbed hem, collar and placket) over a trousers' waist.
+on("pelvis").box([0, pelvis[1] - 0.02, pelvis[2] + 0.04], [0.17, 0.09, 0.115], REGION.trousers);
+on("spine_01").tube([0, 0.86, 0], [0, 1.2, 0.005], [0.18, 0.12], [0.175, 0.115], 8, REGION.top);
+on("pelvis").tube([0, 0.82, 0], [0, 0.9, 0], [0.185, 0.125], [0.18, 0.121], 8, REGION.trim);
+on("spine_03").tube([0, 1.2, 0.005], [0, 1.5, -0.025], [0.175, 0.115], [0.195, 0.12], 8, REGION.top);
+on("spine_03").box([0, 1.4, 0.123], [0.014, 0.065, 0.012], REGION.trim); // the polo's placket
+on("neck_01").tube([0, 1.49, -0.035], [0, 1.55, -0.035], [0.1, 0.085], [0.07, 0.065], 8, REGION.trim);
+on("neck_01").tube([0, 1.52, -0.04], [0, 1.64, -0.025], [0.045, 0.045], [0.045, 0.045], 6, REGION.skin);
+
+// Head: big and faceted, with ears, a nose and two dark eyes.
+const head = on("Head");
+head.ellipsoid([0, 1.715, -0.005], [0.14, 0.16, 0.145], 10, 7, REGION.skin);
+head.ellipsoid([0.142, 1.7, -0.005], [0.025, 0.04, 0.03], 5, 3, REGION.skin);
+head.ellipsoid([-0.142, 1.7, -0.005], [0.025, 0.04, 0.03], 5, 3, REGION.skin);
+head.box([0, 1.7, 0.145], [0.018, 0.026, 0.02], REGION.skin);
+head.box([0.058, 1.74, 0.13], [0.02, 0.032, 0.02], REGION.dark);
+head.box([-0.058, 1.74, 0.13], [0.02, 0.032, 0.02], REGION.dark);
+
+for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
+  // Arms: a short sleeve with a hem, then (skin or sleeve) the rest of the arm, a wrist cuff and a mitten hand.
+  const up = at(`upperarm_${side}`);
+  const low = at(`lowerarm_${side}`);
+  const hand = at(`hand_${side}`);
+  const sleeveEnd = lerp(up, low, 0.55);
+  on(`upperarm_${side}`).ellipsoid(up, [0.068, 0.068, 0.068], 7, 4, REGION.top);
+  on(`upperarm_${side}`).tube(up, sleeveEnd, [0.064, 0.064], [0.06, 0.06], 6, REGION.top);
+  on(`upperarm_${side}`).tube(lerp(up, low, 0.5), sleeveEnd, [0.066, 0.066], [0.066, 0.066], 6, REGION.sleeveHem);
+  on(`upperarm_${side}`).tube(sleeveEnd, low, [0.056, 0.056], [0.05, 0.05], 6, REGION.arm);
+  on(`lowerarm_${side}`).ellipsoid(low, [0.053, 0.053, 0.053], 6, 3, REGION.arm);
+  on(`lowerarm_${side}`).tube(low, lerp(low, hand, 0.8), [0.05, 0.05], [0.044, 0.044], 6, REGION.arm);
+  on(`lowerarm_${side}`).tube(lerp(low, hand, 0.78), add(hand, [sign * 0.02, 0, 0]), [0.049, 0.049], [0.047, 0.047], 6, REGION.wrist);
+  on(`hand_${side}`).ellipsoid(add(hand, [sign * 0.07, -0.005, 0]), [0.07, 0.04, 0.05], 6, 4, REGION.skin);
+  if (side === "l") {
+    // A smartwatch on the left wrist.
+    on("lowerarm_l").tube(lerp(low, hand, 0.62), lerp(low, hand, 0.8), [0.056, 0.056], [0.054, 0.054], 6, REGION.dark);
+    on("lowerarm_l").box(add(lerp(low, hand, 0.71), [0, 0.05, 0]), [0.03, 0.01, 0.03], REGION.dark);
   }
-  const region = new Float32Array(total);
-  let at = 0;
-  for (const sh of shells) {
-    region.fill(sh.region, at, at + sh.shade.length);
-    at += sh.shade.length;
+
+  // Legs: trousers, knee, shin, and a rounded shoe.
+  const thigh = at(`thigh_${side}`);
+  const calf = at(`calf_${side}`);
+  const foot = at(`foot_${side}`);
+  on(`thigh_${side}`).tube(thigh, calf, [0.088, 0.088], [0.066, 0.066], 7, REGION.trousers);
+  on(`calf_${side}`).ellipsoid(calf, [0.068, 0.068, 0.068], 7, 4, REGION.trousers);
+  on(`calf_${side}`).tube(calf, add(foot, [0, 0.04, 0]), [0.064, 0.064], [0.05, 0.05], 7, REGION.trousers);
+  on(`foot_${side}`).ellipsoid([foot[0], 0.058, 0.035], [0.066, 0.06, 0.14], 8, 4, REGION.shoes);
+}
+
+/** A skinned mesh node whose every vertex follows one bone (rigid parts). */
+function skinned(name: string, positions: number[], joints: number[], regions: number[] | null) {
+  const count = positions.length / 3;
+  const acc = (data: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>, type: "SCALAR" | "VEC3" | "VEC4") =>
+    doc.createAccessor().setArray(data).setType(type).setBuffer(buffer);
+  const weights = new Float32Array(count * 4);
+  const jointIds = new Uint16Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    weights[i * 4] = 1;
+    jointIds[i * 4] = joints[i]!;
   }
-  const shade = cat((sh) => sh.shade, 1);
-  const shade3 = new Float32Array(total * 3);
-  shade.forEach((v, i) => shade3.fill(v, i * 3, i * 3 + 3));
   const prim = doc
     .createPrimitive()
-    .setAttribute("POSITION", acc(cat((sh) => sh.positions, 3), "VEC3"))
-    .setAttribute("NORMAL", acc(cat((sh) => sh.normals, 3), "VEC3"))
-    .setAttribute("COLOR_0", acc(shade3, "VEC3"))
-    .setAttribute("_REGION", acc(region, "SCALAR"))
-    .setAttribute("JOINTS_0", doc.createAccessor().setArray(Uint16Array.from(shells.flatMap((sh) => [...sh.joints]))).setType("VEC4").setBuffer(buffer))
-    .setAttribute("WEIGHTS_0", acc(cat((sh) => sh.weights, 4), "VEC4"))
-    .setIndices(doc.createAccessor().setArray(new Uint32Array(tris)).setType("SCALAR").setBuffer(buffer))
-    .setMaterial(doc.createMaterial("clothes").setRoughnessFactor(0.9).setMetallicFactor(0));
-  scene.addChild(doc.createNode("clothes").setMesh(doc.createMesh("clothes").addPrimitive(prim)).setSkin(skin));
+    .setAttribute("POSITION", acc(new Float32Array(positions), "VEC3"))
+    .setAttribute("JOINTS_0", acc(jointIds, "VEC4"))
+    .setAttribute("WEIGHTS_0", acc(weights, "VEC4"))
+    // The vertex colors start white; the game paints them (the body by region, hair by material tint).
+    .setAttribute("COLOR_0", acc(new Float32Array(count * 3).fill(1), "VEC3"))
+    .setAttribute("_REGION", acc(new Float32Array(regions ?? new Array<number>(count).fill(0)), "SCALAR"))
+    .setMaterial(doc.createMaterial(name).setRoughnessFactor(0.85).setMetallicFactor(0).setDoubleSided(name !== "body"));
+  return doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setSkin(skin);
 }
 
-// ---- hair -----------------------------------------------------------------------------------
-for (const name of HAIRS) {
-  const hdoc = await readGltf(`${SRC}/hair/${name}.gltf`);
-  const hroot = hdoc.getRoot();
-  const hskin = hroot.listSkins()[0]!;
-  const map = hskin.listJoints().map((j) => jointNames.indexOf(j.getName()));
-  if (map.includes(-1)) throw new Error(`${name}: joint missing from the body skeleton`);
-  const hmesh = hroot.listMeshes()[0]!;
-  const mesh = doc.createMesh(name);
-  const material: Material = hroot.listMaterials()[0]!.getName() === "MI_Hair_2" ? doc.createMaterial("hair").setBaseColorTexture(hair2Texture).setDoubleSided(true).setRoughnessFactor(0.8) : hairMaterial;
-  for (const hp of hmesh.listPrimitives()) {
-    const copy = (sem: string, f?: (e: number[]) => number[]) => {
-      const a = hp.getAttribute(sem)!;
-      const size = a.getElementSize();
-      const data = new (a.getArray()!.constructor as new (n: number) => Float32Array<ArrayBuffer>)(a.getCount() * size);
-      for (let i = 0; i < a.getCount(); i++) {
-        const e = a.getElement(i, new Array(size).fill(0));
-        data.set(f ? f(e) : e, i * size);
-      }
-      return doc.createAccessor().setArray(data).setType(a.getType()).setBuffer(buffer);
-    };
-    const prim = doc
-      .createPrimitive()
-      .setAttribute("POSITION", copy("POSITION"))
-      .setAttribute("NORMAL", copy("NORMAL"))
-      .setAttribute("TEXCOORD_0", copy("TEXCOORD_0"))
-      .setAttribute("JOINTS_0", copy("JOINTS_0", (e) => e.map((j) => map[j]!)))
-      .setAttribute("WEIGHTS_0", copy("WEIGHTS_0"))
-      .setIndices(doc.createAccessor().setArray(new Uint16Array(hp.getIndices()!.getArray()!)).setType("SCALAR").setBuffer(buffer))
-      .setMaterial(material);
-    mesh.addPrimitive(prim);
-  }
-  scene.addChild(doc.createNode(name).setMesh(mesh).setSkin(skin));
+scene.addChild(
+  skinned(
+    "body",
+    parts.flatMap((p) => p.positions),
+    parts.flatMap((p) => p.joints),
+    parts.flatMap((p) => p.regions),
+  ),
+);
+
+// ---- extras (separate meshes: the game shows what the look asks for) -----------------------------
+const HEAD_C: V = [0, 1.715, -0.005];
+const R = REGION.skin; // these have their own tint; the region is unused
+function extra(name: string, joint: string, build: (p: Part) => void) {
+  const p = new Part(jointIndex.get(joint)!);
+  build(p);
+  scene.addChild(skinned(name, p.positions, p.joints, null));
 }
+const cap = (p: Part, grow: number, from = 30) => p.ellipsoid(add(HEAD_C, [0, 0.012, -0.006]), [0.145 + grow, 0.16 + grow, 0.152 + grow], 10, 4, R, [from, 90]);
+/** The back and sides of the hair, from the cap down toward the nape. */
+const nape = (p: Part, grow: number, to = -42) => p.ellipsoid(add(HEAD_C, [0, 0.012, -0.006]), [0.145 + grow, 0.16 + grow, 0.152 + grow], 8, 3, R, [to, 32], [95, 265]);
+
+extra("Hair_Short", "Head", (p) => {
+  cap(p, 0.01);
+  nape(p, 0.01);
+  p.ellipsoid([0, 1.835, -0.012], [0.135, 0.06, 0.145], 10, 3, R, [0, 90]); // a little volume on top
+  p.box([0.025, 1.797, 0.118], [0.1, 0.024, 0.03], R); // the fringe, swept to one side
+  p.box([0.136, 1.725, 0.05], [0.012, 0.04, 0.03], R); // sideburns
+  p.box([-0.136, 1.725, 0.05], [0.012, 0.04, 0.03], R);
+});
+extra("Hair_Buzzed", "Head", (p) => cap(p, 0.003, 25));
+extra("Hair_Long", "Head", (p) => {
+  cap(p, 0.012);
+  nape(p, 0.012);
+  p.tube([0, 1.78, -0.12], [0, 1.4, -0.14], [0.15, 0.05], [0.12, 0.04], 8, R); // down the back
+  p.box([0.145, 1.62, -0.03], [0.02, 0.11, 0.1], R);
+  p.box([-0.145, 1.62, -0.03], [0.02, 0.11, 0.1], R);
+});
+extra("Hair_Buns", "Head", (p) => {
+  cap(p, 0.008);
+  nape(p, 0.008);
+  p.ellipsoid([0.1, 1.9, -0.02], [0.065, 0.065, 0.065], 7, 4, R);
+  p.ellipsoid([-0.1, 1.9, -0.02], [0.065, 0.065, 0.065], 7, 4, R);
+});
+extra("Beard_Full", "Head", (p) => {
+  p.ellipsoid([0, 1.665, 0.03], [0.128, 0.105, 0.125], 9, 4, R, [-90, 12], [-118, 118]); // around the jaw and up the cheeks
+  p.box([0, 1.688, 0.152], [0.052, 0.012, 0.016], R); // the moustache
+});
+extra("Beard_Goatee", "Head", (p) => {
+  p.ellipsoid([0, 1.63, 0.105], [0.05, 0.05, 0.045], 6, 3, R);
+  p.box([0, 1.688, 0.152], [0.052, 0.012, 0.016], R);
+});
+extra("Glasses", "Head", (p) => {
+  const f = 0.007; // frame thickness
+  for (const x of [0.065, -0.065]) {
+    const c = [x, 1.742, 0.152] as const;
+    p.box([c[0], c[1] + 0.034, c[2]], [0.056, f, f], R);
+    p.box([c[0], c[1] - 0.034, c[2]], [0.056, f, f], R);
+    p.box([c[0] + 0.056, c[1], c[2]], [f, 0.034, f], R);
+    p.box([c[0] - 0.056, c[1], c[2]], [f, 0.034, f], R);
+    p.box([x * 2.18, 1.745, 0.075], [f, f, 0.078], R); // the arm back to the ear
+  }
+  p.box([0, 1.762, 0.152], [0.014, f, f], R); // the bridge
+});
+extra("Hood", "spine_03", (p) => p.ellipsoid([0, 1.5, -0.1], [0.12, 0.085, 0.07], 8, 4, R, [-30, 90])); // bunched behind the neck
 
 await doc.transform(dedup(), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
 await io.write(`${OUT}/avatar.glb`, doc);

@@ -46,16 +46,23 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     `first.current` pattern remains in the parkour, gym, vote, rift and shredder views, so they probably
     auto-start in dev too). Run speed is a Shift-tap rhythm (`Walker.tsx`, `SPRINT_SPEED` 11); flags
     only show during a race. Marathon e2e not re-run.
-  - Avatar (done 2026-10-06): Quaternius Universal Base Characters (CC0, free "Standard" pack, male) in
-    `art/quaternius`, built by `npm run avatar` (`scripts/build-avatar.ts`) into `public/models/avatar.glb`
-    (body, 5 hairstyles, ONE clothes mesh: hoodie/trousers/shoes as smoothed shells of the body, painted
-    per vertex region) and `avatar-anims-1/2.glb` (UAL1/UAL2 clips). `world/Avatar.tsx` plays them
-    (`world/avatarMotion.ts` picks the clip: idle, jog, sprint, jump start/loop/land, tray carry);
-    `core/look.ts` is the saved look (hair, skin, colors) but there is no picker UI yet. Scaled to the 1.3 m capsule.
-    Draw calls at spawn 148 (budget 150): the clothes are one mesh for that reason.
-  - Avatar left: the picker UI; props on the real hands (pistols, gauntlet glove and the tray still sit at the
-    old body offsets, `Arm` now draws nothing); gym/climb/parkour clips (write our own, the free pack has
-    none); pistol clips; shoulders show a little skin at the collar; foot sliding (clips are time-scaled to speed).
+  - Avatar (done 2026-10-06): our own faceted low-poly character, generated in code by `npm run avatar`
+    (`scripts/build-avatar.ts`) on the Quaternius Universal Animation Library skeleton (CC0, `art/quaternius`),
+    so UAL1/UAL2 clips play on it (`public/models/avatar-anims-1/2.glb`). Free Quaternius "Standard" base
+    characters were tried first and dropped: wrong style for the world. One body mesh (regions painted at
+    runtime from `core/look.ts`: skin, top, trousers, shoes...) plus separate hair, beard, glasses and hood meshes.
+    Default look is Nathan (photo reference, not in the repo): short dark hair, glasses, full beard, black polo,
+    burgundy chinos, navy slippers, watch on the left wrist. `world/Avatar.tsx` plays the clips
+    (`world/avatarMotion.ts` picks: idle, jog, sprint, jump start/loop/land, tray carry). Drawn 1.3 m tall.
+    Draw calls at spawn 145 (budget 150).
+  - Physics fixes (2026-10-06): the walker's float spring bounced ~5 cm forever (ecctrl default damping 6);
+    `dampingC={20}` settles it (35 launches it: explicit integrator limit). The car's anti-roll torque scaled
+    with the raw frame delta, so a stalled frame (tab away) could fling a tilted car: delta clamped in `Car.tsx`,
+    and `world/ResumeGuard.tsx` swallows the gap when the tab/window returns. The tab-return case could not be
+    reproduced in headless Chromium (it never hides), so it is fixed by reading the code, not by a failing test.
+  - Avatar left: the picker UI (hair, beard, glasses, top, colors); props on the real hands (pistols, gauntlet
+    glove and the tray still sit at the old body offsets; `Arm` draws nothing); gym/climb/parkour clips (write
+    our own: the free pack has none); pistol clips; foot sliding (clips are time-scaled to speed).
 - M6 left: lighting/post, music, loading intro / flyover, Heimer's turrets, the gym's plank, parkour moves
   (vault, ledge, wall jump: they touch ecctrl).
 - Not run since the Smash fight: the software-WebGL e2e suite; GPU runs pass (49).
