@@ -82,14 +82,6 @@ const MODELS: Record<DecorKind, () => BufferGeometry[]> = {
     paint(new CylinderGeometry(0.1, 0.55, 0.2, 4).rotateY(Math.PI / 4).translate(0, 2.72, 0), "#A50D25"),
     ...[0, 1, 2, 3].map((i) => box(0.62, 1.3, 0.02, 0, 1.35, 0.51, "#DCE8EE").rotateY((i * Math.PI) / 2)),
   ],
-  // The pillar post box.
-  postbox: () => [
-    paint(new CylinderGeometry(0.3, 0.3, 1.3, 12).translate(0, 0.65, 0), "#C8102E"),
-    paint(new CylinderGeometry(0.34, 0.34, 0.12, 12).translate(0, 1.35, 0), "#A50D25"),
-    paint(new IcosahedronGeometry(0.3, 1).scale(1, 0.4, 1).translate(0, 1.42, 0), "#A50D25"),
-    box(0.32, 0.05, 0.05, 0, 1.05, 0.3, "#1E1E22"),
-    box(0.7, 0.1, 0.7, 0, 0.05, 0, "#1E1E22"),
-  ],
   // The finger signpost (its three names are on the text mesh).
   fingerpost: () => [
     paint(new CylinderGeometry(0.08, 0.1, 3, 8).translate(0, 1.5, 0), "#F4F4F0"),
@@ -130,15 +122,6 @@ const MODELS: Record<DecorKind, () => BufferGeometry[]> = {
     paint(new CylinderGeometry(0.035, 0.035, 0.12, 8).translate(0.33, 0.75, 0.15), "#C8102E"),
     box(0.3, 0.1, 0.3, 0.6, 0.57, 0.02, "#F4F4F0"),
   ],
-  // A small Transporter Bridge: two lattice towers, the high girder, the gondola on its cables.
-  transporter: () => [
-    ...[-5, 5].flatMap((x) => [box(0.25, 8, 0.25, x - 0.3, 4, -0.45, "#2E5C8A"), box(0.25, 8, 0.25, x + 0.3, 4, 0.45, "#2E5C8A"), box(0.25, 8, 0.25, x - 0.3, 4, 0.45, "#2E5C8A"), box(0.25, 8, 0.25, x + 0.3, 4, -0.45, "#2E5C8A")]),
-    box(11, 0.6, 1.2, 0, 8.1, 0, "#2E5C8A"),
-    box(11, 0.15, 0.15, 0, 7.4, 0, "#2E5C8A"),
-    ...[-0.5, 0.5].map((x) => box(0.04, 5.4, 0.04, x, 4.9, 0, "#1E1E22")),
-    box(2.2, 0.5, 2, 0, 2, 0, "#3A4250"),
-    box(2.2, 0.08, 2, 0, 2.3, 0, "#9AA3AD"),
-  ],
 };
 
 /** The finger signpost's arms: height and the way each points. */
@@ -163,7 +146,7 @@ function atlasTexture(): CanvasTexture | null {
   if (!c) return null;
   ATLAS.forEach((text, i) => {
     const dark = i >= 3;
-    c.fillStyle = dark ? (i === 3 ? "#26303B" : "#A50D25") : "#F4F4F0";
+    c.fillStyle = dark ? (["#26303B", "#A50D25"][i - 3]!) : "#F4F4F0";
     c.fillRect(0, i * ROW, 512, ROW);
     c.fillStyle = dark ? "#FFFFFF" : "#1E1E22";
     c.font = `bold ${i === 3 ? 44 : 40}px system-ui, sans-serif`;
@@ -186,7 +169,7 @@ export function Corners() {
   const corners = useMemo(() => {
     const texture = atlasTexture();
     const textMaterial = texture ? new MeshBasicMaterial({ map: texture, side: DoubleSide }) : null;
-    return (["philippines", "teesside"] as Corner[]).flatMap((corner) => {
+    return (["philippines", "teesside", "takeaway"] as Corner[]).flatMap((corner) => {
       const pieces = PLAN.decor.filter((d) => d.corner === corner);
       if (!pieces.length) return [];
       const at = (g: BufferGeometry, d: (typeof pieces)[number]) => g.rotateY(d.yaw).translate(d.position[0], 0, d.position[2]);

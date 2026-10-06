@@ -20,6 +20,6 @@ describe("the set-dressing corners", () => {
     for (const d of PLAN.decor.filter((x) => x.corner === "philippines"))
       expect(Math.min(...caza.map((e) => flat(d.position, e.position))), d.kind).toBeLessThan(36);
     const tees = PLAN.decor.filter((x) => x.corner === "teesside");
-    for (const a of tees) for (const b of tees) expect(flat(a.position, b.position)).toBeLessThan(60);
+    for (const a of tees) for (const b of tees) expect(flat(a.position, b.position)).toBeLessThan(85);
   });
 });

@@ -1,5 +1,5 @@
 import type { BuildingStyle, Localized, Resume } from "../content/schema";
-import { DECOR, DECOR_ORDER, type Corner, type Decor } from "./corners";
+import { DECOR, DECOR_ORDER, type Decor, type DecorKind } from "./corners";
 import { COURSE as PARKOUR_COURSE } from "../games/parkour/logic";
 import { BOULDERS, boulderRadius } from "./boulders";
 import { VALLEY_CENTER } from "./valley";
@@ -812,24 +812,32 @@ export function worldPlan(resume: Resume): WorldPlan {
     footpaths.every((f) => distToFootpath(at, f) > r + margin + FOOTPATH_WIDTH / 2) &&
     blockers().every((b) => flatDist(at, b.at) > b.r + r + margin) &&
     props.every((p) => flatDist(at, p.position) > p.size + r + 1.5);
-  // --- Set dressing: the Philippine corner by the CaZa buildings, the Teesside corner west (corners.ts) ---
+  // --- Set dressing: the Philippine corner by the CaZa buildings, the Teesside corner in the gap between the workshop and the career path (corners.ts) ---
   const decor: Decor[] = [];
-  const anchors: Record<Corner, Vec3[]> = {
+  const anchors: Record<"philippines" | "takeaway", Vec3[]> = {
     philippines: exhibits.filter((e) => /^(caza-de-pinoy|caza-events|wedding-invitation)$/.test(e.id)).map((e) => e.position),
-    teesside: [ringPoint(Math.PI / 2, RING.radius + RING.width / 2 + 12)],
+    takeaway: exhibits.filter((e) => e.id === "burger-joint").map((e) => e.position),
   };
+  // Teesside: outside the road, in the empty stretch where the workshop's last building (CaZa de Pinoy)
+  // meets the career's first (the architecture studio). Each piece has its own slot (ring angle, meters
+  // past the road edge) along the stretch, and they all face the road. (The parmo takeaway stands apart, by the burger joint.)
+  const TEESSIDE_SLOTS: Partial<Record<DecorKind, [number, number]>> = {
+    fingerpost: [231, 5], phonebox: [236, 4], terrace: [244, 8], mannequin: [252, 3],
+  };
+  const roadEdge = RING.radius + RING.width / 2;
   DECOR_ORDER.forEach((kind, n) => {
     const spec = DECOR[kind];
-    const list = anchors[spec.corner];
-    const anchor = list[n % list.length];
+    const slot = TEESSIDE_SLOTS[kind];
+    const list = spec.corner === "teesside" ? [] : anchors[spec.corner];
+    const anchor = slot ? ringPoint(slot[0] * DEG, roadEdge + slot[1]) : list[n % list.length];
     if (!anchor) return;
-    search: for (let d = 4; d <= 34; d += 2) {
+    search: for (let d = slot ? 0 : 4; d <= 34; d += 2) {
       for (let k = 0; k < 24; k++) {
         const a = (k / 24) * Math.PI * 2 + n;
         const at: Vec3 = [anchor[0] + Math.cos(a) * d, 0, anchor[2] + Math.sin(a) * d];
         if (flatDist(at, VALLEY_CENTER) > WORLD_RADIUS - 10 || !clear(at, spec.clearance, 1) || decor.some((o) => flatDist(o.position, at) < DECOR[o.kind].clearance + spec.clearance + 1)) continue;
-        // Facing the road (or its building): yaw turns local +Z toward the anchor.
-        const yaw = Math.atan2(anchor[0] - at[0], anchor[2] - at[2]);
+        // Facing the road (or its building): yaw turns local +Z toward the anchor, or toward the mountain's center (the road) for a slot.
+        const yaw = slot ? Math.atan2(VALLEY_CENTER[0] - at[0], VALLEY_CENTER[2] - at[2]) : Math.atan2(anchor[0] - at[0], anchor[2] - at[2]);
         decor.push({ kind, corner: spec.corner, position: at, yaw });
         for (const [x, y, z, w, h, dd] of spec.solid) {
           const c = Math.cos(yaw), s = Math.sin(yaw);
