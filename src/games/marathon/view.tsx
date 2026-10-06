@@ -53,10 +53,11 @@ export function MarathonToy({ toy }: { toy: Toy }) {
   const cps = useMemo(() => MARATHON_CHECKPOINTS.map((p): [number, number] => [p[0], p[2]]), []);
 
   const flips = useGame((s) => s.toys[toy.id]);
-  const first = useRef(true);
+  // Only a real change of the toy's switch is a press (StrictMode re-runs effects on mount).
+  const seen = useRef(flips);
   useEffect(() => {
-    if (first.current) first.current = false;
-    else pressed.current = true;
+    if (seen.current !== flips) pressed.current = true;
+    seen.current = flips;
   }, [flips]);
   useEffect(() => () => useGame.getState().setMarathon(null), []);
 

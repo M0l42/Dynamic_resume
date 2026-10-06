@@ -14,6 +14,15 @@ const RUN_TURN_SPEED = 3.2;
 const WALK_SPEED = 5.5;
 const RUN_SPEED = 9;
 /**
+ * During the marathon, run speed is a stride rhythm: each Shift tap adds a burst that decays,
+ * so holding Shift is plain running (slower than Sonic) and only keeping up the taps
+ * (about 4 a second) reaches SPRINT_SPEED. Quantized to a few steps so ecctrl re-renders rarely.
+ */
+const SPRINT_SPEED = 11;
+const TAP_BOOST = 0.2;
+const BOOST_DECAY = 0.8;
+const BOOST_STEPS = 6;
+/**
  * ecctrl's setMovement() only overwrites the keys it's given, so "stop" must be spelled
  * out in full. setMovement({}) left `forward` held and the character kept walking while
  * a panel was open.
@@ -30,6 +39,21 @@ const heading = new Vector3();
  */
 export function Walker({ active }: { active: boolean }) {
   const ref = useRef<EcctrlHandle>(null);
+  const racing = useGame((s) => s.marathon?.phase === "running");
+  const boost = useRef(0);
+  const [runVel, setRunVel] = useState(RUN_SPEED);
+  useEffect(() => {
+    if (!racing) {
+      boost.current = 0;
+      setRunVel(RUN_SPEED);
+      return;
+    }
+    const tap = (e: KeyboardEvent) => {
+      if (!e.repeat && (KEYS.run as readonly string[]).includes(e.code)) boost.current = Math.min(1, boost.current + TAP_BOOST);
+    };
+    window.addEventListener("keydown", tap);
+    return () => window.removeEventListener("keydown", tap);
+  }, [racing]);
   // Resolve spawn + bearing without consuming anything: if the world is still loading
   // (e.g. sign fonts), React suspends and re-runs this render, and a consumed anchor or
   // resume point would be gone the second time (the walker would reappear at spawn).
@@ -59,7 +83,9 @@ export function Walker({ active }: { active: boolean }) {
     bodies.walker = handle;
     bodies.focus.copy(handle.currPos);
 
-    if (!active) {
+    // The marathon's 3-2-1: stand on the line until "go".
+    const onTheLine = useGame.getState().marathon?.phase === "countdown";
+    if (!active || onTheLine) {
       // Reading a panel: stand still. Idle input alone isn't enough on devices with long
       // frame hitches (the controller's springs integrate a huge step and the body creeps),
       // so horizontal velocity is held at zero; gravity still applies.
@@ -69,7 +95,16 @@ export function Walker({ active }: { active: boolean }) {
       return;
     }
     const stick = joystick(TOUCH.move);
-    const run = isDown(...KEYS.run);
+    // Touch has no run button: in the marathon, pushing the stick forward holds a middling stride.
+    const touchRace = stick.y > 0.25 && useGame.getState().marathon?.phase === "running";
+    // In the race the tap rhythm sets the speed, so ecctrl stays in run (tapping releases Shift between taps).
+    const run = isDown(...KEYS.run) || touchRace || racing;
+    if (racing) {
+      if (touchRace) boost.current = Math.max(boost.current, 0.4);
+      boost.current = Math.max(0, boost.current - BOOST_DECAY * delta);
+      const v = RUN_SPEED + (SPRINT_SPEED - RUN_SPEED) * (Math.round(boost.current * BOOST_STEPS) / BOOST_STEPS);
+      if (v !== runVel) setRunVel(v);
+    }
     const turn = (isDown(...KEYS.left) ? 1 : 0) - (isDown(...KEYS.right) ? 1 : 0) - stick.x;
     bodies.walkYaw += turn * (run ? RUN_TURN_SPEED : TURN_SPEED) * delta;
     heading.set(-Math.sin(bodies.walkYaw), 0, -Math.cos(bodies.walkYaw));
@@ -92,7 +127,7 @@ export function Walker({ active }: { active: boolean }) {
       // 45°: the mountain's faces (slabs included, ~55°) need the climbing mechanic.
       slopeMaxAngle={Math.PI / 4}
       maxWalkVel={WALK_SPEED}
-      maxRunVel={RUN_SPEED}
+      maxRunVel={runVel}
       name="walker"
     >
       {/* Graybox avatar until the low-poly likeness (D15) exists. The dark visor marks "front". */}

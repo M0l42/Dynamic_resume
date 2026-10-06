@@ -27,6 +27,7 @@ export function MarathonHud() {
       <div className="fight-row"><span className="fight-label">{t.checkpoints}</span><span className="fight-count">{h.next}/{h.total}</span></div>
       <div className="fight-row"><span className="fight-label">{t.sonicTime}</span><span className="fight-count">{fmt(SONIC_LAP)}</span></div>
       {h.best !== null && <div className="fight-row"><span className="fight-label">{t.yourBest}</span><span className="fight-count">{fmt(h.best)}</span></div>}
+      {h.phase === "running" && h.t < 6 && <p className="fight-hint">{t.sprintHint}</p>}
       {result && <p className="fight-hint">{result}{h.improved ? ` · ${t.newBest}` : ""}</p>}
     </div>
   );
