@@ -60,7 +60,7 @@ export function installTestHook() {
       /** Runs the new-version check now (5A); resolves true when a newer deploy was found. */
       checkVersion: () => versionCheck.run(),
       /** Moves the walking chase camera (close-ups for screenshots). */
-      setWalkCamera: (back: number, up: number, lookAhead = 0, lookY = 1) => Object.assign(WALK, { back, up, lookAhead, lookY }),
+      setWalkCamera: (back: number, up: number, lookAhead = 0, lookY = 1, side = 0) => Object.assign(WALK, { back, up, lookAhead, lookY, side }),
       /** Makes every frame advance a parkour move by exactly this many seconds (null: real time), to look at their poses. */
       slowParkour: (step: number | null) => (parkourSpeed.step = step),
       /** Holds the avatar in a clip at a time (scrubbing, for looking at animations); null releases it. */

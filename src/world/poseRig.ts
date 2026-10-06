@@ -27,8 +27,27 @@ const worldQ = new Quaternion();
 const parentQ = new Quaternion();
 const axisQ = new Quaternion();
 
+/**
+ * What the animation left each bone as, before anything here changed it. A frozen clip's bones aren't
+ * rewritten by the mixer (it only writes values that changed), so a change made here would stay and a
+ * relative one (a spine lean) would pile up frame after frame. Everything here saves a bone's pose the first
+ * time it touches it in a frame, and restoreBones() puts them back before the mixer runs the next one.
+ */
+const original = new Map<Object3D, { q: Quaternion; p: Vector3 }>();
+export function remember(bone: Object3D) {
+  if (!original.has(bone)) original.set(bone, { q: bone.quaternion.clone(), p: bone.position.clone() });
+}
+export function restoreBones() {
+  for (const [bone, o] of original) {
+    bone.quaternion.copy(o.q);
+    bone.position.copy(o.p);
+  }
+  original.clear();
+}
+
 /** Sets a bone's world rotation (converted to its local one) and refreshes the chain below it. */
 function setWorldQuaternion(bone: Object3D, q: Quaternion) {
+  remember(bone);
   bone.parent!.getWorldQuaternion(parentQ);
   bone.quaternion.copy(parentQ.invert().multiply(q));
   bone.updateMatrixWorld(true);

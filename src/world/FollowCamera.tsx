@@ -12,8 +12,8 @@ const smoothedLook = new Vector3();
 const forward = new Vector3();
 
 /** Chase-camera distances (m). Walking sits closer and a bit lower than driving. */
-export const WALK = { back: 7, up: 3.6, lookAhead: 2, lookY: 1 };
-const DRIVE = { back: 9, up: 4, lookAhead: 0, lookY: 1 };
+export const WALK = { back: 7, up: 3.6, lookAhead: 2, lookY: 1, side: 0 };
+const DRIVE = { back: 9, up: 4, lookAhead: 0, lookY: 1, side: 0 };
 
 /**
  * Chase camera behind the walker's heading or the car's nose (both use tank controls,
@@ -49,6 +49,8 @@ export function FollowCamera() {
       if (movement === "drive" && bodies.car) forward.copy(bodies.car.bodyZAxis).setY(0).normalize();
       else forward.set(-Math.sin(bodies.walkYaw), 0, -Math.cos(bodies.walkYaw));
       desired.copy(target).addScaledVector(forward, -rig.back);
+      // A sideways offset (test cameras: a profile view); the chase camera has none.
+      if (rig.side) desired.x += forward.z * rig.side, desired.z -= forward.x * rig.side;
       desired.y += rig.up;
       lookAt.copy(target).addScaledVector(forward, rig.lookAhead);
       lookAt.y += rig.lookY ?? 1;
