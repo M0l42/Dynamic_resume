@@ -82,11 +82,13 @@ export function Walker({ active }: { active: boolean }) {
     const handle = ref.current;
     if (!handle) return;
     bodies.walker = handle;
-    bodies.focus.copy(handle.currPos);
+    // A pose can hold the avatar somewhere else (a lift, a hang): the camera looks there, and the body stays put.
+    const pose = bodies.pose;
+    bodies.focus.copy(pose?.focus ?? handle.currPos);
 
     // The marathon's 3-2-1: stand on the line until "go".
     const onTheLine = useGame.getState().marathon?.phase === "countdown";
-    if (!active || onTheLine) {
+    if (!active || onTheLine || pose?.lock) {
       // Reading a panel: stand still. Idle input alone isn't enough on devices with long
       // frame hitches (the controller's springs integrate a huge step and the body creeps),
       // so horizontal velocity is held at zero; gravity still applies.

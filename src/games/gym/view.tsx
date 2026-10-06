@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, type BufferGeometry, type Group } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bodies } from "../../core/bodies";
-import { KEYS, pressCount } from "../../core/input";
+import { KEYS, isDown, pressCount } from "../../core/input";
 import { useGame } from "../../core/store";
 import { playEvents } from "../../core/sfx";
 import { NearOnly } from "../../world/NearOnly";
@@ -11,6 +11,7 @@ import type { Toy, Vec3 } from "../../world/worldPlan";
 import { PLAN } from "../../world/plan";
 import { init as initRun, step as stepRun, timeLeft, type Run } from "./treadmill";
 import { LIFT, PER_REP, init, step, weight, zone, type Set } from "./logic";
+import { BENCH, PULLUP, SQUAT, stationPose } from "./pose";
 
 function painted(g: BufferGeometry, color: string): BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g;
@@ -29,7 +30,7 @@ const STEEL = "#9AA3AD";
 const frame = merged([
   painted(new BoxGeometry(0.45, 0.12, 1.5).translate(0, 0.5, 0.2), "#1D1F24"),
   ...[-0.15, 0.55].map((z) => painted(new BoxGeometry(0.08, 0.45, 0.08).translate(0, 0.22, z), STEEL)),
-  ...[-0.6, 0.6].map((x) => painted(new BoxGeometry(0.08, 1.25, 0.08).translate(x, 0.62, -0.45), STEEL)),
+  ...[-0.6, 0.6].map((x) => painted(new BoxGeometry(0.08, 1.25, 0.08).translate(x, 0.62, BENCH.barZ), STEEL)),
 ]);
 const bar = merged([
   painted(new CylinderGeometry(0.025, 0.025, 2, 8).rotateZ(Math.PI / 2), STEEL),
@@ -49,10 +50,8 @@ const STRIPES = 6;
 const stripe = new BoxGeometry(0.85, 0.01, 0.12);
 const stripeMaterial = new MeshStandardMaterial({ color: "#5A6270", flatShading: true });
 const material = new MeshStandardMaterial({ vertexColors: true, flatShading: true });
-const RACKED = 1.2;
-const LOCKED = 1.1;
-const BAR_TOP = 2.5;
-const SQUAT_TOP = 1.55;
+const RACKED = BENCH.rackedBar;
+const LOCKED = BENCH.lockedBar;
 
 type Station = "bench" | "pullup" | "squat" | "treadmill";
 type LiftStation = Exclude<Station, "treadmill">;
@@ -84,6 +83,8 @@ function LiftStation({ toy, kind, at, yaw }: { toy: Toy; kind: LiftStation; at: 
   const best = useRef(bestScore(kind));
   const shown = useRef("");
   const barRef = useRef<Group>(null);
+  const poseOf = useMemo(() => stationPose(kind, { at, yaw }), [kind, at, yaw]);
+  const posing = useRef(false);
 
   const flips = useGame((s) => s.toys[toy.id]);
   const first = useRef(true);
@@ -91,7 +92,13 @@ function LiftStation({ toy, kind, at, yaw }: { toy: Toy; kind: LiftStation; at: 
     if (first.current) first.current = false;
     else pressed.current = true;
   }, [flips]);
-  useEffect(() => () => useGame.getState().setGym(null), []);
+  useEffect(
+    () => () => {
+      useGame.getState().setGym(null);
+      if (posing.current) bodies.pose = null;
+    },
+    [],
+  );
 
   useFrame((_, delta) => {
     const s = set.current;
@@ -101,7 +108,8 @@ function LiftStation({ toy, kind, at, yaw }: { toy: Toy; kind: LiftStation; at: 
     const events = step(s, Math.min(delta, 1 / 20), {
       press: presses > seen.current,
       start: pressed.current,
-      away: game.mode.kind !== "walk" || !p || Math.hypot(p.x - toy.button[0], p.z - toy.button[2]) > 4,
+      // Walking away ends the set; so does a move key, since the avatar is held on the station.
+      away: game.mode.kind !== "walk" || !p || Math.hypot(p.x - toy.button[0], p.z - toy.button[2]) > 4 || isDown(...KEYS.forward, ...KEYS.backward, ...KEYS.left, ...KEYS.right),
     });
     seen.current = presses;
     playEvents(events, { rep: "rep", fail: "fail", done: "lose" });
@@ -123,14 +131,21 @@ function LiftStation({ toy, kind, at, yaw }: { toy: Toy; kind: LiftStation; at: 
       game.setGym(s.phase === "idle" ? null : hud);
     }
     bodies.toyStates[toy.id] = { phase: ["idle", "lifting", "done"].indexOf(s.phase), reps: s.reps, fails: s.fails };
-    // The bar: racked, then down to the chest and pressed up again on every rep (a fail sags it).
+    // The rep: down and back up over the lift (a fail goes the same way: it just doesn't count). The avatar
+    // is on the station for as long as the set lasts; the bar follows its hands.
+    const lifting = s.phase === "lifting";
+    const rep = lifting ? Math.sin((s.lift / LIFT) * Math.PI) : 0;
+    if (lifting) {
+      bodies.pose = poseOf(rep, 0);
+      posing.current = true;
+    } else if (posing.current) {
+      bodies.pose = null;
+      posing.current = false;
+    }
     if (barRef.current) {
-      const k = s.lift / LIFT;
-      if (kind === "bench") barRef.current.position.y = s.phase !== "lifting" ? RACKED : LOCKED - Math.sin(k * Math.PI) * 0.4;
-      // The squat bar goes down with every rep (a fail sags it).
-      else if (kind === "squat") barRef.current.position.y = SQUAT_TOP - (s.phase === "lifting" ? Math.sin(k * Math.PI) * 0.55 : 0);
-      // The pull-up bar flexes down under every rep.
-      else barRef.current.position.y = BAR_TOP - (s.phase === "lifting" ? Math.sin(k * Math.PI) * 0.12 : 0);
+      if (kind === "bench") barRef.current.position.y = lifting ? LOCKED - rep * BENCH.barDrop : RACKED;
+      else if (kind === "squat") barRef.current.position.y = SQUAT.bar - (lifting ? rep * SQUAT.drop * 0.95 : 0);
+      else barRef.current.position.y = PULLUP.bar;
     }
   });
 
@@ -138,20 +153,20 @@ function LiftStation({ toy, kind, at, yaw }: { toy: Toy; kind: LiftStation; at: 
     <NearOnly at={toy.button} radius={20}>
       <group position={at} rotation-y={yaw}>
         {kind === "squat" ? (
-          <group ref={barRef} position={[0, SQUAT_TOP, 0]}>
+          <group ref={barRef} position={[0, SQUAT.bar, 0]}>
             <mesh geometry={bar} material={material} castShadow />
           </group>
         ) : kind === "bench" ? (
           <>
             <mesh geometry={frame} material={material} receiveShadow castShadow />
-            <group ref={barRef} position={[0, RACKED, -0.45]}>
+            <group ref={barRef} position={[0, RACKED, BENCH.barZ]}>
               <mesh geometry={bar} material={material} castShadow />
             </group>
           </>
         ) : (
           <>
             <mesh geometry={tower} material={material} receiveShadow castShadow />
-            <group ref={barRef} position={[0, BAR_TOP, 0]}>
+            <group ref={barRef} position={[0, PULLUP.bar, 0]}>
               <mesh geometry={pullBar} material={material} castShadow />
             </group>
           </>
@@ -169,13 +184,21 @@ function TreadmillStation({ toy, at, yaw }: { toy: Toy; at: Vec3; yaw: number })
   const best = useRef(bestScore("treadmill"));
   const shown = useRef("");
   const stripes = useRef<Group>(null);
+  const poseOf = useMemo(() => stationPose("treadmill", { at, yaw }), [at, yaw]);
+  const posing = useRef(false);
   const flips = useGame((s) => s.toys[toy.id]);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) first.current = false;
     else pressed.current = true;
   }, [flips]);
-  useEffect(() => () => useGame.getState().setGym(null), []);
+  useEffect(
+    () => () => {
+      useGame.getState().setGym(null);
+      if (posing.current) bodies.pose = null;
+    },
+    [],
+  );
 
   useFrame((_, delta) => {
     const r = run.current;
@@ -185,7 +208,7 @@ function TreadmillStation({ toy, at, yaw }: { toy: Toy; at: Vec3; yaw: number })
     const events = stepRun(r, Math.min(delta, 1 / 20), {
       press: presses > seen.current,
       start: pressed.current,
-      away: game.mode.kind !== "walk" || !p || Math.hypot(p.x - toy.button[0], p.z - toy.button[2]) > 2.5,
+      away: game.mode.kind !== "walk" || !p || Math.hypot(p.x - toy.button[0], p.z - toy.button[2]) > 2.5 || isDown(...KEYS.forward, ...KEYS.backward, ...KEYS.left, ...KEYS.right),
     });
     seen.current = presses;
     playEvents(events, { start: "rep", done: "lose" });
@@ -208,6 +231,14 @@ function TreadmillStation({ toy, at, yaw }: { toy: Toy; at: Vec3; yaw: number })
       game.setGym(r.phase === "idle" ? null : hud);
     }
     bodies.toyStates[toy.id] = { phase: ["idle", "running", "done"].indexOf(r.phase), dist: metres };
+    // You run in place on the belt, at its speed.
+    if (r.phase === "running") {
+      bodies.pose = poseOf(0, r.speed);
+      posing.current = true;
+    } else if (posing.current) {
+      bodies.pose = null;
+      posing.current = false;
+    }
     // The belt: light stripes slide toward you and wrap round.
     stripes.current?.children.forEach((c, i) => {
       c.position.z = ((((i / STRIPES) * BELT - (r.dist % BELT)) % BELT) + BELT) % BELT - BELT / 2;

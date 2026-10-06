@@ -2,6 +2,7 @@ import { Vector3, type MeshStandardMaterial, type Object3D } from "three";
 import type { EcctrlHandle } from "ecctrl";
 import type { EcctrlVehicleHandle } from "ecctrl/vehicle";
 import type { ResumePoint } from "./resumePoint";
+import type { AvatarPose } from "../world/avatarPose";
 import type { ClimbState, Route } from "../games/climb/logic";
 
 /**
@@ -25,6 +26,8 @@ export const bodies = {
    * attach to (hands, shoulders), so a pistol or the gauntlet follows the real arm.
    */
   rig: null as null | { hand: Record<"left" | "right", Object3D>; shoulder: Record<"left" | "right", Object3D>; stones: MeshStandardMaterial[] },
+  /** What the avatar is asked to do right now beyond walking (a lift, a hang, a vault), or null. See world/avatarPose. */
+  pose: null as AvatarPose | null,
   /**
    * Where a side's arm should point (a unit vector in the props' frame, -Z ahead), or null to
    * leave it to the animation. Whatever holds something out in front of you sets it while it's held.
