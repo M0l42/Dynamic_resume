@@ -12,6 +12,10 @@ export type AvatarPose = {
   quaternion: Quaternion;
   /** How strongly the hands and feet reach their targets (0 to 1, default 1): a hand lands on a ledge gradually. */
   reachWeight?: number;
+  /** Stretches both arms along their length (default 1): the climber's reach, for holds spaced for longer arms than this avatar's. */
+  armLength?: number;
+  /** The same for the legs (default 1). */
+  legLength?: number;
   /** How much bigger than usual the avatar is drawn (the climber is larger, to reach holds spaced for a taller body); default 1. */
   scale?: number;
   /** The pelvis's world position, when it should be somewhere other than the animation puts it (a squat, a hang). */

@@ -33,14 +33,15 @@ const axisQ = new Quaternion();
  * relative one (a spine lean) would pile up frame after frame. Everything here saves a bone's pose the first
  * time it touches it in a frame, and restoreBones() puts them back before the mixer runs the next one.
  */
-const original = new Map<Object3D, { q: Quaternion; p: Vector3 }>();
+const original = new Map<Object3D, { q: Quaternion; p: Vector3; s: Vector3 }>();
 export function remember(bone: Object3D) {
-  if (!original.has(bone)) original.set(bone, { q: bone.quaternion.clone(), p: bone.position.clone() });
+  if (!original.has(bone)) original.set(bone, { q: bone.quaternion.clone(), p: bone.position.clone(), s: bone.scale.clone() });
 }
 export function restoreBones() {
   for (const [bone, o] of original) {
     bone.quaternion.copy(o.q);
     bone.position.copy(o.p);
+    bone.scale.copy(o.s);
   }
   original.clear();
 }
@@ -100,4 +101,18 @@ export function reach(limb: Limb, target: Vector3, pole: Vector3, weight: number
   limb.lower.updateWorldMatrix(true, false);
   mid.setFromMatrixPosition(limb.lower.matrixWorld);
   steerBone(limb.lower, limb.tip, aim.set(solved.tip[0] - mid.x, solved.tip[1] - mid.y, solved.tip[2] - mid.z).normalize(), weight);
+}
+
+/** Which local axis of `child` points along its parent bone's length: the direction from the parent to the child, in the parent's own frame. */
+export function lengthAxis(child: Object3D): 0 | 1 | 2 {
+  const p = child.position;
+  const m = Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z));
+  return Math.abs(p.x) === m ? 0 : Math.abs(p.y) === m ? 1 : 2;
+}
+
+/** Stretches a bone (and the part of the body bound to it) along its length by `factor`; the bones below it move out with it. */
+export function stretchBone(bone: Object3D, axis: 0 | 1 | 2, factor: number) {
+  remember(bone);
+  bone.scale.setComponent(axis, factor);
+  bone.updateMatrixWorld(true);
 }

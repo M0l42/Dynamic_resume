@@ -75,10 +75,12 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     origin/orientation, optional pelvis, spine lean, hand and foot targets, a frozen or scrubbed clip, a draw scale,
     a reach weight and a camera focus; `lock: true` holds the walker. Used by: the gym (`games/gym/pose.ts`: bench with
     feet up, squat under the bar, pull-up hang, treadmill run in place; set ends on any move key), the climber
-    (`controllers/climbPose.ts`: the avatar on the wall, drawn 1.45x because routes space holds for a taller body;
-    the ground under the climber is a physics ray (NOT `pitch.base`, which is the walker's standing center, 1.5 m up); body mostly upright, half-tilted with the face, kept clear of the rock and above the ground, hands assigned by
-    which side of the body each hold is on (the surface's own left/right can be mirrored on the mountain), feet on the
-    rock when reachable and dangling otherwise) and parkour.
+    (`controllers/climbPose.ts`: the avatar on the wall, drawn 1.45x with arms 1.4x and legs 1.25x longer, because
+    routes space holds up to ~2 m apart; hands first: the shoulders go wherever both arms reach their holds, the body
+    stays upright and leans into the face only as far as the hips need (slabs), hangs clear of overhangs; the ground
+    is ONE floor measured at the route's start by a physics ray (NOT `pitch.base`, and not per frame: ledges below a
+    climber high up are not a floor); feet go on foot chips (`games/climb/feet.ts`, drawn as tan bars) or the ground,
+    else dangle; hands assigned by which side of the body each hold is on) and parkour.
   - Parkour (2026-10-07), anywhere in the world: `controllers/parkour.ts` probes the physics world (rapier raycasts) and
     `games/parkour/moves.ts` (pure, tested) decides: run at a thin low obstacle (0.4-1.1 m) = vault; Space near a
     ledge up to 2.3 m = climb onto it (also automatic for waist-high deep platforms); Space in the air against a
@@ -86,6 +88,9 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     disabled (so it can hang against the wall) and pose the hands and feet on the real edge. Free clips used:
     none for these (ClimbUp_1m is in place and 0.67 s; the paid UAL2 pack has real parkour clips, ~$15, not needed).
     Test hooks: `__game.slowParkour(step)`, `setClip`, `setWalkCamera`. e2e: `e2e/parkour.spec.ts`.
+  - Pose rig gotcha: a frozen clip's bones are not rewritten by the mixer, so everything in `poseRig.ts` saves a bone's
+    pose (`remember`) and `restoreBones()` runs at priority -1 each frame; relative changes (spine lean, bone stretch) pile up
+    otherwise (that made the vault and pull-up bodies go horizontal).
   - Fixed on the way: the avatar called into the freed physics body of an unmounted walker (crashed rapier after
     climbing or leaving the car): `Walker` now unregisters `bodies.walker` on unmount.
   - Avatar left: the picker UI (hair, beard, glasses, top, colors); a gym plank; pistol clips; foot sliding (clips are

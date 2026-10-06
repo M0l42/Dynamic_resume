@@ -63,6 +63,13 @@ export function installTestHook() {
       setWalkCamera: (back: number, up: number, lookAhead = 0, lookY = 1, side = 0) => Object.assign(WALK, { back, up, lookAhead, lookY, side }),
       /** Makes every frame advance a parkour move by exactly this many seconds (null: real time), to look at their poses. */
       slowParkour: (step: number | null) => (parkourSpeed.step = step),
+      /** The foot chips of the route being climbed (world points). */
+      climbChips: () => bodies.climb?.chips.map((c) => c.toArray()) ?? [],
+      /** The two holds the climber has (indices), while climbing. */
+      climbState: () => {
+        const st = bodies.climb?.state();
+        return st ? { left: st.left, right: st.right } : null;
+      },
       /** Holds the avatar in a clip at a time (scrubbing, for looking at animations); null releases it. */
       setClip: (clip: { name: string; time: number; at: [number, number, number]; yaw: number } | null) => {
         bodies.pose = clip
