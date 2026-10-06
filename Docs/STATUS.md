@@ -70,8 +70,25 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     `stone0..4` materials the game lights (`bodies.rig.stones`). The arm follows the walk animation; it is only
     steered when charged (raised 45°) and in a fight (out front with the left pistol). The optimizer must keep
     materials apart (`dedup({ keepUniqueNames: true })`): merged ones made hair, beard, glasses and hood share a tint.
-  - Avatar left: the picker UI (hair, beard, glasses, top, colors); gym/climb/parkour clips (write our own:
-    the free pack has none); pistol clips; foot sliding (clips are time-scaled to speed).
+  - Poses (2026-10-07): code poses the avatar after its clip plays (`world/avatarPose.ts` is the spec, `bodies.pose`;
+    `world/poseRig.ts` does the work; `world/ik.ts` is pure two-bone IK with tests). A pose gives the avatar's
+    origin/orientation, optional pelvis, spine lean, hand and foot targets, a frozen or scrubbed clip, a draw scale,
+    a reach weight and a camera focus; `lock: true` holds the walker. Used by: the gym (`games/gym/pose.ts`: bench with
+    feet up, squat under the bar, pull-up hang, treadmill run in place; set ends on any move key), the climber
+    (`controllers/Climber.tsx`: the avatar on the wall, drawn 1.45x because routes space holds for a taller body,
+    hands on holds, eased) and parkour.
+  - Parkour (2026-10-07), anywhere in the world: `controllers/parkour.ts` probes the physics world (rapier raycasts) and
+    `games/parkour/moves.ts` (pure, tested) decides: run at a thin low obstacle (0.4-1.1 m) = vault; Space near a
+    ledge up to 2.3 m = climb onto it (also automatic for waist-high deep platforms); Space in the air against a
+    wall = kick off it (2 per jump), turned away. Moves carry the body along a computed path with its physics
+    disabled (so it can hang against the wall) and pose the hands and feet on the real edge. Free clips used:
+    none for these (ClimbUp_1m is in place and 0.67 s; the paid UAL2 pack has real parkour clips, ~$15, not needed).
+    Test hooks: `__game.slowParkour(step)`, `setClip`, `setWalkCamera`. e2e: `e2e/parkour.spec.ts`.
+  - Fixed on the way: the avatar called into the freed physics body of an unmounted walker (crashed rapier after
+    climbing or leaving the car): `Walker` now unregisters `bodies.walker` on unmount.
+  - Avatar left: the picker UI (hair, beard, glasses, top, colors); a gym plank; pistol clips; foot sliding (clips are
+    time-scaled to speed); slide and roll moves (free clips exist: Slide_*, Roll); the vault/climb poses are first
+    passes (look at them in play and tune `parkour.ts`, `moves.ts`, `gym/pose.ts`).
 - M6 left: lighting/post, music, loading intro / flyover, Heimer's turrets, the gym's plank, parkour moves
   (vault, ledge, wall jump: they touch ecctrl).
 - Not run since the Smash fight: the software-WebGL e2e suite; GPU runs pass (49).

@@ -8,6 +8,8 @@ import { versionCheck } from "../ui/UpdateToast";
 import { PLAN, exhibitById } from "../world/plan";
 import { PARKOUR_DIR } from "../world/worldPlan";
 import { WALK } from "../world/FollowCamera";
+import { parkourSpeed } from "../controllers/parkour";
+import { Quaternion, Vector3 } from "three";
 
 /**
  * ?test=1 exposes a tiny API so Playwright can assert on game state instead of pixels,
@@ -59,6 +61,14 @@ export function installTestHook() {
       checkVersion: () => versionCheck.run(),
       /** Moves the walking chase camera (close-ups for screenshots). */
       setWalkCamera: (back: number, up: number, lookAhead = 0, lookY = 1) => Object.assign(WALK, { back, up, lookAhead, lookY }),
+      /** Makes every frame advance a parkour move by exactly this many seconds (null: real time), to look at their poses. */
+      slowParkour: (step: number | null) => (parkourSpeed.step = step),
+      /** Holds the avatar in a clip at a time (scrubbing, for looking at animations); null releases it. */
+      setClip: (clip: { name: string; time: number; at: [number, number, number]; yaw: number } | null) => {
+        bodies.pose = clip
+          ? { origin: new Vector3(...clip.at), quaternion: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), clip.yaw), clip: { name: clip.name, timeScale: 0, time: clip.time }, focus: new Vector3(clip.at[0], clip.at[1] + 0.8, clip.at[2]), lock: true }
+          : null;
+      },
       /** Faces the walker a heading (radians, 0 = north), so tests don't steer by keyboard timing. */
       setWalkYaw: (yaw: number) => {
         bodies.walkYaw = yaw;

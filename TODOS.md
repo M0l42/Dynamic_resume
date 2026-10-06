@@ -64,7 +64,7 @@
 
 ## Parkour (movement, 2026-09-30)
 
-- **What:** Parkour moves for the walker (Nathan used to do parkour):
+- **What:** Parkour moves for the walker (done 2026-10-07, see Docs/STATUS.md; Nathan used to do parkour):
   - an automatic vault over low obstacles
   - climbing up onto ledges and boxes
   - a wall jump

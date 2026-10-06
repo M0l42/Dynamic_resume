@@ -220,6 +220,7 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       current.current = next;
     }
     next.timeScale = play.timeScale;
+    if (pose?.clip?.time !== undefined) next.time = pose.clip.time;
 
     // Where the avatar is: with the body (default), or where the pose puts it (a lift, a hang).
     const parent = root.parent;
@@ -233,6 +234,7 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       root.quaternion.identity();
     }
     const size = active ? 1 + ((active.scale ?? 1) - 1) * w : 1;
+    const reachW = active?.reachWeight ?? 1;
     root.scale.setScalar(SCALE * size);
     root.updateMatrixWorld(true);
 
@@ -256,12 +258,12 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
           spot.setFromMatrixPosition(bones.upper[side].matrixWorld);
           toward.subVectors(hand, spot).normalize();
           const p = active.poles?.[side === "left" ? "handLeft" : "handRight"] ?? pole.copy(ELBOW[side]).applyQuaternion(active.quaternion);
-          reach(arm(side), spot.copy(hand).addScaledVector(toward, -HAND_REACH * size), p, w);
+          reach(arm(side), spot.copy(hand).addScaledVector(toward, -HAND_REACH * size), p, w * reachW);
         }
         const foot = active.feet?.[side];
         if (foot) {
           const p = active.poles?.[side === "left" ? "footLeft" : "footRight"] ?? pole.copy(KNEE).applyQuaternion(active.quaternion);
-          reach(leg(side), spot.copy(foot).setY(foot.y + ANKLE_HEIGHT * size), p, w);
+          reach(leg(side), spot.copy(foot).setY(foot.y + ANKLE_HEIGHT * size), p, w * reachW);
         }
       }
     }

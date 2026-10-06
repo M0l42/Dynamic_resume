@@ -10,12 +10,14 @@ export type AvatarPose = {
   /** The avatar's origin (its feet when standing upright) and its orientation (front is +Z, up is +Y when standing). */
   origin: Vector3;
   quaternion: Quaternion;
+  /** How strongly the hands and feet reach their targets (0 to 1, default 1): a hand lands on a ledge gradually. */
+  reachWeight?: number;
   /** How much bigger than usual the avatar is drawn (the climber is larger, to reach holds spaced for a taller body); default 1. */
   scale?: number;
   /** The pelvis's world position, when it should be somewhere other than the animation puts it (a squat, a hang). */
   pelvis?: Vector3;
   /** The base animation (a frozen frame holds a pose); the default is the idle, frozen. */
-  clip?: { name: string; timeScale: number; once?: boolean };
+  clip?: { name: string; timeScale: number; once?: boolean; /** Jumps the clip to this time (s) each frame it is given: scrubbing, or driving a clip by hand. */ time?: number };
   /** Where the palms go, and the soles (the ground contact; the ankle sits a little above). */
   hands?: { left?: Vector3; right?: Vector3 };
   feet?: { left?: Vector3; right?: Vector3 };

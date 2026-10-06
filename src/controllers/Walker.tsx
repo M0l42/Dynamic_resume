@@ -1,11 +1,13 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Ecctrl, type EcctrlHandle } from "ecctrl";
+import { useRapier } from "@react-three/rapier";
 import { Vector3 } from "three";
 import { bodies } from "../core/bodies";
-import { KEYS, TOUCH, isDown, joystick } from "../core/input";
+import { KEYS, TOUCH, isDown, joystick, pressCount } from "../core/input";
 import { useGame } from "../core/store";
 import { Avatar } from "../world/Avatar";
+import { Parkour } from "./parkour";
 import { resolveWalkerSpawn, resolveWalkerYaw } from "./anchors";
 
 /** Turn speed for A/D (rad/s); running turns a little faster so it doesn't feel sluggish. */
@@ -41,6 +43,10 @@ const heading = new Vector3();
 export function Walker({ active }: { active: boolean }) {
   const ref = useRef<EcctrlHandle>(null);
   const racing = useGame((s) => s.marathon?.phase === "running");
+  // Vaults, ledge climbs and wall jumps, anywhere (see ./parkour).
+  const { world, rapier } = useRapier();
+  const parkour = useMemo(() => new Parkour(world, rapier), [world, rapier]);
+  const jumpsSeen = useRef(pressCount(...KEYS.jump));
   /** This walker's own physics handle, so unmounting can take back what it registered. */
   const mine = useRef<EcctrlHandle | null>(null);
   const boost = useRef(0);
@@ -75,8 +81,9 @@ export function Walker({ active }: { active: boolean }) {
   useEffect(
     () => () => {
       if (bodies.walker === mine.current) bodies.walker = null;
+      parkour.release(null);
     },
-    [],
+    [parkour],
   );
 
   // Consume once actually mounted.
@@ -100,6 +107,7 @@ export function Walker({ active }: { active: boolean }) {
     // The marathon's 3-2-1: stand on the line until "go".
     const onTheLine = useGame.getState().marathon?.phase === "countdown";
     if (!active || onTheLine || pose?.lock) {
+      if (parkour.busy) parkour.release(handle);
       // Reading a panel: stand still. Idle input alone isn't enough on devices with long
       // frame hitches (the controller's springs integrate a huge step and the body creeps),
       // so horizontal velocity is held at zero; gravity still applies.
@@ -126,7 +134,16 @@ export function Walker({ active }: { active: boolean }) {
 
     const forward = isDown(...KEYS.forward) || stick.y > 0.25;
     const backward = isDown(...KEYS.backward) || stick.y < -0.25;
-    handle.setMovement({ ...IDLE, forward, backward, run, jump: isDown(...KEYS.jump) });
+    const jump = isDown(...KEYS.jump);
+    // A move (a vault, a ledge climb, a wall kick) takes the body over until it's done.
+    const jumps = pressCount(...KEYS.jump);
+    const jumpPressed = jumps > jumpsSeen.current;
+    jumpsSeen.current = jumps;
+    if (parkour.update(handle, delta, { forward, jumpPressed, yaw: bodies.walkYaw })) {
+      handle.setMovement(IDLE);
+      return;
+    }
+    handle.setMovement({ ...IDLE, forward, backward, run, jump });
     if (forward || backward || turn !== 0) useGame.getState().markMoved();
   });
 
