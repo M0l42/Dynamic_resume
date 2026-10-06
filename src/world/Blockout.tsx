@@ -18,10 +18,10 @@ import { ShredderToy } from "../games/shredder/view";
 import { SmashToy } from "../games/smash/view";
 import { MarathonToy } from "../games/marathon/view";
 import { RiftToy } from "../games/rift/view";
-import { VoteToy } from "../games/vote/view";
 import { Corners } from "./Corners";
 import { GymToy } from "../games/gym/view";
 import { GymBuilding } from "./GymBuilding";
+import { RestaurantBuilding } from "./RestaurantBuilding";
 import { ParkourToy } from "../games/parkour/view";
 import { Decor } from "./Decor";
 import { DistanceCull } from "./DistanceCull";
@@ -280,6 +280,7 @@ export function Blockout() {
       <Decor />
       <Corners />
       <GymBuilding />
+      <RestaurantBuilding />
       <Totems totems={PLAN.totems} />
       {PLAN.toys.map((t) =>
         t.display === "life" ? (
@@ -298,13 +299,10 @@ export function Blockout() {
           <MarathonToy key={t.id} toy={t} />
         ) : t.display === "rift" ? (
           <RiftToy key={t.id} toy={t} />
-        ) : t.display === "vote" ? (
-          <VoteToy key={t.id} toy={t} />
-        ) : t.display === "gym" ? (
+        ) : t.display === "order" ? null /* its tray is drawn by the restaurant */ : t.display === "gym" ? (
           <GymToy key={t.id} toy={t} />
         ) : t.display === "parkour" ? (
           <ParkourToy key={t.id} toy={t} />
-
         ) : (
           <ScreenFootage key={t.id} toy={t} />
         ),

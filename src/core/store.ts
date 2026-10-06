@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Lang } from "../content/schema";
+import type { Tray } from "../games/restaurant/logic";
 import { initialMode, transition, type Anchor, type Mode, type ModeEvent } from "./modeMachine";
 
 /** What the player can interact with right now (drives the context prompt and the action key). */
@@ -77,6 +78,13 @@ type GameState = {
   /** Your burger vote (the burger joint), kept in this browser. */
   vote: string | null;
   setVote: (v: string) => void;
+  /** The trays on the burger joint's counter, by till (this visit), and the ticket you just got (fades on its own). */
+  trays: Readonly<Record<string, Tray>>;
+  orders: number;
+  orderNote: { number: number; text: string } | null;
+  /** Place an order at a till: its tray appears on the counter, and a meal's burger is your vote. */
+  placeOrder: (till: string, tray: Tray, vote: string | null, text: string) => void;
+  setOrderNote: (note: { number: number; text: string } | null) => void;
   /** Dodge the skillshots' HUD (games/rift): time lasted, HP, Chronobreak's cooldown, your best. */
   rift: RiftHud | null;
   setRift: (r: RiftHud | null) => void;
@@ -187,6 +195,14 @@ export const useGame = create<GameState>((set, get) => ({
     }
     set({ vote });
   },
+  trays: {},
+  orders: 0,
+  orderNote: null,
+  placeOrder(till, tray, vote, text) {
+    if (vote) get().setVote(vote);
+    set((s) => ({ trays: { ...s.trays, [till]: tray }, orders: s.orders + 1, orderNote: { number: s.orders + 1, text } }));
+  },
+  setOrderNote: (orderNote) => set({ orderNote }),
   setRift: (rift) => set({ rift }),
   setMarathon: (marathon) => set({ marathon }),
   setSmash: (smash) => set({ smash }),

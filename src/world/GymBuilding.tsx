@@ -1,13 +1,10 @@
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, type BufferGeometry } from "three";
+import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { bodies } from "../core/bodies";
-import { useGame } from "../core/store";
 import { DOOR_WIDTH, GYM_DECOR, GYM_SIZE, GYM_STATIONS, WALL } from "./gym";
 import { Label } from "./Label";
 import { NearOnly } from "./NearOnly";
 import { PLAN } from "./plan";
+import { useHallShell } from "./useHallShell";
 
 function paint(g: BufferGeometry, color: string): BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g;
@@ -100,27 +97,7 @@ const material = new MeshStandardMaterial({ vertexColors: true, flatShading: tru
  */
 export function GymBuilding() {
   const gym = PLAN.gym;
-  const wallMesh = useRef<Mesh>(null);
-  const roofMesh = useRef<Mesh>(null);
-  const was = useRef(false);
-  const wallMaterial = useMemo(() => new MeshStandardMaterial({ vertexColors: true, flatShading: true }), []);
-  useFrame(() => {
-    if (!gym || useGame.getState().mode.kind !== "walk") return;
-    const p = bodies.walker?.currPos;
-    if (!p) return;
-    const [dx, dz] = [p.x - gym.center[0], p.z - gym.center[2]];
-    const [c, s] = [Math.cos(gym.yaw), Math.sin(gym.yaw)];
-    const [x, z] = [dx * c - dz * s, dx * s + dz * c];
-    const inside = Math.abs(x) < W / 2 && z > -D / 2 - 0.5 && z < D / 2;
-    if (inside === was.current) return;
-    was.current = inside;
-    if (roofMesh.current) roofMesh.current.visible = !inside;
-    wallMaterial.transparent = inside;
-    wallMaterial.opacity = inside ? 0.3 : 1;
-    wallMaterial.depthWrite = !inside;
-    wallMaterial.needsUpdate = true;
-    if (wallMesh.current) wallMesh.current.castShadow = !inside;
-  });
+  const { wallMesh, roofMesh, wallMaterial } = useHallShell(gym?.center, gym?.yaw ?? 0, W, D);
   if (!gym) return null;
   return (
     <NearOnly at={gym.center} radius={90}>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import raw from "../content/resume.json" with { type: "json" };
 import { Resume } from "../content/schema";
 import { BARRIER_ARENA, BILLBOARD, BOUNDARY_RADIUS, footprintOf, SIGN_CLEARANCE, FOOTPATH_WIDTH, GYM_ROAD_WIDTH, distToFootpath, RIM, TOTEM_SIZE, WORLD_RADIUS, gatePostColliders, signCollider, SECRET_ROAD_CLEARANCE, boxRadius, exhibitIds, installationColliders, worldPlan, type Box, type Vec3, type WorldPlan } from "./worldPlan";
+import { DOOR_X } from "./restaurant";
 
 const resume = Resume.parse(raw);
 const plan = worldPlan(resume);
@@ -201,15 +202,58 @@ describe("worldPlan: ring valley (real resume.json)", () => {
 
   it("stops at the side jobs on the road just before their town (the burger joint, before Cenareo City)", () => {
     for (const job of resume.sideJobs ?? []) {
-      const stop = allBuildings(plan).find((b) => b.exhibitId === job.id)!;
+      // The burger joint is a walk-in restaurant of its own (plan.restaurant); other side jobs are buildings.
+      const stop = plan.restaurant?.id === job.id ? { exhibitId: job.id, box: { center: plan.restaurant.center } } : allBuildings(plan).find((b) => b.exhibitId === job.id)!;
       const town = plan.towns.find((t) => t.buildings.some((b) => b.exhibitId === job.before))!;
       const before = plan.towns[plan.towns.indexOf(town) - 1]!;
       const at = thetaOf(plan, stop.box.center);
       // In the gap: past the previous town's last building, before this town's gate.
-      expect(at).toBeGreaterThan(Math.max(...before.buildings.filter((b) => b !== stop).map((b) => thetaOf(plan, b.box.center))));
+      expect(at).toBeGreaterThan(Math.max(...before.buildings.filter((b) => b.exhibitId !== job.id).map((b) => thetaOf(plan, b.box.center))));
       expect(at).toBeLessThan(thetaOf(plan, town.gate.position));
       expect(plan.exhibits.find((e) => e.id === job.id)).toBeDefined();
     }
+  });
+
+  it("stands the burger joint as a walk-in restaurant by the road: a door to walk in by, a till each side of the counter, a way to each", () => {
+    const r = plan.restaurant!;
+    expect(r).not.toBeNull();
+    expect(r.choices.map((c) => c.name)).toEqual(["Big Mac", "Whopper"]);
+    const [w, , d] = r.size;
+    const local = (at: Vec3): [number, number] => {
+      const [dx, dz] = [at[0] - r.center[0], at[2] - r.center[2]];
+      return [dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw), dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw)];
+    };
+    const world = (x: number, z: number): Vec3 => [r.center[0] + x * Math.cos(r.yaw) + z * Math.sin(r.yaw), 0, r.center[2] - x * Math.sin(r.yaw) + z * Math.cos(r.yaw)];
+    const inBox = (at: Vec3, b: Box, margin = 0) => {
+      const [dx, dz] = [at[0] - b.center[0], at[2] - b.center[2]];
+      const [c, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+      return Math.abs(dx * c - dz * sn) < b.size[0] / 2 + margin && Math.abs(dx * sn + dz * c) < b.size[2] / 2 + margin;
+    };
+    // The door faces the road, and nothing solid is in the way from outside to the counter.
+    expect(fromCenter(plan, world(DOOR_X, -d / 2 - 3))).toBeLessThan(fromCenter(plan, world(DOOR_X, d / 2)));
+    for (const z of [-d / 2 - 2, -d / 2, -d / 2 + 1, -d / 2 + 2.5]) for (const x of [DOOR_X - 1.2, DOOR_X, DOOR_X + 1.2]) {
+      for (const b of plan.colliders) expect(inBox(world(x, z), b, 0.3), `door lane at ${x},${z}`).toBe(false);
+    }
+    // The exhibit's sign stands in front of the building, not in the doorway.
+    const sign = plan.exhibits.find((e) => e.id === r.id)!;
+    expect(local(sign.position)[1]).toBeLessThan(-d / 2);
+    expect(Math.abs(local(sign.position)[0] - DOOR_X)).toBeGreaterThan(1.5);
+    // One till toy per till, inside the room, free to stand on and not shared; and it can be walked to from the door.
+    const tills = plan.toys.filter((t) => t.display === "order");
+    expect(tills.length).toBe(2);
+    expect(tills.map((t) => t.till!.side).sort()).toEqual([0, 1]);
+    for (const t of tills) {
+      const [x, z] = local(t.button);
+      expect(Math.abs(x), t.id).toBeLessThan(w / 2 - 1);
+      expect(Math.abs(z), t.id).toBeLessThan(d / 2 - 1);
+      for (const b of plan.colliders) expect(inBox(t.button, b, 0.3), `${t.id} stands inside a solid`).toBe(false);
+      // A straight walk from just inside the door to the till crosses nothing solid, or a lane of aisle does.
+      const inside: [number, number] = [DOOR_X, -d / 2 + 1.5];
+      const aisle: [number, number] = [x, 0.9];
+      for (const [fx, fz] of [inside, [DOOR_X, 0.9], aisle] as [number, number][]) for (const b of plan.colliders) expect(inBox(world(fx, fz), b, 0.3), `${t.id}: aisle point ${fx},${fz}`).toBe(false);
+    }
+    expect(flat(tills[0]!.button, tills[1]!.button)).toBeGreaterThan(2.1);
+    for (const till of r.tills) expect(flat(till.tray, r.center)).toBeLessThan(Math.hypot(w, d) / 2);
   });
 
   it("places the ring screen and the billboard in Cenareo City, clear of roads and buildings", () => {

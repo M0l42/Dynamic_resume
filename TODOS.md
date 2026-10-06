@@ -10,14 +10,15 @@
 - **Gym:** now a walk-in hall; see the gym entry in M5 wrap-up. Added a 5 m road spur from the main road to its door (`placeGym` picks a clear spot).
 - **Marathon sprint:** run speed is a Shift-tap rhythm (holding = 9 m/s, ~4 taps/s = `SPRINT_SPEED` 11; touch pushes the stick for ~10 m/s). You stand still during the 3-2-1; flags and poles show only during a race. Untuned: `SPRINT_SPEED`, `TAP_BOOST`, `BOOST_DECAY`, `SONIC_LAP` 53. e2e not re-run.
 - **Known bug:** the "E pressed" auto-start misfired under StrictMode in the marathon (fixed there). The same `first.current` pattern is in the parkour, gym, vote, rift and shredder views.
-- **Left:** lighting/post, music, loading intro / flyover, a real avatar, the burger joint's diner look, Heimer's turrets, the gym's plank, parkour moves.
+- **Burger joint (done, M6):** a walk-in restaurant (`world/restaurant.ts`, `RestaurantBuilding.tsx`, placed by the side-job loop in `worldPlan.ts`): door to the road, a counter with two tills (McDonald's colors left, Burger King's right, a crew member each), a kitchen behind, booths, a tall table, a bin, menu boards, a roof sign with two giant burgers. Roof lifts and walls turn see-through when you step in (`useHallShell`, shared with the gym). E at a till opens the order screen (`ui/OrderPanel.tsx`, an exhibit-mode panel with id `order:<till>`; 1-7 pick items): a Big Mac or Whopper meal, plus fries, nuggets, milkshake, cola, chicken parmo. **Ordering a meal is the vote** (one meal per order; extras alone don't vote); it's kept in your browser and a tray with the order appears on the counter. Rules in `games/restaurant/logic.ts` (unit tested). Still no shared tally (needs a backend). Ideas: a drive-thru lane, staff that walk, a ticket number screen, Nathan's own pick on a board.
+- **Left:** lighting/post, music, loading intro / flyover, a real avatar, Heimer's turrets, the gym's plank, parkour moves.
 
 ## M5 wrap-up (done 2026-10-06; tune all of these by playing)
 
 - **Bloc park fix:** shelf routes now start at the shelf's height (they were 8 m down, inside the mountain). The Smash hobby sign and Nathan's grade notes on the boulders are gone (not every game needs an explanation).
 - **Marathon:** start pad just past spawn, 8 checkpoint flags round the ring (in order, no shortcuts), the car disqualifies you. Sonic runs a 53 s lap; beating him needs the inside line at a full run. Best time kept locally.
 - **Dodge the skillshots (LoL, Ekko):** a rift in the meadow west of the trail. Skillshots from all round, a red line first, faster as you last; 3 HP; R = Chronobreak (back 3 s, +1 HP, 12 s cooldown, Ekko's ghost shows where). Score = time lasted. Heimer's turrets not done.
-- **Burger vote:** a Big Mac and a Whopper on pedestals by the burger joint; E votes; your pick is remembered in your browser (no shared tally: that needs a backend). The diner look of the building isn't done.
+- **Burger vote:** replaced in M6 by the walk-in burger joint: you vote by ordering a Big Mac or Whopper meal at a till (see M6 above). Your pick is remembered in your browser (no shared tally: that needs a backend).
 - **Gym:** a walk-in hall (20×14 m, door to the road via a spur, roof lifts and walls turn see-through when you step in) outside the ring road behind the workshop (layout in `world/gym.ts`, placed by `placeGym`). Inside: 3 benches (bench press on the beat: F in the green zone lifts a rep, +5 kg; the zone narrows and the cursor speeds up; 3 misses end the set), 2 pull-up towers (same rhythm, reps are the score, own best), 2 squat racks (same rhythm, kg), 3 treadmills side by side (30 s sprint: tap F fast, belt stripes scroll with your speed, distance is the score, own best), and a decorative dumbbell rack. Plank not done.
 - **Gym, character poses (later, with the real character):** show the player lying on the bench, hanging from the pull-up bar (pulling up with each rep), squatting under the bar, and running on the treadmill (matching the belt speed). Today the walker just stands beside or on the station.
 - **Parkour course:** behind the mountain (~155°), crates, a beam and a finish platform, timed; touching the ground is a fall. Rises ≤ 0.45 m, gaps ≤ 1.6 m (checked with the real jump). The moves themselves (vault, ledge climb, wall jump) are still open below: they need the movement controller.
@@ -108,8 +109,8 @@
 
 ## Fast-food restaurant: Big Mac vs Whopper (building in 2026-09-30; interaction in M5)
 
-- **In:** `sideJobs` in resume.json: part of the journey, never listed on /resume. The burger joint stands on the road just before Cenareo City (McDonald's was before High Testing, Burger King after; office districts have their lunch spots). It has a sign and a panel; for now it's a plain kit building (cafe).
-- **M5:** the diner look (red/yellow and flame colors, a "Big Mac or Whopper?" board) and the choice below.
+- **In:** `sideJobs` in resume.json: part of the journey, never listed on /resume. The burger joint stands on the road just before Cenareo City (McDonald's was before High Testing, Burger King after; office districts have their lunch spots). It has a sign and a panel, and is now a walk-in restaurant (see M6 above).
+- **M6:** now a walk-in restaurant where ordering a meal is the vote (see M6 above).
 
 - **What:** A burger joint where Nathan worked at both McDonald's and Burger King. Visitors pick a side, Big Mac or Whopper, and see the tally.
 - **The stats question:** GitHub Pages is static, so a shared tally needs a tiny backend. Options:

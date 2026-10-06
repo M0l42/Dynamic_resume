@@ -277,14 +277,26 @@ test("dodge the skillshots: they come, they hit if you stand still, and Ekko's R
   await expect(page.locator(".fight-hint", { hasText: "You lasted" })).toBeVisible();
 });
 
-test("the burger joint's vote: Big Mac or Whopper, and your pick is remembered (M5)", async ({ page }) => {
+test("the burger joint: order a Whopper meal at a till and that is your vote, with a tray on the counter (M6)", async ({ page }) => {
   await openWorld(page);
-  const spot = (await page.evaluate(() => window.__game.toyButton("burger-joint-vote-1")))!;
+  const spot = (await page.evaluate(() => window.__game.toyButton("burger-joint-till-2")))!;
   await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), spot);
-  await expect.poll(() => nearby(page)).toBe("toy:burger-joint-vote-1");
-  await expect(page.locator(".prompt", { hasText: "Vote Whopper" })).toBeVisible();
+  await expect.poll(() => nearby(page)).toBe("toy:burger-joint-till-2");
+  await expect(page.locator(".prompt", { hasText: "Order food" })).toBeVisible();
   await page.keyboard.press("KeyE");
-  await expect(page.locator(".prompt", { hasText: "✓ Your pick: Whopper" })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".panel-heading")).toHaveText("What can I get you?");
+  // Nothing picked: no order.
+  await dialog.getByRole("button", { name: "Place order" }).click();
+  await expect(dialog.getByText("Pick something first")).toBeVisible();
+  // Extras alone are not a vote; a meal is, and picking the other meal swaps it.
+  await dialog.getByRole("button", { name: /Fries/ }).click();
+  await dialog.getByRole("button", { name: /Big Mac meal/ }).click();
+  await dialog.getByRole("button", { name: /Whopper meal/ }).click();
+  await expect(dialog.getByRole("button", { name: /Big Mac meal/ })).toHaveAttribute("aria-pressed", "false");
+  await dialog.getByRole("button", { name: "Place order" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".prompt", { hasText: "Your vote: Whopper" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("burger-vote"))).toBe("Whopper");
 });
 

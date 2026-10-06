@@ -14,7 +14,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart
  * prompt near things you can use, a one-time controls line per mode, and a Back chip.
  */
 export function Prompts() {
-  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins, shredder, climbNote, vote } = useGame();
+  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins, shredder, climbNote, orderNote } = useGame();
   const snakeOut = PLAN.toys.some((toy) => toy.display === "snake" && toysOn[toy.id]);
   const t = STRINGS[lang];
   const touch = isTouchDevice();
@@ -33,6 +33,13 @@ export function Prompts() {
     const id = setTimeout(() => useGame.getState().setClimbNote(null), 5000);
     return () => clearTimeout(id);
   }, [climbNote]);
+
+  // The ticket from the burger joint fades on its own, too.
+  useEffect(() => {
+    if (!orderNote) return;
+    const id = setTimeout(() => useGame.getState().setOrderNote(null), 7000);
+    return () => clearTimeout(id);
+  }, [orderNote]);
 
   // The controls line stays for this visit to the mode; it is gone next time.
   useEffect(() => () => markModeSeen(mode.kind), [mode.kind]);
@@ -53,7 +60,7 @@ export function Prompts() {
     const smashPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "smash");
     const marathonPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "marathon");
     const riftPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "rift");
-    const choice = PLAN.toys.find((tb) => tb.id === toyId && tb.display === "vote")?.choice;
+    const till = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "order");
     const gymSpot = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "gym");
     const gymKind = PLAN.gym?.stations.find((st) => st.id === toyId)?.kind;
     const parkourPad = PLAN.toys.some((tb) => tb.id === toyId && tb.display === "parkour");
@@ -69,10 +76,8 @@ export function Prompts() {
             : gymKind === "treadmill"
             ? t.runTreadmill
             : t.benchPress
-          : choice
-          ? vote === choice.name
-            ? `✓ ${t.yourPick}: ${choice.name}`
-            : `${t.voteFor} ${choice.name}`
+          : till
+          ? t.orderFood
           : riftPad
           ? t.dodgeSkillshots
           : marathonPad
@@ -128,6 +133,7 @@ export function Prompts() {
           <div className="prompt"><kbd>W/S</kbd> <kbd>A/D</kbd> <kbd>R</kbd> {t.driveHelp}</div>
         )}
         {climbNote && mode.kind === "walk" && <div className="prompt climb-note">{noteText(climbNote, t)}</div>}
+        {orderNote && mode.kind === "walk" && <div className="prompt climb-note">{orderNote.text}</div>}
         {mode.kind === "climb" && (
           <div className="prompt">
             {climbClock.finishedAt !== null ? `${t.topped} ` : ""}

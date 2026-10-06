@@ -7,6 +7,7 @@ import { resetCar } from "../controllers/Car";
 import { NEAR_BARRIER, NEAR_CAR, NEAR_PITCH, NEAR_TOY } from "./layout";
 import { PITCHES } from "./pitches";
 import { CLIMB_DIRECTIONS } from "../games/climb/logic";
+import { ORDER_PREFIX } from "../games/restaurant/logic";
 import { PLAN } from "./plan";
 
 /** Keys → climbing directions (the route needs sideways moves; Down backs off a mistake). */
@@ -80,6 +81,7 @@ export function InputRouter() {
         const pitchId = nearbyPitchId(nearby);
         const toyId = nearbyToyId(nearby);
         if (actionPressed && nearby === "car") game.dispatch({ type: "ENTER_CAR" });
+        else if (actionPressed && toyId && PLAN.toys.some((tb) => tb.id === toyId && tb.display === "order")) game.dispatch({ type: "OPEN_EXHIBIT", id: ORDER_PREFIX + toyId });
         else if (actionPressed && toyId) game.toggleToy(toyId);
         // With the snake out and nothing else at hand, E drops an apple at your feet.
         else if (actionPressed && !nearby && p && bodies.snake) bodies.snake.drop(p.x, p.z);

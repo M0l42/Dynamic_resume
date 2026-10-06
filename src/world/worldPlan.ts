@@ -5,6 +5,7 @@ import { BOULDERS, boulderRadius } from "./boulders";
 import { VALLEY_CENTER } from "./valley";
 import { FIGHT_PAD, shelfPoint } from "./arena";
 import { gateWidth } from "./fitText";
+import { COUNTER_TILL_Z, RESTAURANT_SIZE, TILLS, restaurantLocalBoxes, restaurantToWorld } from "./restaurant";
 import { GYM_SIZE, GYM_STATIONS, gymLocalBoxes, gymToWorld, type GymStationKind } from "./gym";
 import { modelSize, townModel, workshopModel, type ModelRef, type TownLook } from "./kits";
 
@@ -47,7 +48,7 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder"
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "vote" | "gym" | "parkour";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "order" | "gym" | "parkour";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
@@ -58,7 +59,7 @@ export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [numbe
  * `building`: the set piece or building it belongs to (none for a secret's barrier, whose
  * `button` is where the barrier stands dormant, see games/barrier).
  */
-export type Toy = { id: string; display: ToyKind; button: Vec3; building?: Building; video?: string[]; /** A vote's choice (its index, its name). */ choice?: { index: number; name: string } };
+export type Toy = { id: string; display: ToyKind; button: Vec3; building?: Building; video?: string[]; /** A till of the burger joint: whose side it is (an index into the vote). */ till?: { side: number } };
 /** A toy's button post: solid, like the signs (kept out of the layout colliders). The barrier moves: not solid. */
 export function toyButtonCollider(t: Toy): Box | null {
   if (!t.building) return null;
@@ -231,6 +232,8 @@ export type WorldPlan = {
   toys: Toy[];
   /** The gym building, outside the road behind the workshop (null if the layout left no room). */
   gym: Gym | null;
+  /** The walk-in burger joint by the road before Cenareo City (null without a side job that has a vote). */
+  restaurant: Restaurant | null;
   installations: Installation[];
   /** Boxes that block movement (buildings, totems). */
   colliders: Box[];
@@ -247,6 +250,19 @@ export type Gym = {
   /** A spur of road from the ring road's edge to the door (GYM_ROAD_WIDTH wide). */
   road: Footpath;
   stations: { id: string; kind: GymStationKind; /** The bench or tower, in the world. */ at: Vec3; yaw: number }[];
+};
+
+/** The walk-in burger joint (restaurant.ts has its layout): where it stands, and its tills. */
+export type Restaurant = {
+  id: string;
+  center: Vec3;
+  /** Local +Z points away from the road; its door is in the -Z face. */
+  yaw: number;
+  size: Vec3;
+  /** The burgers up for the vote (a meal each on the menu). */
+  choices: { index: number; name: string }[];
+  /** Each till: whose side (an index into `choices`), where it stands on the counter, where its tray appears. */
+  tills: { id: string; side: number; at: Vec3; tray: Vec3 }[];
 };
 
 /** The road spur to the gym's door. */
@@ -548,22 +564,36 @@ export function worldPlan(resume: Resume): WorldPlan {
 
   // --- Side jobs (not on the resume): a stop by the road, in the gap before their town ---
   // (the burger joint, just before Cenareo City: office districts have their lunch spots).
-  const voteSpots: Toy[] = [];
+  const tillSpots: Toy[] = [];
+  let restaurant: Restaurant | null = null;
   for (const job of resume.sideJobs ?? []) {
     const k = towns.findIndex((t) => t.buildings.some((b) => b.exhibitId === job.before));
     if (k < 0) continue;
+    const walkIn = Boolean(job.vote);
     const model: ModelRef = { kit: "city-commercial", name: "building-c" };
-    const placed = besideRing(townStarts[k]! - step(townGap) / 2, 1, modelSize(model));
-    colliders.push(placed.box);
+    const placed = besideRing(townStarts[k]! - step(townGap) / 2, 1, walkIn ? RESTAURANT_SIZE : modelSize(model));
     exhibits.push({ id: job.id, zone: "career", kind: "place", position: placed.sign, approach: placed.approach, facing: placed.facing, radius: SIGN_RADIUS, title: job.title, role: job.subtitle });
+    if (walkIn) {
+      // A walk-in restaurant (restaurant.ts): its walls, counter and tables are solid; a till each side of the counter.
+      const { center, yaw } = placed.box;
+      for (const [x, y, z, w, h, d] of restaurantLocalBoxes()) {
+        const at = restaurantToWorld(center, yaw, x, z);
+        colliders.push({ center: [at[0], y, at[2]], size: [w, h, d], yaw });
+      }
+      restaurant = {
+        id: job.id,
+        center,
+        yaw,
+        size: RESTAURANT_SIZE,
+        choices: (job.vote ?? []).map((name, index) => ({ index, name })),
+        tills: TILLS.map((t) => ({ id: t.id, side: t.side, tray: restaurantToWorld(center, yaw, t.tray[0], t.tray[1]), at: restaurantToWorld(center, yaw, t.x, COUNTER_TILL_Z) })),
+      };
+      for (const t of TILLS) tillSpots.push({ id: t.id, display: "order", button: restaurantToWorld(center, yaw, t.stand[0], t.stand[1]), till: { side: t.side } });
+      continue;
+    }
+    colliders.push(placed.box);
     // Drawn with the town before the gap (it's on that stretch of road).
     towns[Math.max(0, k - 1)]!.buildings.push({ exhibitId: job.id, box: placed.box, zone: "career", tall: false, style: "cafe", display: "building", front: placed.front, model });
-    // A vote (the burger joint: Big Mac or Whopper?): a pedestal each side of its door.
-    job.vote?.forEach((name, index) => {
-      const [w, , d] = placed.box.size;
-      const button = offsetBy(placed.box.center, placed.box.yaw, (index === 0 ? -1 : 1) * (w / 2 - 1), placed.front * (d / 2 + 1.6), 0);
-      voteSpots.push({ id: `${job.id}-vote-${index}`, display: "vote", button, choice: { index, name } });
-    });
   }
 
   // --- Workshop: east arc, counter-clockwise from spawn -------------------------------
@@ -658,7 +688,7 @@ export function worldPlan(resume: Resume): WorldPlan {
 
   // --- The marathon: its start pad by spawn, on the ring road's outer edge ------------
   toys.push({ id: "marathon", display: "marathon", button: MARATHON_START });
-  toys.push(...voteSpots);
+  toys.push(...tillSpots);
   // --- Dodge the skillshots (LoL): the rift in the meadow west of the trail -------------
   toys.push({ id: "rift", display: "rift", button: RIFT_CENTER });
   // --- The gym's stations (its building is placed below): one toy each, where you stand -----
@@ -919,6 +949,7 @@ export function worldPlan(resume: Resume): WorldPlan {
     totems,
     toys,
     gym,
+    restaurant,
     installations,
     mountain: MOUNTAIN,
     colliders,

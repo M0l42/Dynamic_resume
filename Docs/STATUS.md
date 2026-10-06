@@ -28,8 +28,8 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 
 ## Where it stands (2026-10-06)
 
-- M1–M5 done (world, DOOH city, secrets, bloc park, Smash fight, marathon, skillshots, burger vote,
-  gym, parkour). Per-feature details and what's left: `TODOS.md`. No number has been tuned by playing.
+- M1–M5 done (world, DOOH city, secrets, bloc park, Smash fight, marathon, skillshots, burger joint
+  with ordering as the vote, gym, parkour). Per-feature details and what's left: `TODOS.md`. No number has been tuned by playing.
 - M6 so far:
   - Sound: `core/sfx.ts` (WebAudio synth), HUD mute button, countdown beeps. No music yet.
   - Corners (`world/corners.ts`): Philippine corner by the CaZa buildings; Teesside corner outside the
@@ -38,12 +38,16 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     Valley hills sit ~23 m past the road edge, so nothing can go further back. Not yet seen in the game.
   - Gym: a walk-in hall (`world/gym.ts`, `GymBuilding.tsx`, placed by `placeGym`) with a road spur;
     benches, squat racks, pull-up towers, treadmills, each with its own best. Plank and player poses open.
+  - Burger joint: a walk-in restaurant by the road before Cenareo City (`world/restaurant.ts`,
+    `RestaurantBuilding.tsx`). E at a till opens `ui/OrderPanel.tsx`; ordering a Big Mac or Whopper meal
+    is the vote (`games/restaurant/logic.ts`), and a tray appears on the counter. Seen in the game once
+    (screenshots), e2e in `toys.spec.ts` passes on GPU.
   - Marathon: no auto-start at spawn (the "E pressed" effect misfired under StrictMode; the same
     `first.current` pattern remains in the parkour, gym, vote, rift and shredder views, so they probably
     auto-start in dev too). Run speed is a Shift-tap rhythm (`Walker.tsx`, `SPRINT_SPEED` 11); flags
     only show during a race. Marathon e2e not re-run.
 - M6 left: lighting/post, music, loading intro / flyover, a real avatar (held-prop arms are
-  placeholders), the burger joint's diner look, Heimer's turrets, the gym's plank, parkour moves
+  placeholders), Heimer's turrets, the gym's plank, parkour moves
   (vault, ledge, wall jump: they touch ecctrl).
 - Not run since the Smash fight: the software-WebGL e2e suite; GPU runs pass (49).
 - Content still TODO in resume.json: the Sonic agent's text and stack (3 placeholders).

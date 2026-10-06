@@ -1,6 +1,8 @@
 import { Component, Suspense, lazy, useState, type ComponentType, type ReactNode } from "react";
 import { reloadKeepingPosition } from "../core/resumePoint";
 import { useGame } from "../core/store";
+import { ORDER_PREFIX } from "../games/restaurant/logic";
+import OrderPanel from "../ui/OrderPanel";
 import { STRINGS } from "../ui/strings";
 import { exhibitById } from "../world/plan";
 import { isStaleChunkError, loadWithRetry } from "./loadExhibit";
@@ -20,7 +22,7 @@ export function ExhibitHost() {
       <div className="panel-scrim" onClick={exit} aria-hidden="true" />
       <ExhibitBoundary key={`${mode.id}:${attempt}`} id={mode.id} onRetry={() => setAttempt((n) => n + 1)} onExit={exit}>
         <Suspense fallback={<div className="panel panel-skeleton" aria-busy="true" />}>
-          <LazyExhibit id={mode.id} attempt={attempt} onExit={exit} />
+          {mode.id.startsWith(ORDER_PREFIX) ? <OrderPanel till={mode.id.slice(ORDER_PREFIX.length)} onExit={exit} /> : <LazyExhibit id={mode.id} attempt={attempt} onExit={exit} />}
         </Suspense>
       </ExhibitBoundary>
     </div>
