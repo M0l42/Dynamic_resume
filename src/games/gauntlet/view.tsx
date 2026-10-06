@@ -21,7 +21,7 @@ import { bodies } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
 import { useGame, type GauntletHud } from "../../core/store";
 import { NearOnly } from "../../world/NearOnly";
-import { GRIPS, SHOULDERS, followBody } from "../../world/Arm";
+import { GRIPS, SHOULDERS, followBody, useHeldArm } from "../../world/Arm";
 import type { Toy } from "../../world/worldPlan";
 import { STONE_COLORS, init, step, type Gauntlet } from "./logic";
 
@@ -132,6 +132,7 @@ function hudOf(g: Gauntlet): GauntletHud {
 }
 
 function WornGauntlet({ toy }: { toy: Toy }) {
+  useHeldArm("left");
   const state = useRef<Gauntlet>(init((Math.floor(performance.now()) % 9973) + 1));
   const glove = useRef<Group>(null);
   const shoulder = useRef<Group>(null);

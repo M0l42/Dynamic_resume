@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { CylinderGeometry, MeshStandardMaterial, Quaternion, Vector3, type Object3D } from "three";
 import { bodies } from "../core/bodies";
 
-/** The avatar's color (controllers/Walker's capsule): arms read as part of the body. */
+/** The avatar's sleeve color (world/Avatar): arms read as part of the body. */
 export const AVATAR_COLOR = "#C8743A";
 export const armMaterial = new MeshStandardMaterial({ color: AVATAR_COLOR, flatShading: true });
-/** The capsule faces its local +Z; arms and props are laid out with -Z ahead: a half turn apart. */
+/** The avatar faces its local +Z; arms and props are laid out with -Z ahead: a half turn apart. */
 const HALF_TURN = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 
 /**
@@ -27,11 +27,22 @@ type Point = [number, number, number];
 export const SHOULDERS: [Point, Point] = [[-0.33, 0.3, 0], [0.33, 0.3, 0]];
 export const GRIPS: [Point, Point] = [[-0.45, -0.05, -0.2], [0.45, -0.05, -0.2]];
 
+/** While mounted, something else draws this side's arm, so the avatar hides its own. */
+export function useHeldArm(side: "left" | "right") {
+  useEffect(() => {
+    bodies.armsHeld[side]++;
+    return () => {
+      bodies.armsHeld[side]--;
+    };
+  }, [side]);
+}
+
 /**
  * An arm from a shoulder to a hand (the avatar's local frame: center of the capsule, -Z
  * ahead), for props the player holds, like the barrier fight's pistols.
  */
 export function Arm({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
+  useHeldArm(from[0] < 0 ? "left" : "right");
   const { geometry, position, quaternion } = useMemo(() => {
     const a = new Vector3(...from);
     const b = new Vector3(...to);

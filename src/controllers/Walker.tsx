@@ -5,6 +5,7 @@ import { Vector3 } from "three";
 import { bodies } from "../core/bodies";
 import { KEYS, TOUCH, isDown, joystick } from "../core/input";
 import { useGame } from "../core/store";
+import { Avatar } from "../world/Avatar";
 import { resolveWalkerSpawn, resolveWalkerYaw } from "./anchors";
 
 /** Turn speed for A/D (rad/s); running turns a little faster so it doesn't feel sluggish. */
@@ -130,15 +131,7 @@ export function Walker({ active }: { active: boolean }) {
       maxRunVel={runVel}
       name="walker"
     >
-      {/* Graybox avatar until the low-poly likeness (D15) exists. The dark visor marks "front". */}
-      <mesh castShadow>
-        <capsuleGeometry args={[0.3, 0.7, 4, 8]} />
-        <meshStandardMaterial color="#C8743A" flatShading />
-      </mesh>
-      <mesh position={[0, 0.25, 0.28]} castShadow>
-        <boxGeometry args={[0.3, 0.12, 0.08]} />
-        <meshStandardMaterial color="#2B303A" />
-      </mesh>
+      <Avatar />
     </Ecctrl>
   );
 }

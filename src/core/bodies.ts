@@ -20,6 +20,8 @@ export const bodies = {
    */
   walkYaw: 0,
   walker: null as EcctrlHandle | null,
+  /** Arms something else draws right now (held pistols, the tray, the gauntlet): the avatar hides its own on that side. */
+  armsHeld: { left: 0, right: 0 },
   car: null as EcctrlVehicleHandle | null,
   /** Set by the climber while mounted: moves toward a direction (keyboard) or grabs a hold (tap). */
   climb: null as null | { move: (dir: { x: number; y: number }) => void; route: Route; state: () => ClimbState },
