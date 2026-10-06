@@ -59,6 +59,7 @@ export class Parkour {
   private readonly dir = new Vector3();
   private readonly side = new Vector3();
   private readonly hit = new Vector3();
+  private readonly pelvis = new Vector3();
 
   constructor(
     private readonly world: World,
@@ -202,7 +203,8 @@ export class Parkour {
     if (m.kind === "vault") {
       const s = vaultLength(m.o) * (t / m.dur);
       at.set(m.start.x + dir.x * s, feet0 + vaultFeet(m.o, s) + CENTER_ABOVE_FEET, m.start.z + dir.z * s);
-      // Hands plant on the top as the body passes over it; both legs swing out to one side.
+      // Hands plant on the top as the body passes over it; the hips drop low over it and both legs swing
+      // out to one side, behind, with the torso only a little forward (a speed vault).
       const near = m.o.face - 0.3;
       const far = m.o.face + m.o.depth + 0.3;
       const k = Math.min(1, Math.max(0, (s - (near - 0.25)) / 0.3)) * Math.min(1, Math.max(0, (far - s) / 0.35));
@@ -210,10 +212,15 @@ export class Parkour {
       const edge = m.o.face + Math.min(0.25, m.o.depth / 2);
       this.place(pose.hands!.left!, m, edge, 0.22, topY);
       this.place(pose.hands!.right!, m, edge, -0.22, topY);
-      this.place(pose.feet!.left!, m, s + 0.05, -0.45, topY + 0.15);
-      this.place(pose.feet!.right!, m, s + 0.05, -0.4, topY + 0.1);
+      this.place(pose.feet!.left!, m, s - 0.3, -0.5, topY + 0.28);
+      this.place(pose.feet!.right!, m, s - 0.35, -0.45, topY + 0.16);
       pose.reachWeight = k;
-      pose.lean = 0.5 * k;
+      pose.lean = 0.3 * k;
+      pose.pelvis = this.pelvis.set(at.x, at.y - CENTER_ABOVE_FEET + 0.68 + (topY + 0.4 - (at.y - CENTER_ABOVE_FEET + 0.68)) * k, at.z);
+      // The knees bend out to the side the legs swing to, and up.
+      this.poles(m, dir, 0, 0);
+      pose.poles!.footLeft!.set(-this.side.x, 0.6, -this.side.z);
+      pose.poles!.footRight!.set(-this.side.x, 0.6, -this.side.z);
     } else if (m.kind === "mantle") {
       const a = mantleAt(m.o.top, m.o.face, t);
       at.set(m.start.x + dir.x * (m.o.face + a.along), feet0 + CENTER_ABOVE_FEET + a.rise, m.start.z + dir.z * (m.o.face + a.along));
@@ -228,6 +235,8 @@ export class Parkour {
       const letGo = Math.min(1, Math.max(0, (hipsHeight(a.rise) - (m.o.top + 0.1)) / 0.3));
       pose.reachWeight = grabbing * (1 - letGo);
       pose.lean = a.beat === "pull" ? 0.35 : 0.15 * (1 - letGo);
+      pose.pelvis = undefined;
+      this.poles(m, dir, 0.8, 0);
     } else {
       // Kick: the feet and hands on the wall for a beat, then off it.
       at.copy(m.start);
@@ -237,6 +246,8 @@ export class Parkour {
       this.place(pose.feet!.right!, m, 0.5, -0.15, m.start.y - 0.55, m.normal);
       pose.reachWeight = 1;
       pose.lean = 0.2;
+      pose.pelvis = undefined;
+      this.poles(m, dir, 0.8, 0);
     }
 
     pose.origin.set(at.x, at.y - CENTER_ABOVE_FEET, at.z);
@@ -245,6 +256,16 @@ export class Parkour {
     handle.body.setLinvel({ x: 0, y: 0, z: 0 }, false);
     bodies.focus.copy(at);
     if (done) this.finish(handle, true);
+  }
+
+  /** Elbows out to the sides and back, knees forward along the heading by `knees`: directions, not points. */
+  private poles(_m: Move, dir: Vector3, knees: number, _unused: number) {
+    const p = this.pose.poles!;
+    const side = this.side;
+    p.handLeft!.set(side.x * 0.5 - dir.x * 0.6, -0.8, side.z * 0.5 - dir.z * 0.6);
+    p.handRight!.set(-side.x * 0.5 - dir.x * 0.6, -0.8, -side.z * 0.5 - dir.z * 0.6);
+    p.footLeft!.set(dir.x * knees + side.x * 0.3, 0.1, dir.z * knees + side.z * 0.3);
+    p.footRight!.set(dir.x * knees - side.x * 0.3, 0.1, dir.z * knees - side.z * 0.3);
   }
 
   /** A world point `along` the move's heading from where it started and `left` of it, at height `y`; or off a wall by its normal. */

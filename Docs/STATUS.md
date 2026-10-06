@@ -75,8 +75,10 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     origin/orientation, optional pelvis, spine lean, hand and foot targets, a frozen or scrubbed clip, a draw scale,
     a reach weight and a camera focus; `lock: true` holds the walker. Used by: the gym (`games/gym/pose.ts`: bench with
     feet up, squat under the bar, pull-up hang, treadmill run in place; set ends on any move key), the climber
-    (`controllers/Climber.tsx`: the avatar on the wall, drawn 1.45x because routes space holds for a taller body,
-    hands on holds, eased) and parkour.
+    (`controllers/climbPose.ts`: the avatar on the wall, drawn 1.45x because routes space holds for a taller body;
+    body mostly upright, half-tilted with the face, kept clear of the rock and above the ground, hands assigned by
+    which side of the body each hold is on (the surface's own left/right can be mirrored on the mountain), feet on the
+    rock when reachable and dangling otherwise) and parkour.
   - Parkour (2026-10-07), anywhere in the world: `controllers/parkour.ts` probes the physics world (rapier raycasts) and
     `games/parkour/moves.ts` (pure, tested) decides: run at a thin low obstacle (0.4-1.1 m) = vault; Space near a
     ledge up to 2.3 m = climb onto it (also automatic for waist-high deep platforms); Space in the air against a
