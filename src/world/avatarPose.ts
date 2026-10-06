@@ -10,6 +10,8 @@ export type AvatarPose = {
   /** The avatar's origin (its feet when standing upright) and its orientation (front is +Z, up is +Y when standing). */
   origin: Vector3;
   quaternion: Quaternion;
+  /** How much bigger than usual the avatar is drawn (the climber is larger, to reach holds spaced for a taller body); default 1. */
+  scale?: number;
   /** The pelvis's world position, when it should be somewhere other than the animation puts it (a squat, a hang). */
   pelvis?: Vector3;
   /** The base animation (a frozen frame holds a pose); the default is the idle, frozen. */

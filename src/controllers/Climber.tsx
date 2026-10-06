@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Matrix4, Quaternion, Vector3 } from "three";
+import { Avatar } from "../world/Avatar";
+import type { AvatarPose } from "../world/avatarPose";
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
 import {
@@ -38,8 +40,19 @@ function recordTime(pitchId: string, seconds: number): { best: number; improved:
   return { best: improved ? seconds : previous!, improved };
 }
 
+const spot = new Vector3();
 const HOLD_OUT = 0.12; // holds sit on the rock
-const BODY_OUT = 0.45; // the climber hangs just off it
+const BODY_OUT = 0.3; // the climber hangs just off it
+const FOOT_OUT = 0.08; // and its feet smear on it
+/**
+ * The climber is drawn this much larger than the walker: the routes space their holds for a taller
+ * climber (a hand a body-length above the other), further than the walker's arms reach.
+ */
+const CLIMB_SCALE = 1.45;
+/** The avatar's measurements (world m at the walker's size, times CLIMB_SCALE): arm reach from the shoulder, shoulder over pelvis, pelvis over soles. */
+const ARM = 0.4;
+const TORSO = 0.365;
+const PELVIS = 0.68;
 
 /**
  * Climb mode: the walker is unmounted and a climber hangs on one pitch's route. Rules
@@ -94,14 +107,6 @@ export function Climber({ pitch }: { pitch: Pitch }) {
   }, [apply, route]);
 
   const center = bodyCenter(route, state);
-  // The body follows the rock: capsule along the face's "up", chest toward the rock.
-  // So it leans back on slabs and hangs out under the overhang.
-  const bodyQuat = useMemo(() => {
-    const { up, right, out } = pitch.surface.frame(center.x, center.y);
-    const basis = new Matrix4().makeBasis(new Vector3(...right), new Vector3(...up), new Vector3(...out));
-    return new Quaternion().setFromRotationMatrix(basis);
-  }, [pitch, center.x, center.y]);
-
   useFrame((_, delta) => {
     if (cfg && stateRef.current.finishedAt === null && !fell.current) {
       const s = stateRef.current;
@@ -117,6 +122,62 @@ export function Climber({ pitch }: { pitch: Pitch }) {
     bodies.focus.set(...pitch.surface.point(center.x, center.y, BODY_OUT));
     bodies.climbAt.x = center.x;
     bodies.climbAt.y = center.y;
+  });
+
+  // The avatar on the wall: hands on the holds, feet smearing below, the body along the face. Eased, so a
+  // grab reaches for its hold instead of snapping to it.
+  const pose = useMemo<AvatarPose>(
+    () => ({
+      origin: new Vector3(),
+      quaternion: new Quaternion(),
+      pelvis: new Vector3(),
+      hands: { left: new Vector3(), right: new Vector3() },
+      feet: { left: new Vector3(), right: new Vector3() },
+      poles: { handLeft: new Vector3(), handRight: new Vector3(), footLeft: new Vector3(), footRight: new Vector3() },
+      scale: CLIMB_SCALE,
+    }),
+    [],
+  );
+  const eased = useRef<{ ready: boolean; handL: Vector3; handR: Vector3; shoulder: Vector3 }>({ ready: false, handL: new Vector3(), handR: new Vector3(), shoulder: new Vector3() });
+  useEffect(() => {
+    bodies.pose = pose;
+    return () => {
+      if (bodies.pose === pose) bodies.pose = null;
+    };
+  }, [pose]);
+  useFrame((_, delta) => {
+    const s = stateRef.current;
+    const a = route.holds[s.left]!;
+    const b = route.holds[s.right]!;
+    // Whichever hold is on the left of the route is the left hand's (a traverse can swap them).
+    const [hl, hr] = a.x <= b.x ? [a, b] : [b, a];
+    const e = eased.current;
+    const k = e.ready ? 1 - Math.exp(-Math.min(delta, 0.1) * 14) : 1;
+    e.ready = true;
+    const size = CLIMB_SCALE;
+    const shoulderY = Math.max(hl.y, hr.y) - ARM * size * 0.8;
+    e.handL.lerp(spot.set(...pitch.surface.point(hl.x, hl.y, HOLD_OUT)), k);
+    e.handR.lerp(spot.set(...pitch.surface.point(hr.x, hr.y, HOLD_OUT)), k);
+    e.shoulder.lerp(spot.set(...pitch.surface.point((hl.x + hr.x) / 2, shoulderY, BODY_OUT)), k);
+    const f = pitch.surface.frame((hl.x + hr.x) / 2, shoulderY);
+    const up = new Vector3(...f.up);
+    const right = new Vector3(...f.right);
+    const out = new Vector3(...f.out);
+    pose.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(right.clone().negate(), up, out.clone().negate()));
+    pose.pelvis!.copy(e.shoulder).addScaledVector(up, -TORSO * size);
+    pose.origin.copy(pose.pelvis!).addScaledVector(up, -PELVIS * size);
+    pose.hands!.left!.copy(e.handL);
+    pose.hands!.right!.copy(e.handR);
+    // Feet: on the rock below the hips, one a little higher (a smear and a step).
+    const px = (hl.x + hr.x) / 2;
+    const hipsY = shoulderY - TORSO * size;
+    pose.feet!.left!.set(...pitch.surface.point(px - 0.2 * size, hipsY - 0.5 * size, FOOT_OUT));
+    pose.feet!.right!.set(...pitch.surface.point(px + 0.2 * size, hipsY - 0.72 * size, FOOT_OUT));
+    // Elbows out and down; knees out from the wall.
+    pose.poles!.handLeft!.copy(out).multiplyScalar(0.6).addScaledVector(right, -0.5).setY(-0.8);
+    pose.poles!.handRight!.copy(out).multiplyScalar(0.6).addScaledVector(right, 0.5).setY(-0.8);
+    pose.poles!.footLeft!.copy(out).addScaledVector(right, -0.4);
+    pose.poles!.footRight!.copy(out).addScaledVector(right, 0.4);
   });
 
   const reachable = new Set(reachableHolds(route, state));
@@ -149,10 +210,7 @@ export function Climber({ pitch }: { pitch: Pitch }) {
           </mesh>
         );
       })}
-      <mesh position={pitch.surface.point(center.x, center.y - 0.5, BODY_OUT)} quaternion={bodyQuat} castShadow>
-        <capsuleGeometry args={[0.3, 0.7, 4, 8]} />
-        <meshStandardMaterial color="#C8743A" flatShading />
-      </mesh>
+      <Avatar standalone />
     </group>
   );
 }

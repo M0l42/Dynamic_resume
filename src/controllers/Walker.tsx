@@ -41,6 +41,8 @@ const heading = new Vector3();
 export function Walker({ active }: { active: boolean }) {
   const ref = useRef<EcctrlHandle>(null);
   const racing = useGame((s) => s.marathon?.phase === "running");
+  /** This walker's own physics handle, so unmounting can take back what it registered. */
+  const mine = useRef<EcctrlHandle | null>(null);
   const boost = useRef(0);
   const [runVel, setRunVel] = useState(RUN_SPEED);
   useEffect(() => {
@@ -68,6 +70,15 @@ export function Walker({ active }: { active: boolean }) {
     };
   });
 
+  // Once unmounted its physics body is gone: anything still holding the handle (the avatar, a frame
+  // before the next walker registers) would call into a freed body and crash the physics engine.
+  useEffect(
+    () => () => {
+      if (bodies.walker === mine.current) bodies.walker = null;
+    },
+    [],
+  );
+
   // Consume once actually mounted.
   useEffect(() => {
     useGame.getState().takeAnchor();
@@ -81,7 +92,7 @@ export function Walker({ active }: { active: boolean }) {
   useFrame((_, delta) => {
     const handle = ref.current;
     if (!handle) return;
-    bodies.walker = handle;
+    bodies.walker = mine.current = handle;
     // A pose can hold the avatar somewhere else (a lift, a hang): the camera looks there, and the body stays put.
     const pose = bodies.pose;
     bodies.focus.copy(pose?.focus ?? handle.currPos);

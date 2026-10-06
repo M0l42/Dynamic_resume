@@ -232,6 +232,8 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       root.position.copy(DEFAULT_AT);
       root.quaternion.identity();
     }
+    const size = active ? 1 + ((active.scale ?? 1) - 1) * w : 1;
+    root.scale.setScalar(SCALE * size);
     root.updateMatrixWorld(true);
 
     // After the animation: the pose's pelvis, spine and reaching hands and feet.
@@ -254,12 +256,12 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
           spot.setFromMatrixPosition(bones.upper[side].matrixWorld);
           toward.subVectors(hand, spot).normalize();
           const p = active.poles?.[side === "left" ? "handLeft" : "handRight"] ?? pole.copy(ELBOW[side]).applyQuaternion(active.quaternion);
-          reach(arm(side), spot.copy(hand).addScaledVector(toward, -HAND_REACH), p, w);
+          reach(arm(side), spot.copy(hand).addScaledVector(toward, -HAND_REACH * size), p, w);
         }
         const foot = active.feet?.[side];
         if (foot) {
           const p = active.poles?.[side === "left" ? "footLeft" : "footRight"] ?? pole.copy(KNEE).applyQuaternion(active.quaternion);
-          reach(leg(side), spot.copy(foot).setY(foot.y + ANKLE_HEIGHT), p, w);
+          reach(leg(side), spot.copy(foot).setY(foot.y + ANKLE_HEIGHT * size), p, w);
         }
       }
     }
