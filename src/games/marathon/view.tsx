@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, MeshStandardMaterial, type BufferGeometry, type InstancedMesh, type Mesh } from "three";
+import { Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, MeshStandardMaterial, type BufferGeometry, type Group, type InstancedMesh, type Mesh } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bodies } from "../../core/bodies";
 import { useGame } from "../../core/store";
@@ -49,6 +49,7 @@ export function MarathonToy({ toy }: { toy: Toy }) {
   const best = useRef(bestTime());
   const sonic = useRef<Mesh>(null);
   const flagMesh = useRef<InstancedMesh>(null);
+  const flagsGroup = useRef<Group>(null);
   const poles = useMemo(() => mergeGeometries(MARATHON_CHECKPOINTS.map((cp) => new CylinderGeometry(0.06, 0.06, 3.2, 6).translate(cp[0], 1.6, cp[2]))), []);
   const cps = useMemo(() => MARATHON_CHECKPOINTS.map((p): [number, number] => [p[0], p[2]]), []);
 
@@ -101,6 +102,8 @@ export function MarathonToy({ toy }: { toy: Toy }) {
       sonic.current.position.set(x, Math.abs(Math.sin(r.t * 14)) * 0.15, z);
       sonic.current.rotation.set(0, Math.atan2(nx - x, nz - z), 0);
     }
+    // The checkpoint flags only stand while a race is on.
+    if (flagsGroup.current) flagsGroup.current.visible = r.phase === "countdown" || r.phase === "running";
     const fm = flagMesh.current;
     if (fm) {
       MARATHON_CHECKPOINTS.forEach((cp, i) => {
@@ -120,10 +123,12 @@ export function MarathonToy({ toy }: { toy: Toy }) {
         <meshStandardMaterial color="#2B303A" flatShading />
       </mesh>
       {/* All poles one mesh, all flags one instanced mesh (spawn's draw-call budget). */}
-      <mesh geometry={poles} material={poleMaterial} />
-      <instancedMesh ref={flagMesh} args={[undefined, flagMaterial, MARATHON_CHECKPOINTS.length]}>
-        <boxGeometry args={[0.9, 0.55, 0.04]} />
-      </instancedMesh>
+      <group ref={flagsGroup} visible={false}>
+        <mesh geometry={poles} material={poleMaterial} />
+        <instancedMesh ref={flagMesh} args={[undefined, flagMaterial, MARATHON_CHECKPOINTS.length]}>
+          <boxGeometry args={[0.9, 0.55, 0.04]} />
+        </instancedMesh>
+      </group>
       <mesh ref={sonic} geometry={sonicGeometry} material={vertexMaterial} visible={false} castShadow />
     </group>
   );
