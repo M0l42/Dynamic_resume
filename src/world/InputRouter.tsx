@@ -8,6 +8,7 @@ import { NEAR_BARRIER, NEAR_CAR, NEAR_PITCH, NEAR_TOY } from "./layout";
 import { PITCHES } from "./pitches";
 import { CLIMB_DIRECTIONS } from "../games/climb/logic";
 import { ORDER_PREFIX } from "../games/restaurant/logic";
+import { play } from "../core/sfx";
 import { PLAN } from "./plan";
 
 /** Keys → climbing directions (the route needs sideways moves; Down backs off a mistake). */
@@ -60,7 +61,10 @@ export function InputRouter() {
             (tb) =>
               Math.abs(p.y - tb.button[1] - 1) < 2.5 && // at its level (the target pad is up on the shelf)
               Math.hypot(p.x - tb.button[0], p.z - tb.button[2]) < (tb.display === "barrier" ? NEAR_BARRIER : NEAR_TOY) &&
-              !((tb.display === "barrier" || tb.display === "smash") && game.toys[tb.id]),
+              !((tb.display === "barrier" || tb.display === "smash") && game.toys[tb.id]) &&
+              // The burger joint's tables and bin are only buttons when they have something to do.
+              !(tb.display === "seat" && !game.carrying && !game.trays[tb.id]) &&
+              !(tb.display === "bin" && !game.carrying),
           );
         if (p && car && p.distanceTo(car) < NEAR_CAR) nearby = "car";
         else if (toy) nearby = `toy:${toy.id}`;
@@ -80,9 +84,22 @@ export function InputRouter() {
         const exhibitId = nearbyExhibitId(nearby);
         const pitchId = nearbyPitchId(nearby);
         const toyId = nearbyToyId(nearby);
+        const toyKind = PLAN.toys.find((tb) => tb.id === toyId)?.display;
         if (actionPressed && nearby === "car") game.dispatch({ type: "ENTER_CAR" });
-        else if (actionPressed && toyId && PLAN.toys.some((tb) => tb.id === toyId && tb.display === "order")) game.dispatch({ type: "OPEN_EXHIBIT", id: ORDER_PREFIX + toyId });
-        else if (actionPressed && toyId) game.toggleToy(toyId);
+        else if (actionPressed && toyId && toyKind === "order") {
+          // A tray waiting at the till is picked up first; then the till takes orders again.
+          if (game.trays[toyId] && !game.carrying) {
+            game.pickUpTray(toyId);
+            play("click");
+          } else game.dispatch({ type: "OPEN_EXHIBIT", id: ORDER_PREFIX + toyId });
+        } else if (actionPressed && toyId && toyKind === "seat") {
+          if (game.carrying) game.setDownTray(toyId);
+          else game.finishTray(toyId);
+          play("checkpoint");
+        } else if (actionPressed && toyKind === "bin") {
+          game.binTray();
+          play("click");
+        } else if (actionPressed && toyId) game.toggleToy(toyId);
         // With the snake out and nothing else at hand, E drops an apple at your feet.
         else if (actionPressed && !nearby && p && bodies.snake) bodies.snake.drop(p.x, p.z);
         else if (actionPressed && pitchId) game.dispatch({ type: "START_CLIMB", pitch: pitchId });

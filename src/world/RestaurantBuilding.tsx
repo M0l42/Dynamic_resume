@@ -1,13 +1,15 @@
-import { useMemo } from "react";
-import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SphereGeometry, type BufferGeometry } from "three";
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SphereGeometry, type BufferGeometry, type Group } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { burgerGeometry } from "../games/restaurant/burgers";
 import type { Tray } from "../games/restaurant/logic";
 import { useGame } from "../core/store";
+import { Arm, SHOULDERS, followBody } from "./Arm";
 import { Label } from "./Label";
 import { NearOnly } from "./NearOnly";
 import { PLAN } from "./plan";
-import { BIN_AT, COUNTER_DEPTH, COUNTER_HEIGHT, COUNTER_TILL_Z, COUNTER_Z, DOOR_WIDTH, DOOR_X, RESTAURANT_SIZE, TABLES, TALL_TABLE_AT, TILLS, WALL } from "./restaurant";
+import { BIN_AT, SEATS, COUNTER_DEPTH, COUNTER_HEIGHT, COUNTER_TILL_Z, COUNTER_Z, DOOR_WIDTH, DOOR_X, RESTAURANT_SIZE, TABLES, TALL_TABLE_AT, TILLS, WALL } from "./restaurant";
 import { useHallShell } from "./useHallShell";
 
 function paint(g: BufferGeometry, color: string): BufferGeometry {
@@ -132,22 +134,41 @@ const furniture = merged([
 
 const material = new MeshStandardMaterial({ vertexColors: true, flatShading: true });
 
-/** A tray on the counter: the burger (if a meal), fries, a drink, nuggets, a parmo box, as ordered. */
-function trayGeometry(tray: Tray): BufferGeometry {
-  const y = COUNTER_HEIGHT + 0.06;
+/** A tray on the counter: the burger (if a meal), fries, a drink, nuggets, as ordered. */
+/** `y`: the surface it sits on (the counter, a table, or 0 for the one you carry). */
+function trayGeometry(tray: Tray, y: number): BufferGeometry {
   return merged([
     box(0.9, 0.04, 0.6, 0, y + 0.02, 0, "#3A3F47"),
     ...(tray.burger !== null ? [burgerGeometry(tray.burger, 0.28, [-0.2, y + 0.04, 0])] : []),
     ...(tray.fries ? [box(0.16, 0.14, 0.12, 0.12, y + 0.11, -0.12, RED), box(0.14, 0.1, 0.1, 0.12, y + 0.23, -0.12, YELLOW)] : []),
     ...(tray.drink ? [cyl(0.07, 0.2, 0.32, y + 0.14, 0.08, "#FFFFFF"), cyl(0.075, 0.07, 0.32, y + 0.12, 0.08, RED)] : []),
     ...(tray.nuggets ? [box(0.22, 0.08, 0.16, 0.05, y + 0.08, 0.17, ORANGE), ...[-0.06, 0.04, 0.12].map((x) => box(0.06, 0.05, 0.06, 0.05 + x * 0.5, y + 0.15, 0.17, "#C8863A"))] : []),
-    ...(tray.parmo ? [box(0.26, 0.07, 0.2, -0.28, y + 0.07, 0.17, "#F4F1E8"), box(0.2, 0.03, 0.14, -0.28, y + 0.12, 0.17, "#D9923F")] : []),
   ]);
 }
 
-function TrayMesh({ tray, at }: { tray: Tray; at: [number, number] }) {
-  const geometry = useMemo(() => trayGeometry(tray), [tray]);
+const COUNTER_TOP = COUNTER_HEIGHT + 0.06;
+const TABLE_TOP = 0.78;
+function TrayMesh({ tray, at, y }: { tray: Tray; at: [number, number]; y: number }) {
+  const geometry = useMemo(() => trayGeometry(tray, y), [tray, y]);
   return <mesh geometry={geometry} material={material} position={[at[0], 0, at[1]]} castShadow />;
+}
+
+/** The tray in your hands: out in front of you, held by both arms (follows the walker's body). */
+export function CarriedTray() {
+  const tray = useGame((s) => s.carrying);
+  const group = useRef<Group>(null);
+  const geometry = useMemo(() => (tray ? trayGeometry(tray, 0) : null), [tray]);
+  useFrame(() => {
+    if (group.current) group.current.visible = useGame.getState().mode.kind === "walk" && followBody(group.current);
+  });
+  if (!tray || !geometry) return null;
+  return (
+    <group ref={group}>
+      <mesh geometry={geometry} material={material} position={[0, -0.05, -0.6]} castShadow />
+      <Arm from={SHOULDERS[0]} to={[-0.32, -0.02, -0.5]} />
+      <Arm from={SHOULDERS[1]} to={[0.32, -0.02, -0.5]} />
+    </group>
+  );
 }
 
 /**
@@ -182,12 +203,13 @@ export function RestaurantBuilding() {
           </Label>
         ))}
         <Label position={[-3.6, 2.45, D / 2 - WALL - 0.09]} rotation-y={Math.PI} fontSize={0.2} color="#FFFFFF">
-          {"FRIES · NUGGETS · SHAKES · CHICKEN PARMO"}
+          {"FRIES · NUGGETS · SHAKES · COLA"}
         </Label>
         <Label position={[3.4, 2.45, D / 2 - WALL - 0.09]} rotation-y={Math.PI} fontSize={0.2} color="#FFFFFF">
           {"YOUR MEAL IS YOUR VOTE"}
         </Label>
-        {TILLS.map((t) => (trays[t.id] ? <TrayMesh key={t.id} tray={trays[t.id]!} at={t.tray} /> : null))}
+        {SEATS.map((seat) => (trays[seat.id] ? <TrayMesh key={seat.id} tray={trays[seat.id]!} at={seat.table} y={TABLE_TOP} /> : null))}
+        {TILLS.map((t) => (trays[t.id] ? <TrayMesh key={t.id} tray={trays[t.id]!} at={t.tray} y={COUNTER_TOP} /> : null))}
       </group>
     </NearOnly>
   );

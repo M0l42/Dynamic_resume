@@ -19,14 +19,14 @@ describe("the burger joint's order", () => {
   it("votes for the meal's burger, and not at all without a meal", () => {
     expect(voteOf(["meal-1", "shake"], menu)).toBe("Whopper");
     expect(voteOf(["meal-0"], menu)).toBe("Big Mac");
-    expect(voteOf(["fries", "parmo"], menu)).toBeNull();
+    expect(voteOf(["fries", "nuggets"], menu)).toBeNull();
   });
   it("needs something in the order", () => {
     expect(canOrder([])).toBe(false);
     expect(canOrder(["cola"])).toBe(true);
   });
   it("puts a meal's fries and drink on the tray with its burger", () => {
-    expect(trayOf(["meal-1"], menu)).toEqual({ burger: 1, fries: true, drink: true, nuggets: false, parmo: false });
-    expect(trayOf(["nuggets", "parmo"], menu)).toEqual({ burger: null, fries: false, drink: false, nuggets: true, parmo: true });
+    expect(trayOf(["meal-1"], menu)).toEqual({ burger: 1, fries: true, drink: true, nuggets: false });
+    expect(trayOf(["nuggets"], menu)).toEqual({ burger: null, fries: false, drink: false, nuggets: true });
   });
 });

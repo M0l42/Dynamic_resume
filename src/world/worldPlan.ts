@@ -5,7 +5,7 @@ import { BOULDERS, boulderRadius } from "./boulders";
 import { VALLEY_CENTER } from "./valley";
 import { FIGHT_PAD, shelfPoint } from "./arena";
 import { gateWidth } from "./fitText";
-import { COUNTER_TILL_Z, RESTAURANT_SIZE, TILLS, restaurantLocalBoxes, restaurantToWorld } from "./restaurant";
+import { BIN_STAND, COUNTER_TILL_Z, RESTAURANT_SIZE, SEATS, TILLS, restaurantLocalBoxes, restaurantToWorld } from "./restaurant";
 import { GYM_SIZE, GYM_STATIONS, gymLocalBoxes, gymToWorld, type GymStationKind } from "./gym";
 import { modelSize, townModel, workshopModel, type ModelRef, type TownLook } from "./kits";
 
@@ -48,7 +48,7 @@ export type ProjectDisplay = "building" | "snake" | "life" | "book" | "shredder"
  * pedestal; the life grid's just past its front corner; a footage button out front, by
  * the corner away from the building's totem.
  */
-export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "order" | "gym" | "parkour";
+export type ToyKind = "snake" | "life" | "video" | "barrier" | "gauntlet" | "shredder" | "smash" | "marathon" | "rift" | "order" | "seat" | "bin" | "gym" | "parkour";
 export function toyButtonLocal(kind: ToyKind, size: Vec3, front: 1 | -1): [number, number] {
   if (kind === "life") return [size[0] / 2 + 0.9, front * (size[2] / 2 - 1.2)];
   if (kind === "video") return [-(size[0] / 2 - 0.8), front * (size[2] / 2 + 1.3)];
@@ -588,6 +588,8 @@ export function worldPlan(resume: Resume): WorldPlan {
         choices: (job.vote ?? []).map((name, index) => ({ index, name })),
         tills: TILLS.map((t) => ({ id: t.id, side: t.side, tray: restaurantToWorld(center, yaw, t.tray[0], t.tray[1]), at: restaurantToWorld(center, yaw, t.x, COUNTER_TILL_Z) })),
       };
+      for (const seat of SEATS) tillSpots.push({ id: seat.id, display: "seat", button: restaurantToWorld(center, yaw, seat.stand[0], seat.stand[1]) });
+      tillSpots.push({ id: BIN_STAND.id, display: "bin", button: restaurantToWorld(center, yaw, BIN_STAND.at[0], BIN_STAND.at[1]) });
       for (const t of TILLS) tillSpots.push({ id: t.id, display: "order", button: restaurantToWorld(center, yaw, t.stand[0], t.stand[1]), till: { side: t.side } });
       continue;
     }

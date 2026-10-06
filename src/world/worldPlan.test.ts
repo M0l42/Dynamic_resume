@@ -253,6 +253,17 @@ describe("worldPlan: ring valley (real resume.json)", () => {
       for (const [fx, fz] of [inside, [DOOR_X, 0.9], aisle] as [number, number][]) for (const b of plan.colliders) expect(inBox(world(fx, fz), b, 0.3), `${t.id}: aisle point ${fx},${fz}`).toBe(false);
     }
     expect(flat(tills[0]!.button, tills[1]!.button)).toBeGreaterThan(2.1);
+    // Tables to set a tray down at, and a bin: inside, free to stand on, apart from every other button.
+    const extras = plan.toys.filter((t) => t.display === "seat" || t.display === "bin");
+    expect(extras.filter((t) => t.display === "seat").length).toBeGreaterThanOrEqual(3);
+    expect(extras.filter((t) => t.display === "bin").length).toBe(1);
+    for (const t of extras) {
+      const [x, z] = local(t.button);
+      expect(Math.abs(x), t.id).toBeLessThan(w / 2 - 0.6);
+      expect(Math.abs(z), t.id).toBeLessThan(d / 2 - 0.6);
+      for (const b of plan.colliders) expect(inBox(t.button, b, 0.3), `${t.id} stands inside a solid`).toBe(false);
+      for (const o of [...tills, ...extras].filter((o) => o !== t)) expect(flat(t.button, o.button), `${t.id} vs ${o.id}`).toBeGreaterThan(2.1);
+    }
     for (const till of r.tills) expect(flat(till.tray, r.center)).toBeLessThan(Math.hypot(w, d) / 2);
   });
 

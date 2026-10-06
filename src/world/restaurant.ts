@@ -36,6 +36,15 @@ export const TABLES: [number, number][] = [
   [-5.4, -0.6],
   [-2.2, -0.6],
 ];
+/** Where you set a tray down to eat: stand in the gap beside a booth table (the tray lands on that table). */
+export const SEATS: { id: string; stand: [number, number]; table: [number, number] }[] = [
+  { id: "burger-joint-seat-1", stand: [-3.8, -3.6], table: [-2.2, -3.6] },
+  { id: "burger-joint-seat-2", stand: [-0.6, -3.6], table: [1.0, -3.6] },
+  { id: "burger-joint-seat-3", stand: [-3.8, -0.6], table: [-2.2, -0.6] },
+  { id: "burger-joint-seat-4", stand: [-6.2, 1.0], table: [-5.4, -0.6] },
+];
+/** Where you stand to throw a tray away, and its toy's id. */
+export const BIN_STAND: { id: string; at: [number, number] } = { id: "burger-joint-bin", at: [6.5, -0.5] };
 export const TABLE_SOLID: LocalBox = [0, 0.4, 0, 1.4, 0.8, 2.2];
 export const BIN_AT: [number, number] = [6.5, -1.6];
 export const BIN_SOLID: LocalBox = [0, 0.5, 0, 0.7, 1, 0.7];

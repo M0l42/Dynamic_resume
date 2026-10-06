@@ -298,6 +298,33 @@ test("the burger joint: order a Whopper meal at a till and that is your vote, wi
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".prompt", { hasText: "Your vote: Whopper" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("burger-vote"))).toBe("Whopper");
+
+  // The tray waits at the till: pick it up, set it down at a table, finish the meal.
+  await expect(page.locator(".prompt", { hasText: "Pick up your tray" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".prompt", { hasText: "Order food" })).toBeVisible();
+  const seat = (await page.evaluate(() => window.__game.toyButton("burger-joint-seat-1")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), seat);
+  await expect.poll(() => nearby(page)).toBe("toy:burger-joint-seat-1");
+  await expect(page.locator(".prompt", { hasText: "Put the tray down" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".prompt", { hasText: "Finish your meal" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect.poll(() => nearby(page)).toBe(null);
+  // A tray in your hands can go in the bin.
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), spot);
+  await expect.poll(() => nearby(page)).toBe("toy:burger-joint-till-2");
+  await page.keyboard.press("KeyE");
+  await page.getByRole("dialog").getByRole("button", { name: /Cola/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Place order" }).click();
+  await expect(page.locator(".prompt", { hasText: "Pick up your tray" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".prompt", { hasText: "Order food" })).toBeVisible();
+  const bin = (await page.evaluate(() => window.__game.toyButton("burger-joint-bin")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), bin);
+  await expect(page.locator(".prompt", { hasText: "Throw the tray away" })).toBeVisible();
+  await page.keyboard.press("KeyE");
+  await expect.poll(() => nearby(page)).toBe(null);
 });
 
 test("the gym: E starts a set, F on the beat lifts reps, three misses end it (M5)", async ({ page }) => {

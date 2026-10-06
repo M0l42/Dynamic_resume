@@ -8,7 +8,7 @@ export const ORDER_PREFIX = "order:";
 export type Choice = { index: number; name: string };
 export type MenuItem = {
   id: string;
-  kind: "meal" | "side" | "drink" | "special";
+  kind: "meal" | "side" | "drink";
   /** A meal's burger: its index in the side job's vote. */
   vote?: number;
   /** The burger's name, for a meal. */
@@ -22,7 +22,6 @@ const EXTRAS: MenuItem[] = [
   { id: "nuggets", kind: "side", en: "Chicken nuggets", fr: "Nuggets" },
   { id: "shake", kind: "drink", en: "Milkshake", fr: "Milkshake" },
   { id: "cola", kind: "drink", en: "Cola", fr: "Cola" },
-  { id: "parmo", kind: "special", en: "Chicken parmo (Teesside special)", fr: "Chicken parmo (spécialité de Teesside)" },
 ];
 
 /** The menu: a meal per burger up for the vote, then the extras. */
@@ -49,7 +48,7 @@ export function voteOf(selected: readonly string[], menu: readonly MenuItem[]): 
 export const canOrder = (selected: readonly string[]) => selected.length > 0;
 
 /** What the tray shows: the burger's index (or none) and which extras are on it. */
-export type Tray = { burger: number | null; fries: boolean; drink: boolean; nuggets: boolean; parmo: boolean };
+export type Tray = { burger: number | null; fries: boolean; drink: boolean; nuggets: boolean };
 export function trayOf(selected: readonly string[], menu: readonly MenuItem[]): Tray {
   const has = (id: string) => selected.includes(id);
   return {
@@ -57,6 +56,5 @@ export function trayOf(selected: readonly string[], menu: readonly MenuItem[]): 
     fries: has("fries") || selected.some((s) => s.startsWith("meal-")),
     drink: has("shake") || has("cola") || selected.some((s) => s.startsWith("meal-")),
     nuggets: has("nuggets"),
-    parmo: has("parmo"),
   };
 }

@@ -81,6 +81,13 @@ type GameState = {
   /** The trays on the burger joint's counter, by till (this visit), and the ticket you just got (fades on its own). */
   trays: Readonly<Record<string, Tray>>;
   orders: number;
+  /** The tray in your hands (picked up at a till), if any. */
+  carrying: Tray | null;
+  /** Pick up the tray waiting at a till; set the carried tray down on a table; finish a meal at a table; bin the carried tray. */
+  pickUpTray: (spot: string) => void;
+  setDownTray: (spot: string) => void;
+  finishTray: (spot: string) => void;
+  binTray: () => void;
   orderNote: { number: number; text: string } | null;
   /** Place an order at a till: its tray appears on the counter, and a meal's burger is your vote. */
   placeOrder: (till: string, tray: Tray, vote: string | null, text: string) => void;
@@ -197,6 +204,22 @@ export const useGame = create<GameState>((set, get) => ({
   },
   trays: {},
   orders: 0,
+  carrying: null,
+  pickUpTray(spot) {
+    const tray = get().trays[spot];
+    if (!tray || get().carrying) return;
+    const { [spot]: _taken, ...rest } = get().trays;
+    set({ trays: rest, carrying: tray });
+  },
+  setDownTray(spot) {
+    const { carrying, trays } = get();
+    if (carrying && !trays[spot]) set({ trays: { ...trays, [spot]: carrying }, carrying: null });
+  },
+  finishTray(spot) {
+    const { [spot]: _eaten, ...rest } = get().trays;
+    set({ trays: rest });
+  },
+  binTray: () => set({ carrying: null }),
   orderNote: null,
   placeOrder(till, tray, vote, text) {
     if (vote) get().setVote(vote);
