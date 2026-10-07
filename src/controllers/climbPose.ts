@@ -204,7 +204,7 @@ export function climbPose(): ClimbPose {
       const palms = plane(a.copy(handLeft).add(handRight).multiplyScalar(0.5));
       const half = handLeft.distanceTo(handRight) / 2;
       const lateral = Math.abs(half - joint);
-      const reachToPalm = ARM * size * 0.97;
+      const reachToPalm = ARM * size * 0.95;
       const tuck = tuckBody({
         feet: { y: sole.y + ANKLE, o: sole.o },
         hands: palms,
@@ -223,6 +223,19 @@ export function climbPose(): ClimbPose {
           const push = Math.min(deficit, 0.5);
           shoulderGoal.addScaledVector(outH, push);
           hipsGoal.addScaledVector(outH, push);
+        }
+        // Both hands first, whatever the tuck says: if either arm is out of reach, the body (shoulders and hips together) moves.
+        for (let i = 0; i < 4; i++) {
+          for (const [hand, sign] of [[handLeft, 1], [handRight, -1]] as const) {
+            const j = a.copy(shoulderGoal).addScaledVector(left0, sign * joint);
+            const d = b.copy(j).sub(hand);
+            const len = d.length();
+            if (len > R) {
+              const fix = d.multiplyScalar(-(len - R) / len);
+              shoulderGoal.add(fix);
+              hipsGoal.add(fix);
+            }
+          }
         }
         upGoal = shoulderGoal.clone().sub(hipsGoal).normalize();
       }
