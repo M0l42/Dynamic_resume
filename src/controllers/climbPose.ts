@@ -5,8 +5,9 @@ import type { AvatarPose } from "../world/avatarPose";
 
 /**
  * The avatar's pose on the rock (used by controllers/Climber): hands on the two holds it has, the
- * feet on the foothold chips (or the ground) where the legs reach them, and a body that hangs
- * from all that the way a climber does. The hands come first: the shoulders are put where both
+ * feet on whichever of the route's other holds is nearest where they'd hang (a hold is a hold:
+ * hands and feet use the same ones), else the ground, else pushed flat against the wall, and a body
+ * that hangs from all that the way a climber does. The hands come first: the shoulders are put where both
  * arms reach their holds. The body then stays upright and only tilts with the face as far as it
  * must to keep its head and hips out of the rock. Eased, so a grab reaches.
  */
@@ -25,7 +26,7 @@ const ARM = 0.4 * ARM_STRETCH;
 const SHOULDER_HALF = 0.152;
 const TORSO = 0.365;
 const PELVIS = 0.68;
-/** Longer legs too, for the same reason (the chips are a long step apart). */
+/** Longer legs too, for the same reason (the holds are a long step apart). */
 const LEG_STRETCH = 1.25;
 const LEG = 0.64 * LEG_STRETCH;
 /** The body hangs this far (horizontally) off the rock at the shoulders, before reaching for holds. */
@@ -33,9 +34,12 @@ const CLEARANCE = 0.3;
 /** How far the head and hips must stay outside the rock. */
 const HEAD_GAP = 0.05;
 const HIPS_GAP = 0;
-/** How far the feet stand off the rock on a chip, and from it on the ground. */
-const FOOT_OUT = 0.08;
+/** How far in front of a hold a foot rests on it, how far it smears off the rock, and how far it stands from the rock on the ground. */
+const HOLD_FOOT_OUT = 0.1;
+const SMEAR_OUT = 0.04;
 const GROUND_OUT = 0.35;
+/** A hold further than this from where a foot would hang is not used: the foot is pushed against the wall instead. */
+const HOLD_MAX = 0.75;
 /** Tilts to try, from upright to lying along the face. */
 const TILTS = [0.15, 0.35, 0.55, 0.75];
 
@@ -50,7 +54,7 @@ export type GroundAt = (x: number, y: number, z: number) => number | null;
 
 export type ClimbPose = {
   pose: AvatarPose;
-  update: (delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, chips: readonly Vector3[]) => void;
+  update: (delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, holds: readonly Vector3[], heldA: number, heldB: number) => void;
 };
 
 export function climbPose(): ClimbPose {
@@ -73,13 +77,13 @@ export function climbPose(): ClimbPose {
   const handA = new Vector3();
   const handB = new Vector3();
   const foot = { left: new Vector3(), right: new Vector3() };
-  /** The chip each foot is on (an index into `chips`; -1: the ground; -2: none, hanging). */
-  const onChip = { left: -2, right: -2 };
+  /** The hold each foot is on (an index into the route's holds; -1: the ground; -3: none). */
+  const onHold = { left: -3, right: -3 };
   let ready = false;
   let ground = -Infinity;
   const size = CLIMB_SCALE;
 
-  function update(delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, chips: readonly Vector3[]) {
+  function update(delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, holds: readonly Vector3[], heldA: number, heldB: number) {
     const k = ready ? 1 - Math.exp(-Math.min(delta, 0.1) * 14) : 1;
     const cx = (holdA.x + holdB.x) / 2;
     const handsY = Math.max(holdA.y, holdB.y);
@@ -122,7 +126,8 @@ export function climbPose(): ClimbPose {
     // The body's tilt: upright, leaning into the face only as far as the hips need to stay out of the rock (a slab recedes
     // under you: lean into it). An overhang is the other way: the rock juts over the head, so the body hangs clear of it
     // instead (never tilted along the roof, which would lay it flat).
-    const faceUp = new Vector3(...surface.frame(cx, shoulderY).up);
+    const frame = surface.frame(cx, shoulderY);
+    const faceUp = new Vector3(...frame.up);
     /** How far a point is outside the rock (horizontally, at its own height); negative: inside it. */
     const gap = (p: Vector3) => p.clone().sub(rock.set(...surface.point(cx, p.y, 0))).dot(outH);
     const up = new Vector3();
@@ -159,35 +164,43 @@ export function climbPose(): ClimbPose {
     hands.left.copy(handLeft);
     hands.right.copy(handRight);
 
-    // Feet: each on the chip it's on while that's still in reach, else the best one in reach (ground included), else hanging.
+    // Feet: each on the hold it is on while that's in reach and near enough, else the best other hold (not one in a hand),
+    // else the ground, else pushed flat against the wall under the hips (when the rock is in reach), else hanging.
     const reachable = (hip: Vector3, p: Vector3) => hip.distanceTo(p) <= LEG * size * 0.95 && p.y <= pelvis.y - 0.2 * size;
     const groundSpot = (side: 1 | -1) => new Vector3(...surface.point(cx, ground, 0)).addScaledVector(outH, GROUND_OUT).addScaledVector(left, side * 0.2 * size);
-    const taken = new Set<number>();
+    const towardLeft = Math.sign(a.set(...frame.right).dot(left)) || 1;
+    const taken = new Set<number>([heldA, heldB]);
     for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
       const hip = new Vector3().copy(pelvis).addScaledVector(left, sign * 0.1 * size);
-      const ideal = new Vector3().copy(pelvis).addScaledVector(up, -0.8 * size).addScaledVector(left, sign * 0.2 * size).addScaledVector(forward, 0.1 * size);
-      const spotOf = (i: number) => (i === -1 ? groundSpot(sign) : chips[i]!);
-      const usable = (i: number) => (i === -1 ? Number.isFinite(ground) && reachable(hip, groundSpot(sign)) : i >= 0 && !taken.has(i) && reachable(hip, chips[i]!));
-      const score = (i: number) => spotOf(i).distanceTo(ideal) - (i === onChip[side] ? 0.25 * size : 0);
-      let best = -2;
+      const ideal = new Vector3().copy(pelvis).addScaledVector(up, -0.7 * size).addScaledVector(left, sign * 0.2 * size).addScaledVector(forward, 0.1 * size);
+      let best = -3;
       let bestScore = Infinity;
-      for (let i = -1; i < chips.length; i++) {
-        if (!usable(i)) continue;
-        const s = score(i);
-        if (s < bestScore) {
+      for (let i = 0; i < holds.length; i++) {
+        if (taken.has(i) || !reachable(hip, holds[i]!)) continue;
+        // Keeping the hold it's already on: a little bonus, so a foot doesn't hop between two near ones.
+        const score = holds[i]!.distanceTo(ideal) - (i === onHold[side] ? 0.25 * size : 0);
+        if (score < bestScore) {
           best = i;
-          bestScore = s;
+          bestScore = score;
         }
       }
-      onChip[side] = best;
+      if (bestScore > HOLD_MAX * size) best = -3;
+      // No hold near: the ground, if it's in reach.
+      if (best === -3 && Number.isFinite(ground) && reachable(hip, groundSpot(sign))) best = -1;
+      // Otherwise the wall itself, right under the hips.
+      const smear = () => {
+        const spot = new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(ideal.y, ground), 0)).addScaledVector(outH, SMEAR_OUT);
+        return reachable(hip, spot) ? spot : null;
+      };
+      onHold[side] = best;
       if (best >= 0) taken.add(best);
       const target =
-        best === -2
-          ? // Nothing in reach: the leg hangs under the hip, a little behind.
-            new Vector3().copy(hip).addScaledVector(up, -LEG * size * 0.9).addScaledVector(forward, -0.08 * size)
+        best >= 0
+          ? new Vector3().copy(holds[best]!).addScaledVector(outH, HOLD_FOOT_OUT)
           : best === -1
             ? groundSpot(sign)
-            : new Vector3().copy(chips[best]!).addScaledVector(outH, FOOT_OUT);
+            : // Nothing in reach: flat on the wall, or (an overhang) the leg hangs under the hip, a little behind.
+              (smear() ?? new Vector3().copy(hip).addScaledVector(up, -LEG * size * 0.9).addScaledVector(forward, -0.08 * size));
       foot[side].lerp(target, ready ? Math.min(1, k * 1.4) : 1);
       feet[side].copy(foot[side]);
     }

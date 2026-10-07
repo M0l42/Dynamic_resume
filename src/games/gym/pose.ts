@@ -15,7 +15,8 @@ export type Kind = "bench" | "pullup" | "squat" | "treadmill";
 /** Heights the stations' bars sit at, in their frames, so the view and the pose agree. */
 export const BENCH = { top: 0.56, rackedBar: 1.12, lockedBar: 1.0, barDrop: 0.2, barZ: -0.2 };
 export const SQUAT = { bar: 1.1, drop: 0.3 };
-export const PULLUP = { bar: 2.5, rise: 0.25 };
+/** The pull-up: how far the pelvis rises (the chin ends over the bar) and how far behind the bar the body hangs. */
+export const PULLUP = { bar: 2.5, rise: 0.4, behind: -0.22 };
 
 const UP = new Vector3(0, 1, 0);
 const PELVIS = 0.68;
@@ -94,19 +95,27 @@ export function stationPose(kind: Kind, frame: StationFrame): (p: number, speed:
     };
   }
   if (kind === "pullup") {
-    // Hanging from the bar by both hands, pulled up until the chin clears it.
-    return (p) => {
+    // Facing the bar, hanging a little behind it, pulled up until the chin is over it: the bar passes in
+    // front of the face, never behind the head. The knees bend back, feet crossed behind.
+    return (rep) => {
+      // The top is held a moment (the curve of a rep is a sine: its peak alone is an instant).
+      const p = Math.min(1, rep * 1.35);
       pose.quaternion.copy(f.yaw);
       const hang = PULLUP.bar - ARM * 0.85 - (SHOULDERS - PELVIS);
       const pelvisY = hang + p * PULLUP.rise;
-      f.at(pose.origin, 0, pelvisY - PELVIS, 0.05);
-      f.at(pelvis, 0, pelvisY, 0);
-      pose.lean = -0.05;
+      const behind = PULLUP.behind - 0.05 * p;
+      f.at(pose.origin, 0, pelvisY - PELVIS, behind);
+      f.at(pelvis, 0, pelvisY, behind);
+      // Leaning back a little in the hang, upright at the top.
+      pose.lean = -0.15 * (1 - p);
       f.at(hands.left, 0.28, PULLUP.bar, 0);
       f.at(hands.right, -0.28, PULLUP.bar, 0);
-      delete pose.feet;
+      f.at(feet.left, 0.08, pelvisY - 0.5, behind - 0.3);
+      f.at(feet.right, -0.08, pelvisY - 0.5, behind - 0.3);
       f.dir(poles.handLeft, 0.5, -0.5, -1);
       f.dir(poles.handRight, -0.5, -0.5, -1);
+      f.dir(poles.footLeft, 0.1, 0.2, 1);
+      f.dir(poles.footRight, -0.1, 0.2, 1);
       f.at(pose.focus!, 0, pelvisY + 0.3, 0);
       return pose;
     };

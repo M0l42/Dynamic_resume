@@ -35,7 +35,7 @@ export const bodies = {
   armAim: { left: null, right: null } as Record<"left" | "right", Vector3 | null>,
   car: null as EcctrlVehicleHandle | null,
   /** Set by the climber while mounted: moves toward a direction (keyboard) or grabs a hold (tap). */
-  climb: null as null | { move: (dir: { x: number; y: number }) => void; route: Route; state: () => ClimbState; chips: Vector3[] },
+  climb: null as null | { move: (dir: { x: number; y: number }) => void; route: Route; state: () => ClimbState },
   /** Where the climber's body is on the current route (x sideways, y height): drives the camera. */
   climbAt: { x: 0, y: 0 },
   /** Draw calls of the previous frame (E2E budget check). */

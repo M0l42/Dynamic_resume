@@ -2,9 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Avatar } from "../world/Avatar";
 import { useRapier } from "@react-three/rapier";
-import { BoxGeometry, Matrix4, MeshStandardMaterial, Vector3, type BufferGeometry } from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { footholdsFor } from "../games/climb/feet";
+import { Vector3 } from "three";
 import { HOLD_OUT, climbPose, type GroundAt } from "./climbPose";
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
@@ -44,8 +42,6 @@ function recordTime(pitchId: string, seconds: number): { best: number; improved:
 }
 
 const BODY_OUT = 0.3; // where the camera looks: just off the rock
-/** The foot chips: a different stone from the hand holds. */
-const FOOTHOLD = new MeshStandardMaterial({ color: "#B79A72", flatShading: true });
 
 /**
  * Climb mode: the walker is unmounted and a climber hangs on one pitch's route. Rules
@@ -93,7 +89,6 @@ export function Climber({ pitch }: { pitch: Pitch }) {
       move: (dir) => apply(pickInDirection(route, stateRef.current, dir)),
       route,
       state: () => stateRef.current,
-      chips: [],
     };
     return () => {
       bodies.climb = null;
@@ -131,40 +126,17 @@ export function Climber({ pitch }: { pitch: Pitch }) {
       if (bodies.pose === climber.pose) bodies.pose = null;
     };
   }, [climber]);
-  // Footholds: chips for the feet under the hand holds (games/climb/feet), the ones that sit above the ground.
-  const floorAndChips = useMemo(() => {
-    const spots: { at: Vector3; frame: ReturnType<typeof pitch.surface.frame> }[] = [];
-    // The ground at the foot of the route: chips below it are in the ground. (Under a chip is no test:
-    // on a leaning slab the rock itself is right there.)
+  // The ground the route starts from (one floor, measured once: ledges below a climber high on the mountain aren't one).
+  const floor = useMemo(() => {
     const start = route.holds[route.start[0]]!;
     const probe = new Vector3(...pitch.surface.point(start.x, start.y, 0.5));
-    const floor = groundAt(probe.x, probe.y, probe.z) ?? -Infinity;
-    for (const f of footholdsFor(route)) {
-      const at = new Vector3(...pitch.surface.point(f.x, f.y, 0.04));
-      if (at.y < floor + 0.25) continue;
-      spots.push({ at, frame: pitch.surface.frame(f.x, f.y) });
-    }
-    return { spots, floor };
+    return groundAt(probe.x, probe.y, probe.z) ?? -Infinity;
   }, [route, pitch, groundAt]);
-  const floor = floorAndChips.floor;
-  const chips = floorAndChips.spots;
-  const chipPoints = useMemo(() => chips.map((c) => c.at), [chips]);
-  useEffect(() => {
-    if (bodies.climb) bodies.climb.chips = chipPoints;
-  }, [chipPoints]);
-  const chipGeometry = useMemo<BufferGeometry | null>(() => {
-    if (!chips.length) return null;
-    return mergeGeometries(
-      chips.map(({ at, frame }) => {
-        const basis = new Matrix4().makeBasis(new Vector3(...frame.right), new Vector3(...frame.up), new Vector3(...frame.out));
-        return new BoxGeometry(0.34, 0.1, 0.16).applyMatrix4(basis).translate(at.x, at.y, at.z);
-      }),
-    );
-  }, [chips]);
-  useEffect(() => () => chipGeometry?.dispose(), [chipGeometry]);
+  // Every hold's place on the rock: the feet use them too.
+  const holdPoints = useMemo(() => route.holds.map((h) => new Vector3(...pitch.surface.point(h.x, h.y, HOLD_OUT))), [route, pitch]);
   useFrame((_, delta) => {
     const s = stateRef.current;
-    climber.update(delta, route.holds[s.left]!, route.holds[s.right]!, pitch.surface, floor, chipPoints);
+    climber.update(delta, route.holds[s.left]!, route.holds[s.right]!, pitch.surface, floor, holdPoints, s.left, s.right);
   });
 
   const reachable = new Set(reachableHolds(route, state));
@@ -197,7 +169,6 @@ export function Climber({ pitch }: { pitch: Pitch }) {
           </mesh>
         );
       })}
-      {chipGeometry && <mesh geometry={chipGeometry} material={FOOTHOLD} castShadow />}
       <Avatar standalone />
     </group>
   );

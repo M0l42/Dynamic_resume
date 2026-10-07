@@ -75,12 +75,12 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     origin/orientation, optional pelvis, spine lean, hand and foot targets, a frozen or scrubbed clip, a draw scale,
     a reach weight and a camera focus; `lock: true` holds the walker. Used by: the gym (`games/gym/pose.ts`: bench with
     feet up, squat under the bar, pull-up hang, treadmill run in place; set ends on any move key), the climber
-    (`controllers/climbPose.ts`: the avatar on the wall, drawn 1.45x with arms 1.4x and legs 1.25x longer, because
+    (`controllers/climbPose.ts`: the avatar on the wall; `makeRoute` adds a lower line of ordinary holds under traverses of 4 m or more, after the route's own holds so indices and `top` don't move, drawn 1.45x with arms 1.4x and legs 1.25x longer, because
     routes space holds up to ~2 m apart; hands first: the shoulders go wherever both arms reach their holds, the body
     stays upright and leans into the face only as far as the hips need (slabs), hangs clear of overhangs; the ground
     is ONE floor measured at the route's start by a physics ray (NOT `pitch.base`, and not per frame: ledges below a
-    climber high up are not a floor); feet go on foot chips (`games/climb/feet.ts`, drawn as tan bars) or the ground,
-    else dangle; hands assigned by which side of the body each hold is on) and parkour.
+    climber high up are not a floor); feet use the route's own holds (a hold is a hold; not the two in the hands),
+    else the ground, else smear flat on the wall, else dangle (no separate foot chips: Nathan didn't want them); hands assigned by which side of the body each hold is on) and parkour.
   - Parkour (2026-10-07), anywhere in the world: `controllers/parkour.ts` probes the physics world (rapier raycasts) and
     `games/parkour/moves.ts` (pure, tested) decides: run at a thin low obstacle (0.4-1.1 m) = vault; Space near a
     ledge up to 2.3 m = climb onto it (also automatic for waist-high deep platforms); Space in the air against a

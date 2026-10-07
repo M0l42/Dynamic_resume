@@ -48,16 +48,24 @@ const STEP_UP = 0.95;
 const STEP_ACROSS = 1;
 /** Traverse holds sit this far below the upper hand: under the body's center, so Up can't take them. */
 const TRAVERSE_DROP = 0.6;
+/**
+ * A long traverse is one level line of holds, with nothing for the feet. Under any traverse at least this long
+ * (m) goes a second line of ordinary holds, every other step, this far below it (a hand can use them too).
+ */
+const LONG_TRAVERSE = 4;
+const FOOT_LINE_DROP = 1.3;
 
 /**
  * Builds a route from segments: straight-up stretches zigzag hand over hand; traverses
- * run sideways just below the climber's center, so they need ← or →.
+ * run sideways just below the climber's center, so they need ← or →. Long traverses also get a
+ * lower line of holds for the feet (after the route's own holds, so its indices and top are unchanged).
  */
 export function makeRoute(startX: number, startY: number, segments: RouteSegment[], reach = 1.9): Route {
   const holds: Hold[] = [
     { x: startX - 0.4, y: startY },
     { x: startX + 0.4, y: startY },
   ];
+  const lower: Hold[] = [];
   let x = startX;
   let y = startY;
   for (const seg of segments) {
@@ -75,12 +83,16 @@ export function makeRoute(startX: number, startY: number, segments: RouteSegment
       for (let k = 1; k <= steps; k++) {
         // Tiny wobble so it doesn't look ruled, always staying below the start height.
         holds.push({ x: x + (dir * k * Math.abs(seg.dx)) / steps, y: ty - (k % 2) * 0.08 });
+        // A long line also gets one under the gap after every second hold.
+        if (Math.abs(seg.dx) >= LONG_TRAVERSE && k % 2 === 1 && k < steps) lower.push({ x: x + (dir * (k + 0.5) * Math.abs(seg.dx)) / steps, y: ty - FOOT_LINE_DROP });
       }
       x += seg.dx;
       y = ty;
     }
   }
-  return { holds, start: [0, 1], top: holds.length - 1, reach };
+  const top = holds.length - 1;
+  holds.push(...lower);
+  return { holds, start: [0, 1], top, reach };
 }
 
 export type Pitch = {
