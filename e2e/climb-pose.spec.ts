@@ -103,7 +103,7 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
         const mid = [(hl[0]! + hr[0]!) / 2, (hl[1]! + hr[1]!) / 2, (hl[2]! + hr[2]!) / 2];
         const horiz = (p: number[]) => Math.hypot(p[0]! - mid[0]!, p[2]! - mid[2]!);
         const footY = (m.feet[0]![1]! + m.feet[1]![1]!) / 2;
-        console.log("TUCK", id, step, "hands-above-feet", (mid[1]! - footY).toFixed(2), "hips-out", horiz(m.bones["pelvis"]!).toFixed(2), "shoulders-out", horiz(m.bones["spine_03"]!).toFixed(2));
+        console.log("TUCK", id, step,  "hands-above-feet", (mid[1]! - footY).toFixed(2), "hips-out", horiz(m.bones["pelvis"]!).toFixed(2), "shoulders-out", horiz(m.bones["spine_03"]!).toFixed(2));
       }
       if (process.env.DEBUG_CLIMB && fit > 0.24) console.log("MISS", id, step, "holds apart", d(l, r).toFixed(2), "fit", fit.toFixed(2), "hold y", l[1]!.toFixed(1), r[1]!.toFixed(1));
     }

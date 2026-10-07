@@ -80,7 +80,7 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     stays upright and leans into the face only as far as the hips need (slabs), hangs clear of overhangs; the ground
     is ONE floor measured at the route's start by a physics ray (NOT `pitch.base`, and not per frame: ledges below a
     climber high up are not a floor); feet use the route's own holds (a hold is a hold; not the two in the hands),
-    else the ground, else smear flat on the wall, else dangle (no separate foot chips: Nathan didn't want them); with a foot on a hold or the ground the body TUCKS (`games/climb/tuck.ts`, pure: hips out from the wall, legs 80% bent, arms straight, solved in the vertical plane; works for slabs because it uses the real hold and foot positions); hands assigned by which side of the body each hold is on) and parkour.
+    else the ground, else smear flat on the wall, else dangle (no separate foot chips: Nathan didn't want them); the body always TUCKS (`games/climb/tuck.ts`, pure: sits back, hips out from the wall, legs 80% bent, arms straight, top of the body leaning away, solved in the vertical plane; works for slabs because it uses the real hold and foot positions); a foot with no hold is pushed against the wall ~1.4-1.65 m below the hands and counts as support; hands assigned by which side of the body each hold is on) and parkour.
   - Parkour (2026-10-07), anywhere in the world: `controllers/parkour.ts` probes the physics world (rapier raycasts) and
     `games/parkour/moves.ts` (pure, tested) decides: run at a thin low obstacle (0.4-1.1 m) = vault; Space near a
     ledge up to 2.3 m = climb onto it (also automatic for waist-high deep platforms); Space in the air against a

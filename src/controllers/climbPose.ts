@@ -32,6 +32,8 @@ const LEG_STRETCH = 1.25;
 const LEG = 0.64 * LEG_STRETCH;
 /** The body hangs this far (horizontally) off the rock at the shoulders, before reaching for holds. */
 const CLEARANCE = 0.3;
+/** Sitting back on the feet: the top of the body leans away from the wall (negative: toward the wall), arms straight. */
+const TUCK_LEAN = -0.4;
 /** How far the head and hips must stay outside the rock. */
 const HEAD_GAP = 0.05;
 const HIPS_GAP = 0;
@@ -39,6 +41,8 @@ const HIPS_GAP = 0;
 const HOLD_FOOT_OUT = 0.1;
 const SMEAR_OUT = 0.04;
 const GROUND_OUT = 0.35;
+/** A foot with no hold pushes against the wall this far (world m) below the hands: the left a little higher than the right. */
+const SMEAR_BELOW = { left: 1.4, right: 1.65 } as const;
 /** A hold further than this from where a foot would hang is not used: the foot is pushed against the wall instead. */
 const HOLD_MAX = 0.75;
 /** Tilts to try, from upright to lying along the face. */
@@ -185,8 +189,13 @@ export function climbPose(): ClimbPose {
       onHold[side] = best;
       if (best >= 0) taken.add(best);
     }
-    const supported = (side: "left" | "right") => choice[side] >= 0 || choice[side] === -1;
-    const supportSpot = (side: "left" | "right", sign: 1 | -1) => (choice[side] === -1 ? groundSpot(sign) : new Vector3().copy(holds[choice[side]]!).addScaledVector(outH, HOLD_FOOT_OUT));
+    const towardLeft = Math.sign(a.set(...frame.right).dot(left0)) || 1;
+    /** Where a foot is: on its hold, on the ground, or pushed against the wall below the hands. */
+    const spotOf = (side: "left" | "right", sign: 1 | -1) => {
+      if (choice[side] === -1) return groundSpot(sign);
+      if (choice[side] >= 0) return new Vector3().copy(holds[choice[side]]!).addScaledVector(outH, HOLD_FOOT_OUT);
+      return new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(handsY - SMEAR_BELOW[side], ground), 0)).addScaledVector(outH, SMEAR_OUT);
+    };
 
     // The tuck: with a foot (or two) on holds, the hips sit out from the wall, knees bent, arms straight; the closer the
     // feet are to the hands, the further out. Worked out in the vertical plane through the climber.
@@ -196,9 +205,9 @@ export function climbPose(): ClimbPose {
     let shoulderGoal = S.clone();
     let hipsGoal = pelvis0.clone();
     let upGoal = up.clone();
-    const feetOn = (["left", "right"] as const).filter(supported);
-    if (feetOn.length) {
-      const spots = feetOn.map((side) => supportSpot(side, side === "left" ? 1 : -1));
+    let tucked = false;
+    {
+      const spots = (["left", "right"] as const).map((side) => spotOf(side, side === "left" ? 1 : -1));
       const meanFoot = spots.reduce((m, p) => m.add(p), new Vector3()).multiplyScalar(1 / spots.length);
       const sole = plane(meanFoot);
       const palms = plane(a.copy(handLeft).add(handRight).multiplyScalar(0.5));
@@ -212,9 +221,10 @@ export function climbPose(): ClimbPose {
         legMax: LEG * size * 0.97,
         legBent: 0.8,
         arms: Math.sqrt(Math.max(0.04, reachToPalm * reachToPalm - lateral * lateral)),
-        preferredLean: 0.15,
+        preferredLean: TUCK_LEAN,
       });
       if (tuck) {
+        tucked = true;
         shoulderGoal = unplane(tuck.shoulders.y, tuck.shoulders.o);
         hipsGoal = unplane(tuck.hips.y, tuck.hips.o);
         // Never into the rock: if it recedes under the hips (a slab) or bulges over the head, the whole body comes out.
@@ -256,13 +266,12 @@ export function climbPose(): ClimbPose {
     hands.left.copy(handLeft);
     hands.right.copy(handRight);
 
-    // The feet: on what they chose; a foot with nothing near is flat on the wall under the hips (when the rock is in reach)
-    // or, on an overhang, hangs under the hip a little behind.
-    const towardLeft = Math.sign(a.set(...frame.right).dot(left)) || 1;
+    // The feet: on what they chose (a hold, the ground, or the wall below the hands). Only if the tuck couldn't be worked out
+    // (out of every reach) are they placed from the body instead: flat on the wall under the hips, or hanging a little behind.
     for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
       const hip = new Vector3().copy(pelvis).addScaledVector(left, sign * 0.1 * size);
       const target = (() => {
-        if (supported(side)) return supportSpot(side, sign);
+        if (tucked || choice[side] !== -3) return spotOf(side, sign);
         const ideal = new Vector3().copy(pelvis).addScaledVector(up, -0.7 * size).addScaledVector(left, sign * 0.2 * size);
         const spot = new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(ideal.y, ground), 0)).addScaledVector(outH, SMEAR_OUT);
         return reachable(hip, spot, pelvis.y) ? spot : new Vector3().copy(hip).addScaledVector(up, -LEG * size * 0.9).addScaledVector(forward, -0.08 * size);

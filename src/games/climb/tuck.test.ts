@@ -18,6 +18,11 @@ describe("tucking", () => {
     expect(near.hips.o).toBeGreaterThan(far.hips.o);
     expect(near.hips.o).toBeGreaterThan(0.3);
   });
+  it("sits back: leaning away, the shoulders end up further from the wall than the hips", () => {
+    const t = tuckBody({ ...base, hands: { y: 1.7, o: 0.1 }, preferredLean: -0.4 })!;
+    expect(t.lean).toBeLessThan(0);
+    expect(t.shoulders.o).toBeGreaterThan(t.hips.o + 0.1);
+  });
   it("has the hips above the feet and the shoulders above the hips", () => {
     for (const handsY of [1.3, 1.6, 1.9, 2.2]) {
       const t = tuckBody({ ...base, hands: { y: handsY, o: 0.1 } })!;
