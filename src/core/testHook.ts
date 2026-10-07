@@ -7,7 +7,7 @@ import { pitchById } from "../world/pitches";
 import { versionCheck } from "../ui/UpdateToast";
 import { PLAN, exhibitById } from "../world/plan";
 import { PARKOUR_DIR } from "../world/worldPlan";
-import { WALK } from "../world/FollowCamera";
+import { CLIMB_VIEW, WALK } from "../world/FollowCamera";
 import { parkourSpeed } from "../controllers/parkour";
 import { Quaternion, Vector3 } from "three";
 
@@ -63,6 +63,8 @@ export function installTestHook() {
       setWalkCamera: (back: number, up: number, lookAhead = 0, lookY = 1, side = 0) => Object.assign(WALK, { back, up, lookAhead, lookY, side }),
       /** Makes every frame advance a parkour move by exactly this many seconds (null: real time), to look at their poses. */
       slowParkour: (step: number | null) => (parkourSpeed.step = step),
+      /** Moves the climbing camera (out from the rock, to the side; m): a profile view of the climber. */
+      setClimbCamera: (out: number, right: number) => Object.assign(CLIMB_VIEW, { out, right }),
       /** The two holds the climber has (indices), while climbing. */
       climbState: () => {
         const st = bodies.climb?.state();

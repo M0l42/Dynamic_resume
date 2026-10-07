@@ -53,7 +53,7 @@ async function measure(page: import("@playwright/test").Page) {
     api.scene().traverse((o) => {
       if (o.name === "hand_l" || o.name === "hand_r") bones[o.name] = at(o);
       if (o.name === "foot_l" || o.name === "foot_r") feet.push(at(o));
-      if (o.name === "pelvis" || o.name === "Head" || o.name === "calf_l" || o.name === "thigh_l") bones[o.name] = at(o);
+      if (o.name === "pelvis" || o.name === "spine_03") bones[o.name] = at(o);
       if (o.name === `hold-${st.left}` || o.name === `hold-${st.right}`) holds[o.name] = at(o);
     });
     return { bones, holds, feet, left: `hold-${st.left}`, right: `hold-${st.right}` };
@@ -99,6 +99,12 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
       const fit = Math.min(Math.max(d(hl, l), d(hr, r)), Math.max(d(hl, r), d(hr, l)));
       worst = Math.max(worst, fit);
       samples++;
+      if (process.env.DEBUG_TUCK) {
+        const mid = [(hl[0]! + hr[0]!) / 2, (hl[1]! + hr[1]!) / 2, (hl[2]! + hr[2]!) / 2];
+        const horiz = (p: number[]) => Math.hypot(p[0]! - mid[0]!, p[2]! - mid[2]!);
+        const footY = (m.feet[0]![1]! + m.feet[1]![1]!) / 2;
+        console.log("TUCK", id, step, "hands-above-feet", (mid[1]! - footY).toFixed(2), "hips-out", horiz(m.bones["pelvis"]!).toFixed(2), "shoulders-out", horiz(m.bones["spine_03"]!).toFixed(2));
+      }
       if (process.env.DEBUG_CLIMB && fit > 0.24) console.log("MISS", id, step, "holds apart", d(l, r).toFixed(2), "fit", fit.toFixed(2), "hold y", l[1]!.toFixed(1), r[1]!.toFixed(1));
     }
     expect(samples).toBeGreaterThan(1);

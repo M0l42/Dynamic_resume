@@ -13,6 +13,8 @@ const forward = new Vector3();
 
 /** Chase-camera distances (m). Walking sits closer and a bit lower than driving. */
 export const WALK = { back: 7, up: 3.6, lookAhead: 2, lookY: 1, side: 0 };
+/** The climbing camera: how far out from the rock and to the side it sits (m, at full distance); test hooks move it for profile views. */
+export const CLIMB_VIEW = { out: 9, right: 6 };
 const DRIVE = { back: 9, up: 4, lookAhead: 0, lookY: 1, side: 0 };
 
 /**
@@ -39,9 +41,9 @@ export function FollowCamera() {
       // between; and it never dips under the ground at the start of a climb.
       const dist = pitch.top[1] - pitch.base[1] < 5 ? 0.6 : 1;
       desired.set(
-        target.x + (ox / len) * 9 * dist + rx * 6 * dist,
+        target.x + (ox / len) * CLIMB_VIEW.out * dist + rx * CLIMB_VIEW.right * dist,
         Math.max(target.y - 1.5, 1.6),
-        target.z + (oz / len) * 9 * dist + rz * 6 * dist,
+        target.z + (oz / len) * CLIMB_VIEW.out * dist + rz * CLIMB_VIEW.right * dist,
       );
       lookAt.set(target.x, target.y + 1.2, target.z);
     } else {

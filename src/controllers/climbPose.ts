@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Hold } from "../games/climb/logic";
+import { tuckBody } from "../games/climb/tuck";
 import type { ClimbSurface } from "../world/climbing";
 import type { AvatarPose } from "../world/avatarPose";
 
@@ -74,6 +75,7 @@ export function climbPose(): ClimbPose {
   const poles = pose.poles as { handLeft: Vector3; handRight: Vector3; footLeft: Vector3; footRight: Vector3 };
   // What eases: the hands, the shoulders' point, the feet and the ground.
   const shoulder = new Vector3();
+  const hipsE = new Vector3();
   const handA = new Vector3();
   const handB = new Vector3();
   const foot = { left: new Vector3(), right: new Vector3() };
@@ -81,6 +83,7 @@ export function climbPose(): ClimbPose {
   const onHold = { left: -3, right: -3 };
   let ready = false;
   let ground = -Infinity;
+  const ANKLE = 0.062 * CLIMB_SCALE;
   const size = CLIMB_SCALE;
 
   function update(delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, holds: readonly Vector3[], heldA: number, heldB: number) {
@@ -98,7 +101,7 @@ export function climbPose(): ClimbPose {
 
     // The ground the route starts from: the one floor there is (rock ledges below a climber high on the mountain are not one).
     ground = floor;
-    ready = true;
+    const first = !ready;
 
     // Hands: on the holds.
     handA.lerp(c.set(...surface.point(holdA.x, holdA.y, HOLD_OUT)), k);
@@ -153,30 +156,22 @@ export function climbPose(): ClimbPose {
         }
       }
     }
-    shoulder.lerp(S, k);
-
-    const forward = outH.clone().negate();
-    forward.addScaledVector(up, -forward.dot(up)).normalize();
-    const left = new Vector3().crossVectors(up, forward);
-    pose.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(left, up, forward));
-    const pelvis = pose.pelvis!.copy(shoulder).addScaledVector(up, -TORSO * size);
-    pose.origin.copy(pelvis).addScaledVector(up, -PELVIS * size);
-    hands.left.copy(handLeft);
-    hands.right.copy(handRight);
-
-    // Feet: each on the hold it is on while that's in reach and near enough, else the best other hold (not one in a hand),
-    // else the ground, else pushed flat against the wall under the hips (when the rock is in reach), else hanging.
-    const reachable = (hip: Vector3, p: Vector3) => hip.distanceTo(p) <= LEG * size * 0.95 && p.y <= pelvis.y - 0.2 * size;
-    const groundSpot = (side: 1 | -1) => new Vector3(...surface.point(cx, ground, 0)).addScaledVector(outH, GROUND_OUT).addScaledVector(left, side * 0.2 * size);
-    const towardLeft = Math.sign(a.set(...frame.right).dot(left)) || 1;
+    // Where each foot would like to be, from this first estimate of the body: on a hold in reach and near enough, else the
+    // ground, else (decided below, once the body has moved) flat on the wall or hanging.
+    const pelvis0 = b.copy(S).addScaledVector(up, -TORSO * size).clone();
+    const forward0 = outH.clone().negate().addScaledVector(up, -outH.clone().negate().dot(up)).normalize();
+    const left1 = new Vector3().crossVectors(up, forward0);
+    const reachable = (hip: Vector3, p: Vector3, pelvisY: number) => hip.distanceTo(p) <= LEG * size * 0.95 && p.y <= pelvisY - 0.2 * size;
+    const groundSpot = (side: 1 | -1) => new Vector3(...surface.point(cx, ground, 0)).addScaledVector(outH, GROUND_OUT).addScaledVector(left0, side * 0.2 * size);
     const taken = new Set<number>([heldA, heldB]);
+    const choice = { left: -3, right: -3 };
     for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
-      const hip = new Vector3().copy(pelvis).addScaledVector(left, sign * 0.1 * size);
-      const ideal = new Vector3().copy(pelvis).addScaledVector(up, -0.7 * size).addScaledVector(left, sign * 0.2 * size).addScaledVector(forward, 0.1 * size);
+      const hip = new Vector3().copy(pelvis0).addScaledVector(left1, sign * 0.1 * size);
+      const ideal = new Vector3().copy(pelvis0).addScaledVector(up, -0.7 * size).addScaledVector(left1, sign * 0.2 * size).addScaledVector(forward0, 0.1 * size);
       let best = -3;
       let bestScore = Infinity;
       for (let i = 0; i < holds.length; i++) {
-        if (taken.has(i) || !reachable(hip, holds[i]!)) continue;
+        if (taken.has(i) || !reachable(hip, holds[i]!, pelvis0.y)) continue;
         // Keeping the hold it's already on: a little bonus, so a foot doesn't hop between two near ones.
         const score = holds[i]!.distanceTo(ideal) - (i === onHold[side] ? 0.25 * size : 0);
         if (score < bestScore) {
@@ -185,23 +180,81 @@ export function climbPose(): ClimbPose {
         }
       }
       if (bestScore > HOLD_MAX * size) best = -3;
-      // No hold near: the ground, if it's in reach.
-      if (best === -3 && Number.isFinite(ground) && reachable(hip, groundSpot(sign))) best = -1;
-      // Otherwise the wall itself, right under the hips.
-      const smear = () => {
-        const spot = new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(ideal.y, ground), 0)).addScaledVector(outH, SMEAR_OUT);
-        return reachable(hip, spot) ? spot : null;
-      };
+      if (best === -3 && Number.isFinite(ground) && reachable(hip, groundSpot(sign), pelvis0.y)) best = -1;
+      choice[side] = best;
       onHold[side] = best;
       if (best >= 0) taken.add(best);
-      const target =
-        best >= 0
-          ? new Vector3().copy(holds[best]!).addScaledVector(outH, HOLD_FOOT_OUT)
-          : best === -1
-            ? groundSpot(sign)
-            : // Nothing in reach: flat on the wall, or (an overhang) the leg hangs under the hip, a little behind.
-              (smear() ?? new Vector3().copy(hip).addScaledVector(up, -LEG * size * 0.9).addScaledVector(forward, -0.08 * size));
-      foot[side].lerp(target, ready ? Math.min(1, k * 1.4) : 1);
+    }
+    const supported = (side: "left" | "right") => choice[side] >= 0 || choice[side] === -1;
+    const supportSpot = (side: "left" | "right", sign: 1 | -1) => (choice[side] === -1 ? groundSpot(sign) : new Vector3().copy(holds[choice[side]]!).addScaledVector(outH, HOLD_FOOT_OUT));
+
+    // The tuck: with a foot (or two) on holds, the hips sit out from the wall, knees bent, arms straight; the closer the
+    // feet are to the hands, the further out. Worked out in the vertical plane through the climber.
+    const O = new Vector3(...surface.point(cx, handsY, 0));
+    const plane = (p: Vector3) => ({ y: p.y, o: p.clone().sub(O).dot(outH) });
+    const unplane = (y: number, o: number) => new Vector3(O.x + outH.x * o, y, O.z + outH.z * o);
+    let shoulderGoal = S.clone();
+    let hipsGoal = pelvis0.clone();
+    let upGoal = up.clone();
+    const feetOn = (["left", "right"] as const).filter(supported);
+    if (feetOn.length) {
+      const spots = feetOn.map((side) => supportSpot(side, side === "left" ? 1 : -1));
+      const meanFoot = spots.reduce((m, p) => m.add(p), new Vector3()).multiplyScalar(1 / spots.length);
+      const sole = plane(meanFoot);
+      const palms = plane(a.copy(handLeft).add(handRight).multiplyScalar(0.5));
+      const half = handLeft.distanceTo(handRight) / 2;
+      const lateral = Math.abs(half - joint);
+      const reachToPalm = ARM * size * 0.97;
+      const tuck = tuckBody({
+        feet: { y: sole.y + ANKLE, o: sole.o },
+        hands: palms,
+        torso: TORSO * size,
+        legMax: LEG * size * 0.97,
+        legBent: 0.8,
+        arms: Math.sqrt(Math.max(0.04, reachToPalm * reachToPalm - lateral * lateral)),
+        preferredLean: 0.15,
+      });
+      if (tuck) {
+        shoulderGoal = unplane(tuck.shoulders.y, tuck.shoulders.o);
+        hipsGoal = unplane(tuck.hips.y, tuck.hips.o);
+        // Never into the rock: if it recedes under the hips (a slab) or bulges over the head, the whole body comes out.
+        const deficit = Math.max(HIPS_GAP - gap(hipsGoal), HEAD_GAP - gap(b.copy(shoulderGoal).addScaledVector(shoulderGoal.clone().sub(hipsGoal).normalize(), 0.3 * size)), 0);
+        if (deficit > 0) {
+          const push = Math.min(deficit, 0.5);
+          shoulderGoal.addScaledVector(outH, push);
+          hipsGoal.addScaledVector(outH, push);
+        }
+        upGoal = shoulderGoal.clone().sub(hipsGoal).normalize();
+      }
+    }
+    shoulder.lerp(shoulderGoal, first ? 1 : k);
+    hipsE.lerp(hipsGoal, first ? 1 : k);
+    ready = true;
+    const bodyUp = shoulder.clone().sub(hipsE);
+    if (bodyUp.lengthSq() > 1e-6) up.copy(bodyUp.normalize());
+    else up.copy(upGoal);
+
+    const forward = outH.clone().negate();
+    forward.addScaledVector(up, -forward.dot(up)).normalize();
+    const left = new Vector3().crossVectors(up, forward);
+    pose.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(left, up, forward));
+    const pelvis = pose.pelvis!.copy(hipsE);
+    pose.origin.copy(pelvis).addScaledVector(up, -PELVIS * size);
+    hands.left.copy(handLeft);
+    hands.right.copy(handRight);
+
+    // The feet: on what they chose; a foot with nothing near is flat on the wall under the hips (when the rock is in reach)
+    // or, on an overhang, hangs under the hip a little behind.
+    const towardLeft = Math.sign(a.set(...frame.right).dot(left)) || 1;
+    for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
+      const hip = new Vector3().copy(pelvis).addScaledVector(left, sign * 0.1 * size);
+      const target = (() => {
+        if (supported(side)) return supportSpot(side, sign);
+        const ideal = new Vector3().copy(pelvis).addScaledVector(up, -0.7 * size).addScaledVector(left, sign * 0.2 * size);
+        const spot = new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(ideal.y, ground), 0)).addScaledVector(outH, SMEAR_OUT);
+        return reachable(hip, spot, pelvis.y) ? spot : new Vector3().copy(hip).addScaledVector(up, -LEG * size * 0.9).addScaledVector(forward, -0.08 * size);
+      })();
+      foot[side].lerp(target, first ? 1 : Math.min(1, k * 1.4));
       feet[side].copy(foot[side]);
     }
 
