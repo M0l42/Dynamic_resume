@@ -57,7 +57,7 @@ export function tuckBody(i: TuckInput): Tuck | null {
       // The torso's direction, up and leaning toward the wall (negative o).
       const up = { y: Math.cos(lean), o: -Math.sin(lean) };
       const around: Spot = { y: i.hands.y - i.torso * up.y, o: i.hands.o - i.torso * up.o };
-      const hips = meet(i.feet, leg, around, i.arms).filter((p) => p.y > i.feet.y + 0.1);
+      const hips = meet(i.feet, leg, around, i.arms).filter((p) => p.y > i.feet.y + 0.35 * leg);
       if (!hips.length) continue;
       // Hips out from the wall rather than in it.
       const p = hips.reduce((best, c) => (c.o > best.o ? c : best));

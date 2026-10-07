@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { Avatar } from "../world/Avatar";
 import { useRapier } from "@react-three/rapier";
 import { Vector3 } from "three";
-import { HOLD_OUT, climbPose, type GroundAt } from "./climbPose";
+import { HOLD_OUT, climbPose, type GroundAt, type RockRay } from "./climbPose";
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
 import {
@@ -126,6 +126,17 @@ export function Climber({ pitch }: { pitch: Pitch }) {
       if (bodies.pose === climber.pose) bodies.pose = null;
     };
   }, [climber]);
+  // The rock as it really is: a level ray meets the very triangles you see (the mountain's collider is its mesh).
+  const rockRay = useMemo<RockRay>(() => (x, y, z, dx, dz, max) => {
+    const hit = world.castRay(new rapier.Ray({ x, y, z }, { x: dx, y: 0, z: dz }), max, true, rapier.QueryFilterFlags.EXCLUDE_SENSORS);
+    return hit ? hit.timeOfImpact : null;
+  }, [world, rapier]);
+  useEffect(() => {
+    bodies.climbRock = rockRay;
+    return () => {
+      bodies.climbRock = null;
+    };
+  }, [rockRay]);
   // The ground the route starts from (one floor, measured once: ledges below a climber high on the mountain aren't one).
   const floor = useMemo(() => {
     const start = route.holds[route.start[0]]!;
@@ -136,7 +147,7 @@ export function Climber({ pitch }: { pitch: Pitch }) {
   const holdPoints = useMemo(() => route.holds.map((h) => new Vector3(...pitch.surface.point(h.x, h.y, HOLD_OUT))), [route, pitch]);
   useFrame((_, delta) => {
     const s = stateRef.current;
-    climber.update(delta, route.holds[s.left]!, route.holds[s.right]!, pitch.surface, floor, holdPoints, s.left, s.right);
+    climber.update(delta, route.holds[s.left]!, route.holds[s.right]!, pitch.surface, floor, rockRay, holdPoints, s.left, s.right);
   });
 
   const reachable = new Set(reachableHolds(route, state));

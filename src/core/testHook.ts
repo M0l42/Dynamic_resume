@@ -65,6 +65,8 @@ export function installTestHook() {
       slowParkour: (step: number | null) => (parkourSpeed.step = step),
       /** Moves the climbing camera (out from the rock, to the side; m): a profile view of the climber. */
       setClimbCamera: (out: number, right: number) => Object.assign(CLIMB_VIEW, { out, right }),
+      /** A level ray into the rock (from a point, along dx, dz): how far to it, or null. */
+      rockRay: (x: number, y: number, z: number, dx: number, dz: number, max: number) => bodies.climbRock?.(x, y, z, dx, dz, max) ?? null,
       /** The two holds the climber has (indices), while climbing. */
       climbState: () => {
         const st = bodies.climb?.state();

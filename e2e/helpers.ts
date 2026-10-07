@@ -32,6 +32,7 @@ export type GameApi = {
   slowParkour: (step: number | null) => number | null;
   scene: () => unknown;
   setClimbCamera: (out: number, right: number) => unknown;
+  rockRay: (x: number, y: number, z: number, dx: number, dz: number, max: number) => number | null;
   climbState: () => { left: number; right: number } | null;
   setClip: (clip: { name: string; time: number; at: [number, number, number]; yaw: number } | null) => void;
   setWalkCamera: (back: number, up: number, lookAhead?: number, lookY?: number, side?: number) => void;

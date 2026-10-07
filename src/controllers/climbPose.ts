@@ -44,7 +44,9 @@ const GROUND_OUT = 0.35;
 /** A foot with no hold pushes against the wall this far (world m) below the hands: the left a little higher than the right. */
 const SMEAR_BELOW = { left: 1.4, right: 1.65 } as const;
 /** A hold further than this from where a foot would hang is not used: the foot is pushed against the wall instead. */
-const HOLD_MAX = 0.75;
+const HOLD_MAX = 0.55;
+/** Feet further apart than this across the wall (world m) is a split: the one that is further from where it would hang is pushed against the wall instead. */
+const FEET_APART = 1.0;
 /** Tilts to try, from upright to lying along the face. */
 const TILTS = [0.15, 0.35, 0.55, 0.75];
 
@@ -52,14 +54,16 @@ const UP = new Vector3(0, 1, 0);
 const a = new Vector3();
 const b = new Vector3();
 const c = new Vector3();
-const rock = new Vector3();
 
 /** The height of whatever is solid straight below a point (the ground, a ledge, the foot of a slab), or null. */
 export type GroundAt = (x: number, y: number, z: number) => number | null;
 
+/** How far a level ray from (x, y, z) along (dx, dz) travels before it meets rock, or null: the rock as it really is (the collider is the very mesh you see). */
+export type RockRay = (x: number, y: number, z: number, dx: number, dz: number, max: number) => number | null;
+
 export type ClimbPose = {
   pose: AvatarPose;
-  update: (delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, holds: readonly Vector3[], heldA: number, heldB: number) => void;
+  update: (delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, rockRay: RockRay, holds: readonly Vector3[], heldA: number, heldB: number) => void;
 };
 
 export function climbPose(): ClimbPose {
@@ -90,7 +94,7 @@ export function climbPose(): ClimbPose {
   const ANKLE = 0.062 * CLIMB_SCALE;
   const size = CLIMB_SCALE;
 
-  function update(delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, holds: readonly Vector3[], heldA: number, heldB: number) {
+  function update(delta: number, holdA: Hold, holdB: Hold, surface: ClimbSurface, floor: number, rockRay: RockRay, holds: readonly Vector3[], heldA: number, heldB: number) {
     const k = ready ? 1 - Math.exp(-Math.min(delta, 0.1) * 14) : 1;
     const cx = (holdA.x + holdB.x) / 2;
     const handsY = Math.max(holdA.y, holdB.y);
@@ -135,8 +139,13 @@ export function climbPose(): ClimbPose {
     // instead (never tilted along the roof, which would lay it flat).
     const frame = surface.frame(cx, shoulderY);
     const faceUp = new Vector3(...frame.up);
-    /** How far a point is outside the rock (horizontally, at its own height); negative: inside it. */
-    const gap = (p: Vector3) => p.clone().sub(rock.set(...surface.point(cx, p.y, 0))).dot(outH);
+    // How the wall leans: positive over the climber's head (an overhang), negative away from it (a slab). Radians from vertical.
+    const lean = Math.atan2(faceUp.dot(outH), faceUp.y);
+    /** How far a point is outside the rock (a level ray in from outside meets it): negative: inside it. Far from any: large. */
+    const gap = (p: Vector3) => {
+      const d = rockRay(p.x + outH.x * 3, p.y, p.z + outH.z * 3, -outH.x, -outH.z, 6);
+      return d === null ? 10 : d - 3;
+    };
     const up = new Vector3();
     let chosen = TILTS[TILTS.length - 1]!;
     for (const tilt of TILTS) {
@@ -189,12 +198,26 @@ export function climbPose(): ClimbPose {
       onHold[side] = best;
       if (best >= 0) taken.add(best);
     }
+    // No splits: two feet on holds that are further apart than a stride, the one further from its natural place lets go (it pushes on the wall).
+    if (choice.left >= 0 && choice.right >= 0) {
+      const apart = holds[choice.left]!.distanceTo(holds[choice.right]!);
+      if (apart > FEET_APART * size) {
+        const worse = holds[choice.left]!.distanceTo(pelvis0) > holds[choice.right]!.distanceTo(pelvis0) ? "left" : "right";
+        choice[worse] = -3;
+        onHold[worse] = -3;
+      }
+    }
     const towardLeft = Math.sign(a.set(...frame.right).dot(left0)) || 1;
+    /** A spot on the wall (by the surface's maths) moved onto the rock as it really is, and out a hair: where a flat foot rests. */
+    const onTheRock = (spot: Vector3) => {
+      const d = rockRay(spot.x + outH.x * 2, spot.y, spot.z + outH.z * 2, -outH.x, -outH.z, 4);
+      return d === null ? spot.addScaledVector(outH, SMEAR_OUT) : new Vector3(spot.x + outH.x * (2 - d + SMEAR_OUT), spot.y, spot.z + outH.z * (2 - d + SMEAR_OUT));
+    };
     /** Where a foot is: on its hold, on the ground, or pushed against the wall below the hands. */
     const spotOf = (side: "left" | "right", sign: 1 | -1) => {
       if (choice[side] === -1) return groundSpot(sign);
       if (choice[side] >= 0) return new Vector3().copy(holds[choice[side]]!).addScaledVector(outH, HOLD_FOOT_OUT);
-      return new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(handsY - SMEAR_BELOW[side], ground), 0)).addScaledVector(outH, SMEAR_OUT);
+      return onTheRock(new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(handsY - SMEAR_BELOW[side], ground), 0)));
     };
 
     // The tuck: with a foot (or two) on holds, the hips sit out from the wall, knees bent, arms straight; the closer the
@@ -219,9 +242,9 @@ export function climbPose(): ClimbPose {
         hands: palms,
         torso: TORSO * size,
         legMax: LEG * size * 0.97,
-        legBent: 0.8,
+        legBent: lean > 0.15 ? 0.92 : lean < -0.15 ? 0.88 : 0.8,
         arms: Math.sqrt(Math.max(0.04, reachToPalm * reachToPalm - lateral * lateral)),
-        preferredLean: TUCK_LEAN,
+        preferredLean: TUCK_LEAN - (lean > 0 ? 0.7 * lean : 0.3 * lean),
       });
       if (tuck) {
         tucked = true;
@@ -246,6 +269,14 @@ export function climbPose(): ClimbPose {
               hipsGoal.add(fix);
             }
           }
+        }
+        // The head and hips still in the rock after that (a bulge hangs over a hold): rock beats reach, in part: the body
+        // comes out most of the way and the arms may fall a little short of a hold.
+        const still = Math.max(HIPS_GAP - gap(hipsGoal), HEAD_GAP - gap(b.copy(shoulderGoal).addScaledVector(shoulderGoal.clone().sub(hipsGoal).normalize(), 0.3 * size)), 0);
+        if (still > 0) {
+          const push = Math.min(still * 0.5, 0.25);
+          shoulderGoal.addScaledVector(outH, push);
+          hipsGoal.addScaledVector(outH, push);
         }
         upGoal = shoulderGoal.clone().sub(hipsGoal).normalize();
       }
@@ -273,7 +304,7 @@ export function climbPose(): ClimbPose {
       const target = (() => {
         if (tucked || choice[side] !== -3) return spotOf(side, sign);
         const ideal = new Vector3().copy(pelvis).addScaledVector(up, -0.7 * size).addScaledVector(left, sign * 0.2 * size);
-        const spot = new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(ideal.y, ground), 0)).addScaledVector(outH, SMEAR_OUT);
+        const spot = onTheRock(new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(ideal.y, ground), 0)));
         return reachable(hip, spot, pelvis.y) ? spot : new Vector3().copy(hip).addScaledVector(up, -LEG * size * 0.9).addScaledVector(forward, -0.08 * size);
       })();
       foot[side].lerp(target, first ? 1 : Math.min(1, k * 1.4));

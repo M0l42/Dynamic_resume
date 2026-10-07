@@ -3,6 +3,7 @@ import type { EcctrlHandle } from "ecctrl";
 import type { EcctrlVehicleHandle } from "ecctrl/vehicle";
 import type { ResumePoint } from "./resumePoint";
 import type { AvatarPose } from "../world/avatarPose";
+import type { RockRay } from "../controllers/climbPose";
 import type { ClimbState, Route } from "../games/climb/logic";
 
 /**
@@ -26,6 +27,8 @@ export const bodies = {
    * attach to (hands, shoulders), so a pistol or the gauntlet follows the real arm.
    */
   rig: null as null | { hand: Record<"left" | "right", Object3D>; shoulder: Record<"left" | "right", Object3D>; stones: MeshStandardMaterial[] },
+  /** The climber's level ray into the rock (test hook), while climbing. */
+  climbRock: null as RockRay | null,
   /** What the avatar is asked to do right now beyond walking (a lift, a hang, a vault), or null. See world/avatarPose. */
   pose: null as AvatarPose | null,
   /**

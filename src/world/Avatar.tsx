@@ -249,15 +249,15 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       if (active.legLength && active.legLength !== 1) {
         const stretch = 1 + (active.legLength - 1) * w;
         for (const side of ["left", "right"] as const) {
-          stretchBone(bones.thigh[side], bones.legAxis.upper, stretch);
-          stretchBone(bones.calf[side], bones.legAxis.lower, stretch);
+          stretchBone(bones.thigh[side], bones.legAxis.upper, stretch, 0.4);
+          stretchBone(bones.calf[side], bones.legAxis.lower, stretch, 0.4);
         }
       }
       if (active.armLength && active.armLength !== 1) {
         const stretch = 1 + (active.armLength - 1) * w;
         for (const side of ["left", "right"] as const) {
-          stretchBone(bones.upper[side], bones.armAxis.upper, stretch);
-          stretchBone(bones.lower[side], bones.armAxis.lower, stretch);
+          stretchBone(bones.upper[side], bones.armAxis.upper, stretch, 0.6);
+          stretchBone(bones.lower[side], bones.armAxis.lower, stretch, 0.6);
         }
       }
       const pelvis = bones.pelvis;

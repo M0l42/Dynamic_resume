@@ -53,10 +53,23 @@ async function measure(page: import("@playwright/test").Page) {
     api.scene().traverse((o) => {
       if (o.name === "hand_l" || o.name === "hand_r") bones[o.name] = at(o);
       if (o.name === "foot_l" || o.name === "foot_r") feet.push(at(o));
-      if (o.name === "pelvis" || o.name === "spine_03") bones[o.name] = at(o);
+      if (["pelvis", "spine_03", "Head", "calf_l", "calf_r", "thigh_l", "thigh_r", "foot_l", "foot_r"].includes(o.name)) bones[o.name] = at(o);
       if (o.name === `hold-${st.left}` || o.name === `hold-${st.right}`) holds[o.name] = at(o);
     });
-    return { bones, holds, feet, left: `hold-${st.left}`, right: `hold-${st.right}` };
+    // How far inside the rock each body bone is: a level ray in from the wall's open side. The wall's direction: from the hips to the hands.
+    const mid = [(bones["hand_l"]![0]! + bones["hand_r"]![0]!) / 2, 0, (bones["hand_l"]![2]! + bones["hand_r"]![2]!) / 2];
+    const toWall = [mid[0]! - bones["pelvis"]![0]!, mid[2]! - bones["pelvis"]![2]!];
+    const len = Math.hypot(toWall[0]!, toWall[1]!) || 1;
+    const dir = [toWall[0]! / len, toWall[1]! / len];
+    const api2 = (window as unknown as { __game: { rockRay: (x: number, y: number, z: number, dx: number, dz: number, max: number) => number | null } }).__game;
+    const gaps: Record<string, number> = {};
+    for (const n of ["pelvis", "spine_03", "Head", "calf_l", "calf_r", "thigh_l", "thigh_r", "foot_l", "foot_r"]) {
+      const p = bones[n]!;
+      const d = api2.rockRay(p[0]! - dir[0]! * 3, p[1]!, p[2]! - dir[1]! * 3, dir[0]!, dir[1]!, 6);
+      // The ray runs toward the wall from 3 m out and meets the rock at d: the bone is d - 3 in front of it (negative: inside it).
+      gaps[n] = d === null ? 9 : d - 3;
+    }
+    return { bones, holds, feet, gaps, left: `hold-${st.left}`, right: `hold-${st.right}` };
   });
 }
 
@@ -84,6 +97,8 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
     await expect.poll(() => mode(page)).toBe("climb");
     let worst = 0;
     let samples = 0;
+    let bodySamples = 0;
+    const inside: string[] = [];
     for (let step = 0; step < (id === "mountain" ? 60 : 10) && (await mode(page)) === "climb"; step++) {
       const hint = await page.evaluate(() => window.__game.climbHint());
       if (hint) await page.keyboard.press({ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[hint]);
@@ -99,6 +114,10 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
       const fit = Math.min(Math.max(d(hl, l), d(hr, r)), Math.max(d(hl, r), d(hr, l)));
       worst = Math.max(worst, fit);
       samples++;
+      for (const [n, g] of Object.entries(m.gaps)) {
+        bodySamples++;
+        if (g < -0.12) inside.push(`${n} ${g.toFixed(2)} (step ${step})`);
+      }
       if (process.env.DEBUG_TUCK) {
         const mid = [(hl[0]! + hr[0]!) / 2, (hl[1]! + hr[1]!) / 2, (hl[2]! + hr[2]!) / 2];
         const horiz = (p: number[]) => Math.hypot(p[0]! - mid[0]!, p[2]! - mid[2]!);
@@ -110,5 +129,8 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
     expect(samples).toBeGreaterThan(1);
     // The wrist bone is a mitten's length (~0.07 at this size) from the hold it grips.
     expect(worst).toBeLessThan(0.3);
+    // And the body (hips, spine, head, thighs, calves, feet) stays out of the rock: the legs were poking into it.
+    if (process.env.DEBUG_CLIMB) console.log("INSIDE", id, inside.length, "of", bodySamples, inside.slice(0, 12).join(", "));
+    expect(inside.length / bodySamples).toBeLessThan(0.04);
   });
 }

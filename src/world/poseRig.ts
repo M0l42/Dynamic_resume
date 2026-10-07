@@ -111,8 +111,11 @@ export function lengthAxis(child: Object3D): 0 | 1 | 2 {
 }
 
 /** Stretches a bone (and the part of the body bound to it) along its length by `factor`; the bones below it move out with it. */
-export function stretchBone(bone: Object3D, axis: 0 | 1 | 2, factor: number) {
+export function stretchBone(bone: Object3D, axis: 0 | 1 | 2, factor: number, thicken = 0) {
   remember(bone);
+  // A long limb that were only longer would be a rod: it thickens a little too (`thicken`: the share of the stretch).
+  const across = 1 + (factor - 1) * thicken;
+  bone.scale.set(across, across, across);
   bone.scale.setComponent(axis, factor);
   bone.updateMatrixWorld(true);
 }
