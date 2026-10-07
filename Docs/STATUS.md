@@ -26,7 +26,9 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 - Public repo: check and redact every image before it goes in.
 - Not every easter egg or game needs an explanation sign.
 
-## Where it stands (2026-10-06)
+## Where it stands (2026-10-07: avatar, gym poses, parkour and climbing poses done; backlog in TODOS.md "Avatar and animation backlog")
+
+## Earlier: where it stood (2026-10-06)
 
 - M1–M5 done (world, DOOH city, secrets, bloc park, Smash fight, marathon, skillshots, burger joint
   with ordering as the vote, gym, parkour). Per-feature details and what's left: `TODOS.md`. No number has been tuned by playing.
