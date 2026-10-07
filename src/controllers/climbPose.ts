@@ -315,15 +315,24 @@ export function climbPose(): ClimbPose {
 
     // The feet: on what they chose (a hold, the ground, or the wall below the hands). Only if the tuck couldn't be worked out
     // (out of every reach) are they placed from the body instead: flat on the wall under the hips, or hanging a little behind.
+    const targets = {} as Record<"left" | "right", Vector3>;
     for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
       const hip = new Vector3().copy(pelvis).addScaledVector(left, sign * 0.1 * size);
-      const target = (() => {
+      targets[side] = (() => {
         if (tucked || choice[side] !== -3) return spotOf(side, sign);
         const ideal = new Vector3().copy(pelvis).addScaledVector(up, -0.7 * size).addScaledVector(left, sign * 0.2 * size);
         const spot = onTheRock(new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(ideal.y, ground), 0)));
         return reachable(hip, spot, pelvis.y) ? spot : new Vector3().copy(hip).addScaledVector(up, -LEG * size * 0.9).addScaledVector(forward, -0.08 * size);
       })();
-      foot[side].lerp(target, first ? 1 : Math.min(1, k * 1.4));
+    }
+    // Never crossed: the left foot stays on the left of the right one (the legs crossed over in an impossible X otherwise).
+    if (targets.left.clone().sub(targets.right).dot(left) < 0.05 * size) {
+      const swap = targets.left;
+      targets.left = targets.right;
+      targets.right = swap;
+    }
+    for (const side of ["left", "right"] as const) {
+      foot[side].lerp(targets[side], first ? 1 : Math.min(1, k * 1.4));
       feet[side].copy(foot[side]);
     }
 

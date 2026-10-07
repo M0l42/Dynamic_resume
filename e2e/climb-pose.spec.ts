@@ -99,6 +99,7 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
     let samples = 0;
     let bodySamples = 0;
     const inside: string[] = [];
+    const crossed: number[] = [];
     for (let step = 0; step < (id === "mountain" ? 60 : 10) && (await mode(page)) === "climb"; step++) {
       const hint = await page.evaluate(() => window.__game.climbHint());
       if (hint) await page.keyboard.press({ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[hint]);
@@ -114,6 +115,10 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
       const fit = Math.min(Math.max(d(hl, l), d(hr, r)), Math.max(d(hl, r), d(hr, l)));
       worst = Math.max(worst, fit);
       samples++;
+      // The feet are never crossed: the left foot is on the same side of the right one as the left hand of the right hand.
+      const b = m.bones;
+      const side = (a: number[], c: number[], d: number[], e: number[]) => (a[0]! - c[0]!) * (d[0]! - e[0]!) + (a[2]! - c[2]!) * (d[2]! - e[2]!);
+      if (side(b["foot_l"]!, b["foot_r"]!, b["hand_l"]!, b["hand_r"]!) < -0.02) crossed.push(step);
       for (const [n, g] of Object.entries(m.gaps)) {
         bodySamples++;
         // The feet are left out: the probe runs along the hips-to-hands line, which on a bulge is not the foot's own normal.
@@ -133,5 +138,7 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
     // And the body (hips, spine, head, thighs, calves, feet) stays out of the rock: the legs were poking into it.
     if (process.env.DEBUG_CLIMB) console.log("INSIDE", id, inside.length, "of", bodySamples, inside.slice(0, 12).join(", "));
     expect(inside.length / bodySamples).toBeLessThan(0.04);
+    // (Two moves on the near-flat summit slab, where "left" and "right" are ambiguous from above, are tolerated.)
+    expect(crossed.length, `steps with crossed feet: ${crossed}`).toBeLessThanOrEqual(2);
   });
 }
