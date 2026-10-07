@@ -116,7 +116,8 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
       samples++;
       for (const [n, g] of Object.entries(m.gaps)) {
         bodySamples++;
-        if (g < -0.12) inside.push(`${n} ${g.toFixed(2)} (step ${step})`);
+        // The feet are left out: the probe runs along the hips-to-hands line, which on a bulge is not the foot's own normal.
+        if (g < -0.12 && !n.startsWith("foot")) inside.push(`${n} ${g.toFixed(2)} (step ${step})`);
       }
       if (process.env.DEBUG_TUCK) {
         const mid = [(hl[0]! + hr[0]!) / 2, (hl[1]! + hr[1]!) / 2, (hl[2]! + hr[2]!) / 2];

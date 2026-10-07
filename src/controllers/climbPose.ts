@@ -32,8 +32,10 @@ const LEG_STRETCH = 1.25;
 const LEG = 0.64 * LEG_STRETCH;
 /** The body hangs this far (horizontally) off the rock at the shoulders, before reaching for holds. */
 const CLEARANCE = 0.3;
-/** Sitting back on the feet: the top of the body leans away from the wall (negative: toward the wall), arms straight. */
-const TUCK_LEAN = -0.4;
+/** How much of the torso's tilt the hips take (the spine bends the rest). */
+const HIPS_FOLLOW = 0.4;
+/** The shoulders hang this far (world m) out from under the hands: straight arms, a little off vertical. */
+const SHOULDER_OUT = 0.15;
 /** How far the head and hips must stay outside the rock. */
 const HEAD_GAP = 0.05;
 const HIPS_GAP = 0;
@@ -213,10 +215,16 @@ export function climbPose(): ClimbPose {
       const d = rockRay(spot.x + outH.x * 2, spot.y, spot.z + outH.z * 2, -outH.x, -outH.z, 4);
       return d === null ? spot.addScaledVector(outH, SMEAR_OUT) : new Vector3(spot.x + outH.x * (2 - d + SMEAR_OUT), spot.y, spot.z + outH.z * (2 - d + SMEAR_OUT));
     };
+    /** A spot moved out of the rock if it is in it (a hold that sits sunk in a facet): onto the rock's surface and out a hair. */
+    const outsideRock = (spot: Vector3) => {
+      const d = rockRay(spot.x + outH.x * 2, spot.y, spot.z + outH.z * 2, -outH.x, -outH.z, 4);
+      if (d === null || 2 - d < 0) return spot; // no rock in the way, or it is behind the spot already
+      return new Vector3(spot.x + outH.x * (2 - d + SMEAR_OUT), spot.y, spot.z + outH.z * (2 - d + SMEAR_OUT));
+    };
     /** Where a foot is: on its hold, on the ground, or pushed against the wall below the hands. */
     const spotOf = (side: "left" | "right", sign: 1 | -1) => {
       if (choice[side] === -1) return groundSpot(sign);
-      if (choice[side] >= 0) return new Vector3().copy(holds[choice[side]]!).addScaledVector(outH, HOLD_FOOT_OUT);
+      if (choice[side] >= 0) return outsideRock(new Vector3().copy(holds[choice[side]]!).addScaledVector(outH, HOLD_FOOT_OUT));
       return onTheRock(new Vector3(...surface.point(cx + towardLeft * sign * 0.2 * size, Math.max(handsY - SMEAR_BELOW[side], ground), 0)));
     };
 
@@ -244,7 +252,7 @@ export function climbPose(): ClimbPose {
         legMax: LEG * size * 0.97,
         legBent: lean > 0.15 ? 0.92 : lean < -0.15 ? 0.88 : 0.8,
         arms: Math.sqrt(Math.max(0.04, reachToPalm * reachToPalm - lateral * lateral)),
-        preferredLean: TUCK_LEAN - (lean > 0 ? 0.7 * lean : 0.3 * lean),
+        shoulderOut: SHOULDER_OUT,
       });
       if (tuck) {
         tucked = true;
@@ -274,7 +282,7 @@ export function climbPose(): ClimbPose {
         // comes out most of the way and the arms may fall a little short of a hold.
         const still = Math.max(HIPS_GAP - gap(hipsGoal), HEAD_GAP - gap(b.copy(shoulderGoal).addScaledVector(shoulderGoal.clone().sub(hipsGoal).normalize(), 0.3 * size)), 0);
         if (still > 0) {
-          const push = Math.min(still * 0.5, 0.25);
+          const push = Math.min(still * 0.8, 0.4);
           shoulderGoal.addScaledVector(outH, push);
           hipsGoal.addScaledVector(outH, push);
         }
@@ -288,12 +296,19 @@ export function climbPose(): ClimbPose {
     if (bodyUp.lengthSq() > 1e-6) up.copy(bodyUp.normalize());
     else up.copy(upGoal);
 
+    // The body's frame is the hips' (and legs'): they tilt only part of the way with the torso; the spine (it curves, see
+    // the avatar's smooth torso) takes the rest, from the hips to the chest.
+    const torsoUp = up.clone();
+    const rootUp = torsoUp.clone().lerp(UP, 1 - HIPS_FOLLOW).normalize();
     const forward = outH.clone().negate();
-    forward.addScaledVector(up, -forward.dot(up)).normalize();
-    const left = new Vector3().crossVectors(up, forward);
-    pose.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(left, up, forward));
+    forward.addScaledVector(rootUp, -forward.dot(rootUp)).normalize();
+    const left = new Vector3().crossVectors(rootUp, forward);
+    pose.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(left, rootUp, forward));
+    // Positive: the chest leans toward the wall (forward) from the hips.
+    pose.lean = Math.atan2(torsoUp.dot(forward), torsoUp.dot(rootUp));
     const pelvis = pose.pelvis!.copy(hipsE);
-    pose.origin.copy(pelvis).addScaledVector(up, -PELVIS * size);
+    pose.origin.copy(pelvis).addScaledVector(rootUp, -PELVIS * size);
+    up.copy(rootUp);
     hands.left.copy(handLeft);
     hands.right.copy(handRight);
 

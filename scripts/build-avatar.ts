@@ -91,6 +91,10 @@ class Part {
   positions: number[] = [];
   joints: number[] = [];
   regions: number[] = [];
+  /** Per vertex: joint, weight, joint, weight (a smooth blend by height), or null for a rigid vertex. */
+  blends: (number[] | null)[] = [];
+  /** When set, the part is skinned by height across several bones, so a bending spine bends it. */
+  smooth: ((y: number) => number[]) | null = null;
   /** The solid being built: triangles are flipped to face away from its center. */
   private tris: [V, V, V][] = [];
   constructor(private joint: number) {}
@@ -104,23 +108,27 @@ class Part {
         this.positions.push(...p);
         this.joints.push(this.joint);
         this.regions.push(region);
+        this.blends.push(this.smooth ? this.smooth(p[1]) : null);
       }
     }
     this.tris = [];
   }
   /** A tapered prism from `a` to `b` with elliptical ends (radius across, radius deep). */
-  tube(a: V, b: V, ra: [number, number], rb: [number, number], sides: number, region: Region) {
+  tube(a: V, b: V, ra: [number, number], rb: [number, number], sides: number, region: Region, rings = 1) {
     const axis = norm(sub(b, a));
     const u = norm(cross(axis, Math.abs(axis[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]));
     const v = cross(axis, u);
-    const ring = (c: V, r: [number, number], i: number): V => {
+    const at = (k: number) => lerp(a, b, k / rings);
+    const radius = (k: number): [number, number] => [ra[0] + ((rb[0] - ra[0]) * k) / rings, ra[1] + ((rb[1] - ra[1]) * k) / rings];
+    const ring = (k: number, i: number): V => {
       const t = ((i % sides) / sides) * Math.PI * 2;
-      return add(c, add(mul(u, Math.cos(t) * r[0]), mul(v, Math.sin(t) * r[1])));
+      const r = radius(k);
+      return add(at(k), add(mul(u, Math.cos(t) * r[0]), mul(v, Math.sin(t) * r[1])));
     };
-    for (let i = 0; i < sides; i++) {
-      this.tris.push([ring(a, ra, i), ring(a, ra, i + 1), ring(b, rb, i + 1)], [ring(a, ra, i), ring(b, rb, i + 1), ring(b, rb, i)]);
-      this.tris.push([a, ring(a, ra, i), ring(a, ra, i + 1)], [b, ring(b, rb, i), ring(b, rb, i + 1)]);
+    for (let k = 0; k < rings; k++) {
+      for (let i = 0; i < sides; i++) this.tris.push([ring(k, i), ring(k, i + 1), ring(k + 1, i + 1)], [ring(k, i), ring(k + 1, i + 1), ring(k + 1, i)]);
     }
+    for (let i = 0; i < sides; i++) this.tris.push([a, ring(0, i), ring(0, i + 1)], [b, ring(rings, i), ring(rings, i + 1)]);
     this.emit(lerp(a, b, 0.5), region);
   }
   /** A faceted ellipsoid; `lat` limits it to a band of latitudes and `arc` to a span of longitudes (0° = toward +Z), in degrees. */
@@ -168,11 +176,31 @@ const pelvis = at("pelvis");
 
 // Torso: a top (belly, chest, shoulders, ribbed hem, collar and placket) over a trousers' waist.
 on("pelvis").box([0, pelvis[1] - 0.02, pelvis[2] + 0.04], [0.17, 0.09, 0.115], REGION.trousers);
-on("spine_01").tube([0, 0.86, 0], [0, 1.2, 0.005], [0.18, 0.12], [0.175, 0.115], 8, REGION.top);
-on("pelvis").tube([0, 0.82, 0], [0, 0.9, 0], [0.185, 0.125], [0.18, 0.121], 8, REGION.trim);
-on("spine_03").tube([0, 1.2, 0.005], [0, 1.5, -0.025], [0.175, 0.115], [0.195, 0.12], 8, REGION.top);
-on("spine_03").box([0, 1.4, 0.123], [0.014, 0.065, 0.012], REGION.trim); // the polo's placket
-on("neck_01").tube([0, 1.49, -0.035], [0, 1.55, -0.035], [0.1, 0.085], [0.07, 0.065], 8, REGION.trim);
+/**
+ * The torso is skinned by height across the pelvis, the three spine bones and the neck, so when the spine
+ * bends (a lean, a tuck) the body curves instead of folding like a block.
+ */
+const spineY = [["pelvis", at("pelvis")[1]], ["spine_01", at("spine_01")[1]], ["spine_02", at("spine_02")[1]], ["spine_03", at("spine_03")[1]], ["neck_01", at("neck_01")[1]]] as const;
+const byHeight = (y: number): number[] => {
+  if (y <= spineY[0][1]) return [jointIndex.get(spineY[0][0])!, 1];
+  for (let k = 1; k < spineY.length; k++) {
+    const [lo, hi] = [spineY[k - 1]!, spineY[k]!];
+    if (y <= hi[1]) {
+      const t = (y - lo[1]) / (hi[1] - lo[1]);
+      return [jointIndex.get(lo[0])!, 1 - t, jointIndex.get(hi[0])!, t];
+    }
+  }
+  return [jointIndex.get("neck_01")!, 1];
+};
+const soft = (joint: string) => {
+  const p = on(joint);
+  p.smooth = byHeight;
+  return p;
+};
+soft("spine_01").tube([0, 0.86, 0], [0, 1.5, -0.025], [0.18, 0.12], [0.195, 0.12], 8, REGION.top, 7);
+soft("pelvis").tube([0, 0.82, 0], [0, 0.9, 0], [0.185, 0.125], [0.18, 0.121], 8, REGION.trim, 2);
+soft("spine_03").box([0, 1.4, 0.123], [0.014, 0.065, 0.012], REGION.trim); // the polo's placket
+soft("neck_01").tube([0, 1.49, -0.035], [0, 1.55, -0.035], [0.1, 0.085], [0.07, 0.065], 8, REGION.trim, 2);
 on("neck_01").tube([0, 1.52, -0.04], [0, 1.64, -0.025], [0.045, 0.045], [0.045, 0.045], 6, REGION.skin);
 
 // Head: big and faceted, with ears, a nose and two dark eyes.
@@ -220,14 +248,23 @@ function primitiveOf(material: string, ps: Part[] | Part, regions: number[] | nu
   const list = Array.isArray(ps) ? ps : [ps];
   const positions = list.flatMap((p) => p.positions);
   const joints = list.flatMap((p) => p.joints);
+  const blends = list.flatMap((p) => p.blends);
   const count = positions.length / 3;
   const acc = (data: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>, type: "SCALAR" | "VEC3" | "VEC4") =>
     doc.createAccessor().setArray(data).setType(type).setBuffer(buffer);
   const weights = new Float32Array(count * 4);
   const jointIds = new Uint16Array(count * 4);
   for (let i = 0; i < count; i++) {
-    weights[i * 4] = 1;
-    jointIds[i * 4] = joints[i]!;
+    const blend = blends[i];
+    if (blend) {
+      for (let k = 0; k < blend.length / 2 && k < 4; k++) {
+        jointIds[i * 4 + k] = blend[k * 2]!;
+        weights[i * 4 + k] = blend[k * 2 + 1]!;
+      }
+    } else {
+      weights[i * 4] = 1;
+      jointIds[i * 4] = joints[i]!;
+    }
   }
   return doc
     .createPrimitive()
