@@ -232,8 +232,18 @@ export function climbPose(): ClimbPose {
     // The tuck: with a foot (or two) on holds, the hips sit out from the wall, knees bent, arms straight; the closer the
     // feet are to the hands, the further out. Worked out in the vertical plane through the climber.
     const O = new Vector3(...surface.point(cx, handsY, 0));
-    const plane = (p: Vector3) => ({ y: p.y, o: p.clone().sub(O).dot(outH) });
-    const unplane = (y: number, o: number) => new Vector3(O.x + outH.x * o, y, O.z + outH.z * o);
+    // The plane's axes: on a vertical or overhanging face, world up and the horizontal out from the wall (the body hangs).
+    // On a slab (the rock recedes upward) the wall's own frame: along the face and out of it, because straight down from a
+    // hand is inside the rock there; the body is placed against the face, not against gravity.
+    const slab = Math.min(1, Math.max(0, -lean / 0.35));
+    const axisUp = new Vector3().copy(UP).lerp(faceUp, slab).normalize();
+    const axisOut = new Vector3().copy(outH).lerp(faceOut, slab);
+    axisOut.addScaledVector(axisUp, -axisOut.dot(axisUp)).normalize();
+    const plane = (p: Vector3) => {
+      const d = p.clone().sub(O);
+      return { y: d.dot(axisUp), o: d.dot(axisOut) };
+    };
+    const unplane = (y: number, o: number) => new Vector3().copy(O).addScaledVector(axisUp, y).addScaledVector(axisOut, o);
     let shoulderGoal = S.clone();
     let hipsGoal = pelvis0.clone();
     let upGoal = up.clone();
