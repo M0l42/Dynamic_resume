@@ -336,11 +336,18 @@ export function climbPose(): ClimbPose {
       feet[side].copy(foot[side]);
     }
 
-    // Elbows out and back; knees out to the sides and away from the rock (a frog stance), never into it.
+    // Knees bend toward the wall (a knee bends forward; with the hips out it is clear of the rock). Where that knee would
+    // be in the rock (a slab recedes under the hips), it bends out of the rock instead.
+    const kneeOut = (side: "left" | "right", sign: 1 | -1) => {
+      const mid = new Vector3().addVectors(pelvis, foot[side]).multiplyScalar(0.5);
+      const toward = new Vector3().addScaledVector(left, sign * 0.7).addScaledVector(faceOut, -0.35).normalize();
+      return gap(mid.addScaledVector(toward, 0.22 * size)) >= 0.02 ? -0.35 : 0.9;
+    };
+    // Elbows out and back; knees out to the sides and a little toward the wall (a knee bends forward; the hips are out, so it is clear of the rock).
     poles.handLeft.set(0, 0, 0).addScaledVector(left, 0.5).addScaledVector(forward, -0.6).addScaledVector(UP, -0.8);
     poles.handRight.set(0, 0, 0).addScaledVector(left, -0.5).addScaledVector(forward, -0.6).addScaledVector(UP, -0.8);
-    poles.footLeft.set(0, 0, 0).addScaledVector(faceOut, 0.9).addScaledVector(left, 0.7).addScaledVector(UP, 0.1);
-    poles.footRight.set(0, 0, 0).addScaledVector(faceOut, 0.9).addScaledVector(left, -0.7).addScaledVector(UP, 0.1);
+    poles.footLeft.set(0, 0, 0).addScaledVector(faceOut, kneeOut("left", 1)).addScaledVector(left, 0.7).addScaledVector(UP, 0.1);
+    poles.footRight.set(0, 0, 0).addScaledVector(faceOut, kneeOut("right", -1)).addScaledVector(left, -0.7).addScaledVector(UP, 0.1);
   }
 
   return { pose, update };

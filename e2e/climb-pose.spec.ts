@@ -69,7 +69,14 @@ async function measure(page: import("@playwright/test").Page) {
       // The ray runs toward the wall from 3 m out and meets the rock at d: the bone is d - 3 in front of it (negative: inside it).
       gaps[n] = d === null ? 9 : d - 3;
     }
-    return { bones, holds, feet, gaps, left: `hold-${st.left}`, right: `hold-${st.right}` };
+    // Which way each knee bends: its offset from the hip-ankle line, toward the wall (positive: the normal way, forward) or away.
+    const kneeBend: Record<string, number> = {};
+    for (const sd of ["l", "r"]) {
+      const th = bones["thigh_" + sd]!, kn = bones["calf_" + sd]!, ft = bones["foot_" + sd]!;
+      const off = [kn[0]! - (th[0]! + ft[0]!) / 2, kn[2]! - (th[2]! + ft[2]!) / 2];
+      kneeBend[sd] = off[0]! * dir[0]! + off[1]! * dir[1]!;
+    }
+    return { bones, holds, feet, gaps, kneeBend, left: `hold-${st.left}`, right: `hold-${st.right}` };
   });
 }
 
@@ -100,6 +107,8 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
     let bodySamples = 0;
     const inside: string[] = [];
     const crossed: number[] = [];
+    const kneeBack: string[] = [];
+    let kneeSamples = 0;
     for (let step = 0; step < (id === "mountain" ? 60 : 10) && (await mode(page)) === "climb"; step++) {
       const hint = await page.evaluate(() => window.__game.climbHint());
       if (hint) await page.keyboard.press({ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[hint]);
@@ -119,6 +128,10 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
       const b = m.bones;
       const side = (a: number[], c: number[], d: number[], e: number[]) => (a[0]! - c[0]!) * (d[0]! - e[0]!) + (a[2]! - c[2]!) * (d[2]! - e[2]!);
       if (side(b["foot_l"]!, b["foot_r"]!, b["hand_l"]!, b["hand_r"]!) < -0.02) crossed.push(step);
+      for (const v of Object.values(m.kneeBend)) {
+        kneeSamples++;
+        if (v < -0.04) kneeBack.push(`${step}:${v.toFixed(2)}`);
+      }
       for (const [n, g] of Object.entries(m.gaps)) {
         bodySamples++;
         // The feet are left out: the probe runs along the hips-to-hands line, which on a bulge is not the foot's own normal.
@@ -138,6 +151,7 @@ for (const id of ["boulder-slab", "boulder-overhang", "bloc-n5", "mountain"]) {
     // And the body (hips, spine, head, thighs, calves, feet) stays out of the rock: the legs were poking into it.
     if (process.env.DEBUG_CLIMB) console.log("INSIDE", id, inside.length, "of", bodySamples, inside.slice(0, 12).join(", "));
     expect(inside.length / bodySamples).toBeLessThan(0.04);
+    if (process.env.DEBUG_CLIMB) console.log("KNEES", id, kneeBack.length, "of", kneeSamples, "backward:", kneeBack.slice(0, 20).join(" "));
     // (Two moves on the near-flat summit slab, where "left" and "right" are ambiguous from above, are tolerated.)
     expect(crossed.length, `steps with crossed feet: ${crossed}`).toBeLessThanOrEqual(2);
   });

@@ -41,12 +41,14 @@ export function tuckBody(i: TuckInput): Tuck | null {
   for (const fraction of LEG_FRACTIONS) {
     const leg = Math.min(i.legMax * 0.98, i.legMax * i.legBent * fraction);
     // The hips swing on the torso's length from the shoulders; which swing puts them a leg's length from the feet?
+    // Of the swings that reach, the one with the hips furthest out: the knees then bend toward the wall, as a knee does.
     let best: { lean: number; hips: Spot; error: number } | null = null;
     for (let lean = -0.3; lean <= MAX_LEAN; lean += 0.025) {
       const hips: Spot = { y: shoulders.y - i.torso * Math.cos(lean), o: shoulders.o + i.torso * Math.sin(lean) };
       if (hips.y < i.feet.y + 0.35 * leg) continue;
       const error = Math.abs(Math.hypot(hips.y - i.feet.y, hips.o - i.feet.o) - leg);
-      if (!best || error < best.error - 1e-9) best = { lean, hips, error };
+      const better = !best || (error < GOOD ? best.error >= GOOD || hips.o > best.hips.o : best.error >= GOOD && error < best.error - 1e-9);
+      if (better) best = { lean, hips, error };
     }
     if (!best) continue;
     if (best.error < GOOD) return { hips: best.hips, shoulders, lean: best.lean };
