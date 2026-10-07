@@ -141,6 +141,7 @@ export function climbPose(): ClimbPose {
     // instead (never tilted along the roof, which would lay it flat).
     const frame = surface.frame(cx, shoulderY);
     const faceUp = new Vector3(...frame.up);
+    const faceOut = new Vector3(...frame.out);
     // How the wall leans: positive over the climber's head (an overhang), negative away from it (a slab). Radians from vertical.
     const lean = Math.atan2(faceUp.dot(outH), faceUp.y);
     /** How far a point is outside the rock (a level ray in from outside meets it): negative: inside it. Far from any: large. */
@@ -329,8 +330,8 @@ export function climbPose(): ClimbPose {
     // Elbows out and back; knees out to the sides and away from the rock (a frog stance), never into it.
     poles.handLeft.set(0, 0, 0).addScaledVector(left, 0.5).addScaledVector(forward, -0.6).addScaledVector(UP, -0.8);
     poles.handRight.set(0, 0, 0).addScaledVector(left, -0.5).addScaledVector(forward, -0.6).addScaledVector(UP, -0.8);
-    poles.footLeft.set(0, 0, 0).addScaledVector(forward, -0.3).addScaledVector(left, 0.8).addScaledVector(UP, 0.2);
-    poles.footRight.set(0, 0, 0).addScaledVector(forward, -0.3).addScaledVector(left, -0.8).addScaledVector(UP, 0.2);
+    poles.footLeft.set(0, 0, 0).addScaledVector(faceOut, 0.9).addScaledVector(left, 0.7).addScaledVector(UP, 0.1);
+    poles.footRight.set(0, 0, 0).addScaledVector(faceOut, 0.9).addScaledVector(left, -0.7).addScaledVector(UP, 0.1);
   }
 
   return { pose, update };

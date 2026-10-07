@@ -171,6 +171,7 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       calf: { left: get("calf_l"), right: get("calf_r") },
       foot: { left: get("foot_l"), right: get("foot_r") },
       spine: [get("spine_01"), get("spine_02"), get("spine_03")],
+      neck: [get("neck_01"), get("Head")],
       pelvis: get("pelvis"),
       // Which local axis runs along each arm bone, for stretching it.
       armAxis: { upper: lengthAxis(get("lowerarm_l")), lower: lengthAxis(get("hand_l")) },
@@ -270,6 +271,8 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       if (active.lean) {
         axis.set(1, 0, 0).applyQuaternion(active.quaternion);
         for (const bone of bones.spine) rotateBone(bone, axis, (active.lean * w) / bones.spine.length);
+        // The head stays up and looks ahead: the neck takes most of the lean back (leaning in, nobody stares at their feet).
+        for (const bone of bones.neck) rotateBone(bone, axis, (-active.lean * w * 0.5 * (active.lean > 0 ? 1.4 : 1)) / bones.neck.length);
       }
       for (const side of ["left", "right"] as const) {
         const hand = active.hands?.[side];
