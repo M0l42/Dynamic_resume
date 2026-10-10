@@ -3,6 +3,7 @@ import type { useRapier } from "@react-three/rapier";
 import type { EcctrlHandle } from "ecctrl";
 import { bodies } from "../core/bodies";
 import type { AvatarPose } from "../world/avatarPose";
+import { CLIMB_SCALE } from "./climbPose";
 import {
   CENTER_ABOVE_FEET,
   MANTLE_MAX,
@@ -73,6 +74,7 @@ export class Parkour {
       poles: { handLeft: new Vector3(), handRight: new Vector3(), footLeft: new Vector3(), footRight: new Vector3() },
       focus: new Vector3(),
       reachWeight: 0,
+      scale: CLIMB_SCALE,
     };
   }
 
@@ -212,11 +214,11 @@ export class Parkour {
       const edge = m.o.face + Math.min(0.25, m.o.depth / 2);
       this.place(pose.hands!.left!, m, edge, 0.22, topY);
       this.place(pose.hands!.right!, m, edge, -0.22, topY);
-      this.place(pose.feet!.left!, m, s - 0.3, -0.5, topY + 0.28);
-      this.place(pose.feet!.right!, m, s - 0.35, -0.45, topY + 0.16);
+      this.place(pose.feet!.left!, m, s - 0.43, -0.7, topY + 0.4);
+      this.place(pose.feet!.right!, m, s - 0.5, -0.65, topY + 0.23);
       pose.reachWeight = k;
       pose.lean = 0.3 * k;
-      pose.pelvis = this.pelvis.set(at.x, at.y - CENTER_ABOVE_FEET + 0.68 + (topY + 0.4 - (at.y - CENTER_ABOVE_FEET + 0.68)) * k, at.z);
+      pose.pelvis = this.pelvis.set(at.x, at.y - CENTER_ABOVE_FEET + 0.98 + (topY + 0.58 - (at.y - CENTER_ABOVE_FEET + 0.98)) * k, at.z);
       // The knees bend out to the side the legs swing to, and up.
       this.poles(m, dir, 0, 0);
       pose.poles!.footLeft!.set(-this.side.x, 0.6, -this.side.z);
@@ -229,8 +231,8 @@ export class Parkour {
       this.place(pose.hands!.left!, m, m.o.face + 0.1, 0.25, edgeTop);
       this.place(pose.hands!.right!, m, m.o.face + 0.1, -0.25, edgeTop);
       const footY = at.y - CENTER_ABOVE_FEET;
-      this.place(pose.feet!.left!, m, m.o.face - 0.03, 0.15, Math.min(edgeTop - 0.5, footY + 0.1));
-      this.place(pose.feet!.right!, m, m.o.face - 0.03, -0.15, Math.min(edgeTop - 0.85, footY + 0.4));
+      this.place(pose.feet!.left!, m, m.o.face - 0.03, 0.15, Math.min(edgeTop - 0.7, footY + 0.15));
+      this.place(pose.feet!.right!, m, m.o.face - 0.03, -0.15, Math.min(edgeTop - 1.2, footY + 0.55));
       const grabbing = Math.min(1, a.progress / 0.2);
       const letGo = Math.min(1, Math.max(0, (hipsHeight(a.rise) - (m.o.top + 0.1)) / 0.3));
       pose.reachWeight = grabbing * (1 - letGo);
@@ -240,10 +242,10 @@ export class Parkour {
     } else {
       // Kick: the feet and hands on the wall for a beat, then off it.
       at.copy(m.start);
-      this.place(pose.hands!.left!, m, 0.5, 0.25, m.start.y + 0.2, m.normal);
-      this.place(pose.hands!.right!, m, 0.5, -0.25, m.start.y + 0.2, m.normal);
-      this.place(pose.feet!.left!, m, 0.5, 0.15, m.start.y - 0.35, m.normal);
-      this.place(pose.feet!.right!, m, 0.5, -0.15, m.start.y - 0.55, m.normal);
+      this.place(pose.hands!.left!, m, 0.5, 0.25, m.start.y + 0.3, m.normal);
+      this.place(pose.hands!.right!, m, 0.5, -0.25, m.start.y + 0.3, m.normal);
+      this.place(pose.feet!.left!, m, 0.5, 0.15, m.start.y - 0.5, m.normal);
+      this.place(pose.feet!.right!, m, 0.5, -0.15, m.start.y - 0.8, m.normal);
       pose.reachWeight = 1;
       pose.lean = 0.2;
       pose.pelvis = undefined;

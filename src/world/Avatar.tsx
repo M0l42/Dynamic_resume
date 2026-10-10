@@ -9,6 +9,7 @@ import { useLook, type Look } from "../core/look";
 import { STONE_COLORS } from "../games/gauntlet/logic";
 import { Locomotion, type Play } from "./avatarMotion";
 import type { AvatarPose } from "./avatarPose";
+import { CLIMB_SCALE } from "../controllers/climbPose";
 import { ANKLE_HEIGHT, HAND_REACH, lengthAxis, reach, remember, restoreBones, rotateBone, steerBone, stretchBone, type Limb } from "./poseRig";
 
 /**
@@ -20,8 +21,8 @@ import { ANKLE_HEIGHT, HAND_REACH, lengthAxis, reach, remember, restoreBones, ro
 const BASE = `${import.meta.env.BASE_URL}models/`;
 const MODEL = `${BASE}avatar.glb`;
 const ANIMS = [`${BASE}avatar-anims-1.glb`, `${BASE}avatar-anims-2.glb`];
-/** The model is 1.81 m tall; it's drawn 1.3 m tall, the size the walker's capsule was built around. */
-const HEIGHT = 1.3;
+/** The model is 1.81 m tall; it's drawn at the climber's size everywhere (1.3 m, the size the walker's capsule was built around, times CLIMB_SCALE): smaller looked tiny next to the world. */
+const HEIGHT = 1.3 * CLIMB_SCALE;
 const SCALE = HEIGHT / 1.81;
 /**
  * How far the capsule's center rides above the ground: ecctrl floats the body (its float height
@@ -240,7 +241,7 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       root.position.copy(DEFAULT_AT);
       root.quaternion.identity();
     }
-    const size = active ? 1 + ((active.scale ?? 1) - 1) * w : 1;
+    const size = active ? 1 + ((active.scale ?? 1) / CLIMB_SCALE - 1) * w : 1;
     const reachW = active?.reachWeight ?? 1;
     root.scale.setScalar(SCALE * size);
     root.updateMatrixWorld(true);

@@ -1,3 +1,5 @@
+import { CLIMB_SCALE } from "../controllers/climbPose";
+
 /**
  * Which animation clip the avatar plays, as pure logic (no three): from how the walker moves
  * (speed along the heading, vertical speed) to a clip name and a playback speed. Avatar.tsx
@@ -30,9 +32,9 @@ const AIR_DOWN = -2.5;
 const TAKE_OFF = 0.25;
 const LANDING = 0.3;
 /** Authored stride speeds, m/s at the avatar's scale: the clips play faster or slower to match the ground covered. */
-const JOG_SPEED = 2.8;
-const SPRINT_SPEED = 5.2;
-const CARRY_SPEED = 1.4;
+const JOG_SPEED = 2.8 * CLIMB_SCALE;
+const SPRINT_SPEED = 5.2 * CLIMB_SCALE;
+const CARRY_SPEED = 1.4 * CLIMB_SCALE;
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 

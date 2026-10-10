@@ -30,7 +30,7 @@ const STEEL = "#9AA3AD";
 const frame = merged([
   painted(new BoxGeometry(0.45, 0.12, 1.5).translate(0, 0.5, 0.2), "#1D1F24"),
   ...[-0.15, 0.55].map((z) => painted(new BoxGeometry(0.08, 0.45, 0.08).translate(0, 0.22, z), STEEL)),
-  ...[-0.6, 0.6].map((x) => painted(new BoxGeometry(0.08, 1.25, 0.08).translate(x, 0.62, BENCH.barZ), STEEL)),
+  ...[-0.6, 0.6].map((x) => painted(new BoxGeometry(0.08, 1.7, 0.08).translate(x, 0.85, BENCH.barZ), STEEL)),
 ]);
 const bar = merged([
   painted(new CylinderGeometry(0.025, 0.025, 2, 8).rotateZ(Math.PI / 2), STEEL),
