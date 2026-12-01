@@ -1,3 +1,4 @@
+import { usePressOnFlip } from "../usePressOnFlip";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, type BufferGeometry, type Group } from "three";
@@ -87,11 +88,7 @@ function LiftStation({ toy, kind, at, yaw }: { toy: Toy; kind: LiftStation; at: 
   const posing = useRef(false);
 
   const flips = useGame((s) => s.toys[toy.id]);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) first.current = false;
-    else pressed.current = true;
-  }, [flips]);
+  usePressOnFlip(flips, pressed);
   useEffect(
     () => () => {
       useGame.getState().setGym(null);
@@ -187,11 +184,7 @@ function TreadmillStation({ toy, at, yaw }: { toy: Toy; at: Vec3; yaw: number })
   const poseOf = useMemo(() => stationPose("treadmill", { at, yaw }), [at, yaw]);
   const posing = useRef(false);
   const flips = useGame((s) => s.toys[toy.id]);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) first.current = false;
-    else pressed.current = true;
-  }, [flips]);
+  usePressOnFlip(flips, pressed);
   useEffect(
     () => () => {
       useGame.getState().setGym(null);

@@ -1,3 +1,4 @@
+import { usePressOnFlip } from "../usePressOnFlip";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, type BufferGeometry } from "three";
@@ -44,11 +45,7 @@ export function ParkourToy({ toy }: { toy: Toy }) {
   }, [toy.button]);
 
   const flips = useGame((s) => s.toys[toy.id]);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) first.current = false;
-    else pressed.current = true;
-  }, [flips]);
+  usePressOnFlip(flips, pressed);
   useEffect(() => () => useGame.getState().setParkour(null), []);
 
   useFrame((_, delta) => {

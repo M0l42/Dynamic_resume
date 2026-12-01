@@ -1,3 +1,4 @@
+import { usePressOnFlip } from "../usePressOnFlip";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, MeshStandardMaterial, type BufferGeometry, type Group, type InstancedMesh, type Mesh } from "three";
@@ -54,12 +55,7 @@ export function MarathonToy({ toy }: { toy: Toy }) {
   const cps = useMemo(() => MARATHON_CHECKPOINTS.map((p): [number, number] => [p[0], p[2]]), []);
 
   const flips = useGame((s) => s.toys[toy.id]);
-  // Only a real change of the toy's switch is a press (StrictMode re-runs effects on mount).
-  const seen = useRef(flips);
-  useEffect(() => {
-    if (seen.current !== flips) pressed.current = true;
-    seen.current = flips;
-  }, [flips]);
+  usePressOnFlip(flips, pressed);
   useEffect(() => () => useGame.getState().setMarathon(null), []);
 
   useFrame((_, delta) => {

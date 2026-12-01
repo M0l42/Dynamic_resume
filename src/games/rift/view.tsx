@@ -1,3 +1,4 @@
+import { usePressOnFlip } from "../usePressOnFlip";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh, type Mesh } from "three";
@@ -43,11 +44,7 @@ export function RiftToy({ toy }: { toy: Toy }) {
   const center: [number, number] = [RIFT_CENTER[0], RIFT_CENTER[2]];
 
   const flips = useGame((s) => s.toys[toy.id]);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) first.current = false;
-    else pressed.current = true;
-  }, [flips]);
+  usePressOnFlip(flips, pressed);
   useEffect(() => () => useGame.getState().setRift(null), []);
 
   useFrame((_, delta) => {

@@ -1,3 +1,4 @@
+import { usePressOnFlip } from "../usePressOnFlip";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, type Group, type Mesh } from "three";
@@ -54,11 +55,7 @@ export function ShredderToy({ toy }: { toy: Toy }) {
 
   // E at its front: the InputRouter flips this toy's switch; any flip is a press.
   const flips = useGame((s) => s.toys[toy.id]);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) first.current = false;
-    else pressed.current = true;
-  }, [flips]);
+  usePressOnFlip(flips, pressed);
   useEffect(() => () => {
     useGame.getState().setShredder(null);
     delete bodies.toyStates[toy.id];
