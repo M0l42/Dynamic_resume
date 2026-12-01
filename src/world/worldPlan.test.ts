@@ -28,13 +28,17 @@ function checkNoOverlaps(p: WorldPlan) {
   }
 }
 
+/** The exhibit a project appears as: its theme's building when it is grouped in one, else its own. */
+const exhibitOf = (p: { id: string; theme?: string }) => p.theme ?? p.id;
+
 describe("worldPlan: ring valley (real resume.json)", () => {
   it("gives every career, study, place, project, hobby, side job and secret exactly one exhibit", () => {
     const expected = [
       ...resume.career,
       ...resume.career.flatMap((c) => c.places ?? []),
       ...resume.studies,
-      ...resume.projects,
+      ...resume.projects.filter((p) => !p.theme),
+      ...(resume.themes ?? []),
       ...resume.hobbies,
       ...(resume.sideJobs ?? []),
       ...(resume.secrets ?? []),
@@ -334,18 +338,18 @@ describe("worldPlan: ring valley (real resume.json)", () => {
       const study = resume.studies.find((st) => st.id === pr.course)!;
       const town = plan.towns.find((t) => t.id === study.townId)!;
       const ids = town.buildings.map((b) => b.exhibitId);
-      expect(ids, pr.id).toContain(pr.id);
+      expect(ids, pr.id).toContain(exhibitOf(pr));
       // After its course (the course's building comes first on the road).
-      expect(ids.indexOf(pr.id)).toBeGreaterThan(ids.indexOf(study.id));
-      expect(workshopIds.has(pr.id)).toBe(false);
+      expect(ids.indexOf(exhibitOf(pr))).toBeGreaterThan(ids.indexOf(study.id));
+      expect(workshopIds.has(exhibitOf(pr))).toBe(false);
     }
-    // Every project appears exactly once in the world.
+    // Every project (or its theme) appears exactly once in the world: a theme is one building for all its projects.
     const all = [...plan.workshop, ...plan.towns.flatMap((t) => t.buildings)].map((b) => b.exhibitId);
-    for (const pr of resume.projects) expect(all.filter((id) => id === pr.id)).toHaveLength(1);
+    for (const pr of resume.projects) expect(all.filter((id) => id === exhibitOf(pr))).toHaveLength(1);
   });
 
   it("tucks back-row buildings behind the road, each reached by a clear footpath from the road", () => {
-    const backRow = [...resume.projects.filter((p) => p.course || p.offRoad)];
+    const backRow = [...new Set(resume.projects.filter((p) => p.course || p.offRoad).map(exhibitOf))];
     expect(backRow.length).toBeGreaterThan(0);
     expect(plan.footpaths).toHaveLength(backRow.length);
     const roadEdge = plan.ring.radius + plan.ring.width / 2;
@@ -459,7 +463,7 @@ describe("worldPlan: ring valley (real resume.json)", () => {
     checkNoOverlaps(p);
     // Course projects are never dropped: they're the only place those projects appear.
     const shown = new Set(p.exhibits.map((e) => e.id));
-    for (const pr of resume.projects) expect(shown.has(pr.id), pr.id).toBe(true);
+    for (const pr of resume.projects) expect(shown.has(exhibitOf(pr)), pr.id).toBe(true);
     const careerThetas = p.towns.flatMap((t) => t.buildings.map((b) => thetaOf(p, b.box.center)));
     expect(Math.max(...careerThetas)).toBeLessThan(Math.PI * 1.25);
   });

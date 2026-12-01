@@ -54,6 +54,19 @@ describe("validateContent", () => {
     expect(paths).toContain(`projects[${j}].repo`);
   });
 
+  it("flags a project in an unknown theme or another course's theme, and a theme with no project", () => {
+    const bad = clone();
+    const i = bad.projects.findIndex((p: { theme?: string }) => p.theme);
+    bad.projects[i].theme = "cooking";
+    const j = bad.projects.findIndex((p: { course?: string }) => p.course === "application-developer");
+    bad.projects[j].theme = "devops-ci-cd";
+    bad.themes.push({ id: "empty-theme", course: "software-architect", title: { en: "Empty", fr: "Vide" }, style: "lab" });
+    const paths = validateContent(bad).issues.map((x) => x.path);
+    expect(paths).toContain(`projects[${i}].theme`);
+    expect(paths).toContain(`projects[${j}].theme`);
+    expect(paths).toContain(`themes[${bad.themes.length - 1}]`);
+  });
+
   it("flags end before start", () => {
     const bad = clone();
     bad.studies[0].end = "2010-01";

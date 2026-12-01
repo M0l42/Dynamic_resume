@@ -437,9 +437,15 @@ export function worldPlan(resume: Resume): WorldPlan {
   }
   for (const st of resume.studies) {
     // Course projects stand next to their course, in its town (not in the workshop).
-    const places = resume.projects
-      .filter((p) => p.course === st.id)
-      .map((p) => ({ id: p.id, kind: "project" as const, style: p.style ?? "lab", title: p.title, subtitle: localize(st.school, st.degree) }));
+    // Projects grouped in a theme share one building (the theme's, where its first project
+    // would stand); the others keep a building each.
+    const places: PlaceEntry[] = [];
+    for (const p of resume.projects.filter((p) => p.course === st.id)) {
+      const theme = p.theme ? resume.themes?.find((th) => th.id === p.theme) : undefined;
+      if (theme && places.some((pl) => pl.id === theme.id)) continue;
+      const { id, style, title } = theme ?? { id: p.id, style: p.style ?? "lab", title: p.title };
+      places.push({ id, kind: "project", style, title, subtitle: localize(st.school, st.degree) });
+    }
     add(st.townId, { id: st.id, kind: "study", start: st.start, end: st.end, title: st.school, role: st.degree, places });
   }
 

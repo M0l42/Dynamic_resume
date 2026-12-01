@@ -438,7 +438,8 @@
       ],
       "private": true,
       "screenshot": "media/leasemate.webp",
-      "style": "office"
+      "style": "office",
+      "live": "https://leasemate.website/"
     },
     {
       "id": "caza-de-pinoy",
@@ -476,8 +477,8 @@
         "S3"
       ],
       "repo": "https://github.com/M0l42/OC-P4-Datashare",
-      "style": "office",
-      "course": "software-architect"
+      "course": "software-architect",
+      "theme": "full-stack-build"
     },
     {
       "id": "grandpy-bot",
@@ -497,7 +498,7 @@
       ],
       "repo": "https://github.com/M0l42/OC_P7_GrandpyBot",
       "course": "application-developer",
-      "style": "cafe"
+      "theme": "app-dev-projects"
     },
     {
       "id": "pur-beurre",
@@ -516,7 +517,7 @@
       ],
       "repo": "https://github.com/M0l42/P08_PureBeurre",
       "course": "application-developer",
-      "style": "shop"
+      "theme": "app-dev-projects"
     },
     {
       "id": "memory-app",
@@ -534,7 +535,7 @@
       ],
       "repo": "https://github.com/M0l42/OC_P13_Memory_App",
       "course": "application-developer",
-      "style": "lab"
+      "theme": "app-dev-projects"
     },
     {
       "id": "student-app",
@@ -553,7 +554,7 @@
       ],
       "repo": "https://github.com/M0l42/Back-end---Testez-et-am-liorez-une-application-existante",
       "course": "software-architect",
-      "style": "office"
+      "theme": "testing-quality"
     },
     {
       "id": "renote",
@@ -572,7 +573,7 @@
       ],
       "repo": "https://github.com/M0l42/Transformez-l-architecture-d-une-application-existante",
       "course": "software-architect",
-      "style": "lab"
+      "theme": "architecture-design"
     },
     {
       "id": "livrai-spec",
@@ -590,6 +591,120 @@
       ],
       "repo": "https://github.com/M0l42/Realisez-un-cahier-des-charges-fonctionnel-et-technique-pour-une-application",
       "course": "software-architect",
+      "theme": "architecture-design"
+    },
+    {
+      "id": "ci-cd-pipeline",
+      "title": {
+        "en": "One CI/CD pipeline for two apps",
+        "fr": "Un pipeline CI/CD pour deux applications"
+      },
+      "fact": {
+        "en": "One GitHub Actions workflow, shared unchanged by a Spring Boot API and an Angular app: it detects the project type, runs the tests, builds and smoke-tests a Docker image, pushes it to GHCR and cuts versioned releases with semantic-release. Backup and restore scripts and Kubernetes manifests come with it.",
+        "fr": "Un seul workflow GitHub Actions, partagé tel quel par une API Spring Boot et une application Angular : il détecte le type de projet, lance les tests, construit et teste une image Docker, la publie sur GHCR et crée des versions avec semantic-release. Avec des scripts de sauvegarde et de restauration et des manifestes Kubernetes."
+      },
+      "stack": [
+        "GitHub Actions",
+        "Docker",
+        "Spring Boot",
+        "Angular",
+        "semantic-release",
+        "Kubernetes"
+      ],
+      "repo": "https://github.com/M0l42/G-rez-l-int-gration-et-la-livraison-continue-Application-Java",
+      "course": "software-architect",
+      "theme": "devops-ci-cd"
+    },
+    {
+      "id": "your-car-your-way",
+      "title": {
+        "en": "Your Car Your Way: a car-rental architecture",
+        "fr": "Your Car Your Way : architecture d'une plateforme de location"
+      },
+      "fact": {
+        "en": "The architecture of a car-rental platform (spec, architecture proposal, UML), and a proof of concept of its support chat: two instances behind a load balancer. Kill one in the middle of a conversation and no message is lost, duplicated or reordered, checked by a chaos test with more than 2,000 messages.",
+        "fr": "L'architecture d'une plateforme de location de voitures (cahier des charges, proposition d'architecture, UML) et une preuve de concept de son chat de support : deux instances derrière un répartiteur de charge. Coupez-en une en pleine conversation : aucun message n'est perdu, dupliqué ou désordonné, vérifié par un test de chaos de plus de 2 000 messages."
+      },
+      "stack": [
+        "Java",
+        "Spring Boot",
+        "WebSocket",
+        "PostgreSQL",
+        "Angular",
+        "Docker"
+      ],
+      "repo": "https://github.com/M0l42/OC-P7-Your_car_your_way",
+      "course": "software-architect",
+      "theme": "architecture-design"
+    },
+    {
+      "id": "microcrm",
+      "title": {
+        "en": "MicroCRM: continuous delivery",
+        "fr": "MicroCRM : intégration et déploiement continus"
+      },
+      "fact": {
+        "en": "The full CI/CD chain of a small CRM app (Spring Boot and Angular): tests and coverage, a SonarQube Cloud quality gate, Docker images scanned with Trivy and published to GHCR, versioned releases, ELK monitoring and DORA metrics.",
+        "fr": "Toute la chaîne CI/CD d'une petite application CRM (Spring Boot et Angular) : tests et couverture, quality gate SonarQube Cloud, images Docker analysées par Trivy et publiées sur GHCR, releases versionnées, monitoring ELK et métriques DORA."
+      },
+      "stack": [
+        "GitHub Actions",
+        "SonarQube",
+        "Trivy",
+        "Docker",
+        "ELK",
+        "Spring Boot",
+        "Angular"
+      ],
+      "repo": "https://github.com/M0l42/P7-FSJA",
+      "course": "software-architect",
+      "theme": "devops-ci-cd"
+    }
+  ],
+  "themes": [
+    {
+      "id": "app-dev-projects",
+      "course": "application-developer",
+      "title": {
+        "en": "Application Developer projects",
+        "fr": "Projets Développeur d'application"
+      },
+      "style": "lab"
+    },
+    {
+      "id": "architecture-design",
+      "course": "software-architect",
+      "title": {
+        "en": "Architecture & design",
+        "fr": "Architecture et conception"
+      },
+      "style": "office"
+    },
+    {
+      "id": "devops-ci-cd",
+      "course": "software-architect",
+      "title": {
+        "en": "DevOps & CI/CD",
+        "fr": "DevOps et CI/CD"
+      },
+      "style": "garage"
+    },
+    {
+      "id": "full-stack-build",
+      "course": "software-architect",
+      "title": {
+        "en": "Full-stack build",
+        "fr": "Développement full stack"
+      },
+      "style": "lab"
+    },
+    {
+      "id": "testing-quality",
+      "course": "software-architect",
+      "title": {
+        "en": "Testing & quality",
+        "fr": "Tests et qualité"
+      },
       "style": "office"
     }
   ],

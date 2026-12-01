@@ -208,3 +208,14 @@ test("a project panel shows its repo's GitHub stats from the build's fetch (4A)"
   await page.keyboard.press("KeyE");
   await expect(page.getByRole("dialog").locator(".panel-stats")).toContainText(/★ \d+ · .*JavaScript \d+%.* · last push \w+ \d{4}/);
 });
+
+test("a theme building lists its course projects, each with its own links", async ({ page }) => {
+  await openWorld(page);
+  await goToExhibit(page, "devops-ci-cd");
+  await page.keyboard.press("KeyE");
+  await expect.poll(() => mode(page)).toBe("exhibit");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".panel-heading")).toHaveText("DevOps & CI/CD");
+  await expect(dialog.locator(".panel-section-heading")).toHaveText([/CI\/CD pipeline/, /MicroCRM/]);
+  await expect(dialog.locator(".panel-section-links a")).toHaveCount(2);
+});

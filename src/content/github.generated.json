@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-10-07T08:09:33.307Z",
+  "fetchedAt": "2026-12-01T12:43:03.463Z",
   "repos": {
     "M0l42/snake": {
       "stars": 0,
@@ -176,6 +176,60 @@
         {
           "name": "CSS",
           "share": 0.01
+        }
+      ]
+    },
+    "M0l42/G-rez-l-int-gration-et-la-livraison-continue-Application-Java": {
+      "stars": 0,
+      "pushedAt": "2026-11-14T01:16:24Z",
+      "languages": [
+        {
+          "name": "Java",
+          "share": 0.44
+        },
+        {
+          "name": "Shell",
+          "share": 0.29
+        },
+        {
+          "name": "HTML",
+          "share": 0.13
+        }
+      ]
+    },
+    "M0l42/OC-P7-Your_car_your_way": {
+      "stars": 0,
+      "pushedAt": "2026-11-02T22:23:20Z",
+      "languages": [
+        {
+          "name": "Java",
+          "share": 0.5
+        },
+        {
+          "name": "TypeScript",
+          "share": 0.46
+        },
+        {
+          "name": "Makefile",
+          "share": 0.01
+        }
+      ]
+    },
+    "M0l42/P7-FSJA": {
+      "stars": 0,
+      "pushedAt": "2026-11-30T13:27:37Z",
+      "languages": [
+        {
+          "name": "TypeScript",
+          "share": 0.25
+        },
+        {
+          "name": "Java",
+          "share": 0.22
+        },
+        {
+          "name": "HTML",
+          "share": 0.2
         }
       ]
     }

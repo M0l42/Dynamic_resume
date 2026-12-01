@@ -77,8 +77,16 @@ const Project = z.object({
   offRoad: z.boolean().optional(),
   /** A course project: its building stands in that study's town (in its back row) instead of the workshop. */
   course: id.optional(),
+  /** A course project grouped with others: they share one building (the theme's), and its panel lists them all. */
+  theme: id.optional(),
   style: BuildingStyle.optional(),
 });
+
+/**
+ * A theme groups a course's projects into one building (Architecture & design, DevOps...),
+ * so a long course doesn't line the road with a building per project.
+ */
+const Theme = z.object({ id, course: id, title: Localized, style: BuildingStyle });
 
 /**
  * Easter egg: hidden off-road in the world, never listed on /resume. `near` is the town
@@ -115,6 +123,7 @@ export const Resume = z.object({
   career: z.array(CareerEntry),
   studies: z.array(StudyEntry),
   projects: z.array(Project),
+  themes: z.array(Theme).optional(),
   hobbies: z.array(Hobby),
   secrets: z.array(Secret).optional(),
   sideJobs: z.array(SideJob).optional(),
@@ -150,9 +159,19 @@ export function crossCheck(resume: Resume, exhibitIds: readonly string[] = []): 
   }
   resume.career.forEach((c, i) => c.places?.forEach((p, j) => register(p.id, `career[${i}].places[${j}].id`)));
   const studyIds = new Set(resume.studies.map((st) => st.id));
+  resume.themes?.forEach((th, i) => {
+    register(th.id, `themes[${i}].id`);
+    if (!studyIds.has(th.course)) issues.push({ path: `themes[${i}].course`, message: `unknown study "${th.course}"` });
+    if (!resume.projects.some((p) => p.theme === th.id)) issues.push({ path: `themes[${i}]`, message: `theme "${th.id}" has no project` });
+  });
   resume.projects.forEach((p, i) => {
     register(p.id, `projects[${i}].id`);
     if (p.course && !studyIds.has(p.course)) issues.push({ path: `projects[${i}].course`, message: `unknown study "${p.course}"` });
+    if (p.theme) {
+      const theme = resume.themes?.find((th) => th.id === p.theme);
+      if (!theme) issues.push({ path: `projects[${i}].theme`, message: `unknown theme "${p.theme}"` });
+      else if (theme.course !== p.course) issues.push({ path: `projects[${i}].theme`, message: `theme "${p.theme}" belongs to "${theme.course}", not "${p.course ?? "(no course)"}"` });
+    }
     if (p.private && p.repo) issues.push({ path: `projects[${i}].repo`, message: "a private project can't link its repo" });
   });
   resume.hobbies.forEach((h, i) => register(h.id, `hobbies[${i}].id`));

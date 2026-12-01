@@ -26,8 +26,13 @@ type Content = {
   stats?: string;
   /** The project's footage (best format first), played muted in the panel. */
   video?: string[];
+  /** A theme's projects, one short section each (a theme building holds several course projects). */
+  sections?: Section[];
   accent: "career" | "workshop" | "hobby" | "secret";
 };
+
+/** One project inside a theme's panel. */
+type Section = { heading: string; fact: string; stack: string[]; stats?: string; links: { label: string; href: string }[] };
 
 /** "★ 3 · Python 70% · JavaScript 20% · last push Mar 2024", from src/content/github.generated.json. */
 function repoStats(repo: string | undefined, lang: "en" | "fr"): string | null {
@@ -97,6 +102,27 @@ function contentFor(id: string, lang: "en" | "fr"): Content | null {
       stack: [],
       links: [],
       accent: "career",
+    };
+  }
+  const theme = resume.themes?.find((th) => th.id === id);
+  if (theme) {
+    const course = resume.studies.find((st) => st.id === theme.course);
+    const projects = resume.projects.filter((p) => p.theme === theme.id && !isDraft(l(p.fact)));
+    return {
+      heading: l(theme.title),
+      meta: course ? `${t.courseProjects} · ${l(course.degree)} · ${course.school}` : undefined,
+      fact: course ? l(course.fact) : "",
+      bullets: [],
+      stack: [],
+      links: [],
+      sections: projects.map((p) => ({
+        heading: l(p.title),
+        fact: l(p.fact),
+        stack: p.stack.filter((item) => !isDraft(item)),
+        ...(repoStats(p.repo, lang) ? { stats: repoStats(p.repo, lang)! } : {}),
+        links: [...(p.repo ? [{ label: t.code, href: p.repo }] : []), ...(p.live ? [{ label: t.live, href: p.live }] : [])],
+      })),
+      accent: "workshop",
     };
   }
   const project = resume.projects.find((p) => p.id === id);
@@ -205,6 +231,23 @@ export default function ContentPanel({ id, onExit }: ExhibitComponentProps) {
           ))}
         </ul>
       )}
+      {content.sections?.map((sec) => (
+        <section key={sec.heading} className="panel-section">
+          <h3 className="panel-section-heading">{sec.heading}</h3>
+          <p className="panel-section-fact">{sec.fact}</p>
+          {sec.stack.length > 0 && <p className="panel-stack">{sec.stack.join(" · ")}</p>}
+          {sec.stats && <p className="panel-stats">{sec.stats}</p>}
+          {sec.links.length > 0 && (
+            <p className="panel-section-links">
+              {sec.links.map((link) => (
+                <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">
+                  {link.label} ↗
+                </a>
+              ))}
+            </p>
+          )}
+        </section>
+      ))}
       {content.stack.length > 0 && <p className="panel-stack">{content.stack.join(" · ")}</p>}
       {content.stats && <p className="panel-stats">{content.stats}</p>}
       <div className="panel-actions">

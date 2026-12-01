@@ -98,6 +98,12 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
 .panel-shot { display: block; margin: 0 0 var(--space-4); border-radius: var(--radius); overflow: hidden; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
 .panel-shot img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
 .panel-stack { font: 0.875rem var(--font-mono); color: var(--text-2); margin: 0 0 var(--space-6); }
+.panel-section { border-top: 1px solid color-mix(in srgb, var(--text) 18%, transparent); padding-top: var(--space-4); margin: 0 0 var(--space-4); }
+.panel-section .panel-stack, .panel-section .panel-stats { margin: 0 0 var(--space-2); }
+.panel-section-heading { font: 700 1.125rem/1.3 var(--font-display); margin: 0 0 var(--space-2); }
+.panel-section-fact { margin: 0 0 var(--space-2); }
+.panel-section-links { display: flex; gap: var(--space-4); margin: 0; }
+.panel-section-links a { color: var(--accent); font-weight: 600; }
 .panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .panel-actions a, .panel-actions button { font: 500 1rem var(--font-ui); color: var(--slate); background: var(--text); border: 0;
   border-radius: var(--radius); padding: var(--space-2) var(--space-4); min-height: 44px; display: inline-flex; align-items: center;
