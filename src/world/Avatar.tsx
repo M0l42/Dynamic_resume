@@ -138,7 +138,11 @@ function gauntletMaterials(root: Group): MeshStandardMaterial[] {
  */
 export function Avatar({ standalone = false }: { standalone?: boolean }) {
   const gltf = useGLTF(MODEL, false, true);
-  const clips = [...useGLTF(ANIMS[0]!, false, true).animations, ...useGLTF(ANIMS[1]!, false, true).animations];
+  const anims1 = useGLTF(ANIMS[0]!, false, true);
+  const anims2 = useGLTF(ANIMS[1]!, false, true);
+  // Memoized: useAnimations treats a new clips array as new clips and stops and uncaches every
+  // action, so any re-render (opening a panel, a look change) left the avatar in its T-pose.
+  const clips = useMemo(() => [...anims1.animations, ...anims2.animations], [anims1, anims2]);
   const model = useMemo(() => {
     const copy = cloneSkinned(gltf.scene) as Group;
     copy.traverse((o) => {
