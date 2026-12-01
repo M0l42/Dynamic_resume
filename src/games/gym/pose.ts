@@ -61,6 +61,8 @@ export function stationPose(kind: Kind, frame: StationFrame): (p: number, speed:
       // The model's up runs along -z here: the origin (its feet) is a body length from the head end.
       f.at(pose.origin, 0, BENCH.top + 0.11 * CLIMB_SCALE, 0.8 + 0.585);
       delete pose.pelvis;
+      // Lying, the shoulders sit a little off the bar's line: arms a touch longer so both hands wrap it.
+      pose.armLength = 1.15;
       const bar = BENCH.lockedBar - p * BENCH.barDrop;
       f.at(hands.left, 0.3, bar, BENCH.barZ);
       f.at(hands.right, -0.3, bar, BENCH.barZ);
