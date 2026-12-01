@@ -26,7 +26,22 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 - Public repo: check and redact every image before it goes in.
 - Not every easter egg or game needs an explanation sign.
 
-## Where it stands (2026-10-07: avatar, gym poses, parkour and climbing poses done; backlog in TODOS.md "Avatar and animation backlog")
+## Where it stands (2026-12-01)
+
+- Content: Software Architect P6 (CI/CD pipeline shared by a Java and an Angular app), P7 (Your Car Your Way: architecture
+  and the chat PoC) and P8 (MicroCRM CI/CD) added; LeaseMate links its live site (https://leasemate.website/). Nathan is on P9.
+- Course projects are grouped by theme (`themes` in resume.json, `theme` on a project): one campus back-row building per
+  theme, whose panel lists every project in it (`ContentPanel` sections). Themes: Architecture & design, DevOps & CI/CD,
+  Full-stack build, Testing & quality (Software Architect), and one building for the Application Developer projects.
+  Why: a building per project ran the career road out of length (each back-row building costs 9 m), which dropped
+  Cenareo City's places. New course projects join a theme (P9–P12: probably team management, a new theme).
+  /resume still lists every project under its course.
+- Fixed: games started on their own in dev (StrictMode); every game view uses `games/usePressOnFlip.ts`.
+- Fixed: the avatar T-posed while a panel was open (unmemoized clips array in `Avatar.tsx`).
+- GPU e2e: 62 passed, 1 flaky (the mountain climb-pose test failed once under parallel load: 1 in 55 runs).
+- Next: play through (corners, gym poses not yet seen in the game), then the avatar backlog or M6 lighting/music.
+
+## Earlier: where it stood (2026-10-07: avatar, gym poses, parkour and climbing poses done; backlog in TODOS.md "Avatar and animation backlog")
 
 ## Earlier: where it stood (2026-10-06)
 
@@ -44,9 +59,8 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
     `RestaurantBuilding.tsx`). E at a till opens `ui/OrderPanel.tsx`; ordering a Big Mac or Whopper meal
     is the vote (`games/restaurant/logic.ts`), and a tray appears on the counter. Seen in the game once
     (screenshots), e2e in `toys.spec.ts` passes on GPU.
-  - Marathon: no auto-start at spawn (the "E pressed" effect misfired under StrictMode; the same
-    `first.current` pattern remains in the parkour, gym, vote, rift and shredder views, so they probably
-    auto-start in dev too). Run speed is a Shift-tap rhythm (`Walker.tsx`, `SPRINT_SPEED` 11); flags
+  - Marathon: no auto-start at spawn (the "E pressed" effect misfired under StrictMode; fixed for every
+    game view on 2026-12-01 with `games/usePressOnFlip.ts`). Run speed is a Shift-tap rhythm (`Walker.tsx`, `SPRINT_SPEED` 11); flags
     only show during a race. Marathon e2e not re-run.
   - Avatar (done 2026-10-06): our own faceted low-poly character, generated in code by `npm run avatar`
     (`scripts/build-avatar.ts`) on the Quaternius Universal Animation Library skeleton (CC0, `art/quaternius`),
