@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { INTRO, JAB, HOLD, SMASH, STOCKS, knockback, start, step, type Env, type Fight, type Input } from "./logic";
+import { INTRO, STOCKS, smashLaunch, start, step, type Env, type Fight, type Input } from "./logic";
+import { DODGE, HOLD } from "../fight/fighter";
+import { FISTS } from "../fight/kits";
+
+const JAB = FISTS.moves.jab!;
+const SMASH = FISTS.moves.haymaker!;
+const CHARGE = SMASH.charge!.max;
 
 const DT = 1 / 60;
 // A test stage: 16 m wide (x), from the mountain wall (z = -5) to the edge (z = +5).
@@ -75,19 +81,19 @@ describe("the Smash fight", () => {
     const jab = fighting();
     const jabSpeed = launchSpeed(jab, 0);
     const smash = fighting();
-    const smashSpeed = launchSpeed(smash, HOLD + SMASH.charge);
-    expect(smash.foe.pct).toBeGreaterThanOrEqual(SMASH.maxDamage - 1e-9);
+    const smashSpeed = launchSpeed(smash, HOLD + CHARGE);
+    expect(smash.foe.pct).toBeCloseTo(SMASH.damage * SMASH.charge!.scale);
     expect(smashSpeed).toBeGreaterThan(jabSpeed * 2);
   });
 
   it("launches farther the higher the damage (Smash's rule)", () => {
-    expect(knockback(SMASH.base, SMASH.growth, 120)).toBeGreaterThan(knockback(SMASH.base, SMASH.growth, 20) * 2);
+    expect(smashLaunch(SMASH.knockback, 120)).toBeGreaterThan(smashLaunch(SMASH.knockback, 20) * 2);
   });
 
   it("knocks her off the edge at high damage: she loses a stock and comes back fresh", () => {
     const f = fighting([0, 0, 1.2]);
     f.foe.pct = 110;
-    const events = swing(f, HOLD + SMASH.charge);
+    const events = swing(f, HOLD + CHARGE);
     for (let t = 0; t < 4 && !events.includes("foe-ko"); t += DT) events.push(...step(f, DT, idle, env));
     expect(events).toContain("foe-ko");
     expect(f.foe.stocks).toBe(STOCKS - 1);
@@ -111,7 +117,7 @@ describe("the Smash fight", () => {
     for (let k = 0; k < STOCKS; k++) {
       f.foe.p = [0, 0, 1.2];
       Object.assign(f.foe, { state: "idle", t: 0, pct: 150, invulnerable: 0 });
-      events.push(...swing(f, HOLD + SMASH.charge));
+      events.push(...swing(f, HOLD + CHARGE));
       for (let t = 0; t < 4 && f.foe.state !== "ko" && f.phase === "fight"; t += DT) events.push(...step(f, DT, idle, env));
       for (let t = 0; t < 2 && f.phase === "fight"; t += DT) step(f, DT, idle, env);
     }
@@ -136,6 +142,29 @@ describe("the Smash fight", () => {
     expect(windupSeen).toBe(true);
     expect(g.you.pct).toBe(9);
     expect(g.launch).not.toBeNull();
+  });
+
+  it("a roll passes through her roller dash; a shield takes it without %, and bounces her off", () => {
+    const dashAt = (input: Partial<Input>) => {
+      const g = fighting([0, 0, 2]);
+      g.foe.dashIn = 0;
+      let rolled = false;
+      for (let t = 0; t < 1.2; t += DT) {
+        // Roll just as the windup ends (the dash is quick).
+        const roll = !rolled && g.foe.state === "windup" && g.foe.t > 0.4 && Boolean(input.dodge);
+        if (roll) rolled = true;
+        step(g, DT, { ...idle, ...input, dodge: roll }, env);
+      }
+      return g;
+    };
+    const rolled = dashAt({ dodge: true, dir: [1, 0] });
+    expect(rolled.you.pct).toBe(0);
+    const shielded = dashAt({ block: true });
+    expect(shielded.you.pct).toBe(0);
+    expect(shielded.me.guard).toBeLessThan(1);
+    const hit = dashAt({});
+    expect(hit.you.pct).toBe(9);
+    expect(DODGE.iframes[1]).toBeGreaterThan(DODGE.iframes[0]);
   });
 
   it("you lose a stock when you fall off, and the fight when you're out", () => {

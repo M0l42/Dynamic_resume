@@ -25,7 +25,8 @@ import { ARENA_LEASH, ARENA_MIDDLE, FIGHT_PAD, groundAt } from "../../world/aren
 import { SHELF_Y } from "../../world/mountain";
 import { NearOnly } from "../../world/NearOnly";
 import type { Toy } from "../../world/worldPlan";
-import { HOLD, SMASH, start, step, type Env, type Fight } from "./logic";
+import { start, step, type Env, type Fight } from "./logic";
+import { clipOf, moveScale, motion } from "../fight/fighter";
 
 const PURPLE = "#8E3FD8"; // her ink, her hair
 const FOE_HOME: [number, number, number] = [ARENA_MIDDLE[0], SHELF_Y, ARENA_MIDDLE[2]];
@@ -73,7 +74,6 @@ const inklingGeometry = (() => {
 })();
 const vertexMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true });
 const inkMaterial = new MeshStandardMaterial({ color: PURPLE, emissive: new Color(PURPLE), emissiveIntensity: 0.35, roughness: 0.35 });
-const swipeMaterial = new MeshStandardMaterial({ color: "#FFFFFF", emissive: new Color("#FFFFFF"), emissiveIntensity: 1, transparent: true, opacity: 0.8, depthWrite: false });
 const chargeMaterial = new MeshStandardMaterial({ color: "#FF9A3A", emissive: new Color("#FF9A3A"), emissiveIntensity: 1.2, transparent: true, opacity: 0.8, depthWrite: false });
 const padMaterial = new MeshStandardMaterial({ color: "#2B303A", flatShading: true });
 
@@ -86,6 +86,7 @@ export function SmashToy({ toy }: { toy: Toy }) {
   const on = useGame((s) => Boolean(s.toys[toy.id]));
   return (
     <NearOnly at={ARENA_MIDDLE} radius={40}>
+      <WantFightClips />
       <mesh material={padMaterial} position={[toy.button[0], toy.button[1] + 0.08, toy.button[2]]} receiveShadow>
         <cylinderGeometry args={[1.1, 1.2, 0.16, 16]} />
       </mesh>
@@ -99,13 +100,22 @@ export function SmashToy({ toy }: { toy: Toy }) {
   );
 }
 
+/** Mounted near the arena: the avatar starts loading its fight clips before the fight. */
+function WantFightClips() {
+  useEffect(() => useGame.getState().wantFightClips(), []);
+  return null;
+}
+
 function LiveFight({ toy }: { toy: Toy }) {
   const [initial] = useState(() => start(FOE_HOME, (Math.floor(performance.now()) % 997) + 1));
   const fight = useRef<Fight>(initial);
   const shown = useRef("");
   const seenTaps = useRef(pressCount(...KEYS.fire));
+  const seenDodges = useRef(pressCount(...KEYS.dodge));
+  const lockTarget = useMemo(() => new Vector3(), []);
+  /** Seconds spent outside the arena's leash: walking away gives up, a roll or a knock past the line doesn't. */
+  const outside = useRef(0);
   const foe = useRef<Mesh>(null);
-  const swipe = useRef<Mesh>(null);
   const charge = useRef<Mesh>(null);
   const ink = useRef<InstancedMesh>(null);
   const splats = useRef<InstancedMesh>(null);
@@ -115,6 +125,7 @@ function LiveFight({ toy }: { toy: Toy }) {
     () => () => {
       useGame.getState().setSmash(null);
       delete bodies.toyStates[toy.id];
+      bodies.fight = null;
     },
     [toy.id],
   );
@@ -129,6 +140,13 @@ function LiveFight({ toy }: { toy: Toy }) {
     const facing: [number, number] = [-Math.sin(yaw), -Math.cos(yaw)];
     const fell = Boolean(p && p.y < SHELF_Y - 4);
     const taps = pressCount(...KEYS.fire);
+    const dodges = pressCount(...KEYS.dodge);
+    // Your keys, as a world direction (for the roll): W/S along the facing, A/D across it.
+    const ax = (isDown(...KEYS.right) ? 1 : 0) - (isDown(...KEYS.left) ? 1 : 0);
+    const az = (isDown(...KEYS.forward) ? 1 : 0) - (isDown(...KEYS.backward) ? 1 : 0);
+    const dir: [number, number] = [facing[0] * az - facing[1] * ax, facing[1] * az + facing[0] * ax];
+    const beyond = Boolean(p) && !fell && Math.hypot(p!.x - ARENA_MIDDLE[0], p!.z - ARENA_MIDDLE[2]) > ARENA_LEASH;
+    outside.current = beyond ? outside.current + delta : 0;
     const events = step(
       f,
       Math.min(delta, 1 / 20),
@@ -137,13 +155,32 @@ function LiveFight({ toy }: { toy: Toy }) {
         facing,
         // Held, or tapped since last frame (a tap can start and end between two frames).
         attack: Boolean(walking) && (isDown(...KEYS.fire) || buttonDown(TOUCH.fire) || taps > seenTaps.current),
+        block: Boolean(walking) && (isDown(...KEYS.block) || buttonDown(TOUCH.block)),
+        dodge: Boolean(walking) && (dodges > seenDodges.current || buttonDown(TOUCH.dodge)),
+        dir,
         fell,
-        away: !walking || (!fell && Math.hypot(p.x - ARENA_MIDDLE[0], p.z - ARENA_MIDDLE[2]) > ARENA_LEASH),
+        away: !walking || outside.current > 1.5,
       },
       ENV,
     );
     seenTaps.current = taps;
-    playEvents(events, { go: "go", jab: "swing", smash: "swing", hit: "hit", hurt: "hurt", "foe-ko": "ko", "you-ko": "ko", won: "win", lost: "lose" });
+    seenDodges.current = dodges;
+    playEvents(events, { go: "go", jab: "swing", smash: "swing", hit: "hit", hurt: "hurt", dodge: "swing", shielded: "hit", "shield-break": "hurt", "foe-ko": "ko", "you-ko": "ko", won: "win", lost: "lose" });
+    // Locked on to her while the fight is on: the walker, the camera and your moves' clips.
+    if (f.phase === "intro" || f.phase === "fight") {
+      const st = f.me.state.kind;
+      lockTarget.set(f.foe.p[0], f.foe.p[1], f.foe.p[2]);
+      bodies.fight = {
+        target: lockTarget,
+        // A flinch or a launch: your body flies as hit (no forced stop).
+        forced: st === "stun" || st === "broken" ? null : motion(f.me),
+        moveScale: f.phase === "intro" ? 1 : moveScale(f.me),
+        clip: (() => {
+          const c = clipOf(f.me);
+          return c ? ("loop" in c ? { clip: c.clip } : { clip: c.clip, progress: c.progress }) : null;
+        })(),
+      };
+    } else bodies.fight = null;
     // Knocked flying: your real body takes the launch.
     if (f.launch && w) w.body.setLinvel({ x: f.launch[0], y: f.launch[1], z: f.launch[2] }, true);
     // Fell off: back on the pad (your stock's gone).
@@ -166,6 +203,9 @@ function LiveFight({ toy }: { toy: Toy }) {
       fx: f.foe.p[0],
       fy: f.foe.p[1],
       fz: f.foe.p[2],
+      /** Your fight state: 0 idle, 1 charge, 2 attack, 3 dodge, 4 block, 5 stun, 6 broken. */
+      me: ["idle", "charge", "attack", "dodge", "block", "stun", "broken"].indexOf(f.me.state.kind),
+      guard: f.me.guard,
     };
     if (f.phase === "won" || f.phase === "lost" || f.phase === "gave-up") {
       // "GAME!" stays up a moment (the HUD), then back to waiting.
@@ -186,19 +226,12 @@ function LiveFight({ toy }: { toy: Toy }) {
       else if (fo.state === "dash") fm.rotation.set(0.4, heading, 0);
       else fm.rotation.set(0, heading, 0);
     }
-    // Your swing: a white arc in front of you; a smash charging glows at your feet.
-    if (swipe.current && p) {
-      const a = f.attack;
-      swipe.current.visible = a !== null && a.t < (a.kind === "smash" ? 0.3 : 0.16);
-      swipe.current.position.set(p.x + facing[0] * 0.9, p.y - 0.1, p.z + facing[1] * 0.9);
-      swipe.current.rotation.set(Math.PI / 2, 0, -yaw);
-      swipe.current.scale.setScalar(a?.kind === "smash" ? 1.6 : 1);
-    }
+    // A smash charging glows at your feet.
     if (charge.current && p) {
-      const holding = f.holding >= HOLD;
-      charge.current.visible = holding;
+      const st = f.me.state;
+      charge.current.visible = st.kind === "charge";
       charge.current.position.set(p.x, p.y - 0.62, p.z);
-      charge.current.scale.setScalar(0.6 + Math.min(1, (f.holding - HOLD) / SMASH.charge) * 0.9);
+      charge.current.scale.setScalar(0.6 + (st.kind === "charge" ? Math.min(1, st.t) : 0) * 0.9);
     }
     // Her ink in the air, and its splats on the shelf.
     const { m, q, v, s, hidden } = scratch;
@@ -224,9 +257,6 @@ function LiveFight({ toy }: { toy: Toy }) {
   return (
     <group name="smash-fight">
       <mesh ref={foe} geometry={inklingGeometry} material={vertexMaterial} scale={1.15} castShadow />
-      <mesh ref={swipe} material={swipeMaterial} visible={false}>
-        <torusGeometry args={[0.7, 0.05, 4, 16, Math.PI * 0.8]} />
-      </mesh>
       <mesh ref={charge} material={chargeMaterial} rotation-x={-Math.PI / 2} visible={false}>
         <ringGeometry args={[0.45, 0.6, 24]} />
       </mesh>

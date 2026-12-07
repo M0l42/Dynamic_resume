@@ -18,6 +18,8 @@ export function TouchControls() {
         <div className="touch-left"><Joystick id={TOUCH.move} /></div>
         <div className="touch-right">
           {fight && !fight.result && <VirtualButton id={TOUCH.fire} label={t.shoot} />}
+          {smash?.phase === "fight" && <VirtualButton id={TOUCH.block} label={t.block} />}
+          {smash?.phase === "fight" && <VirtualButton id={TOUCH.dodge} label={t.dodge} />}
           {smash?.phase === "fight" && <VirtualButton id={TOUCH.fire} label={t.smashHelpTouch.split(" · ")[0]!} />}
           {gauntlet && <VirtualButton id={TOUCH.focus} label={t.focus} />}
           {gauntlet && <VirtualButton id={TOUCH.blink} label={gauntlet.charged ? t.snap : t.blink} />}

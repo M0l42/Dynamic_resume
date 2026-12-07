@@ -237,6 +237,19 @@ test("the Smash fight: 3-2-1 GO, jab and smash Inkling's % up, and falling off c
   expect((await state()).foePct).toBeGreaterThan(0);
   await expect(page.locator(".smash-card", { hasText: "Inkling" }).locator(".smash-pct")).not.toHaveText("0%");
 
+  // Q rolls (state 3), V shields (state 4): the shared fight moves (games/fight).
+  await page.waitForTimeout(800);
+  let rolled = false;
+  for (let i = 0; i < 5 && !rolled; i++) {
+    await page.keyboard.press("KeyQ");
+    rolled = await expect.poll(async () => (await state()).me, { timeout: 600 }).toBe(3).then(() => true, () => false);
+  }
+  expect(rolled).toBe(true);
+  await page.waitForTimeout(700);
+  await page.keyboard.down("KeyV");
+  await expect.poll(async () => (await state()).me).toBe(4);
+  await page.keyboard.up("KeyV");
+
   // Off the cliff edge yourself: a stock gone, back on the pad.
   await page.evaluate(([x, , z]) => window.__game.teleport(x, 2, z + 30), pad);
   await expect.poll(async () => (await state()).youStocks, { timeout: 10_000 }).toBe(2);

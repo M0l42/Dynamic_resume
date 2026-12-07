@@ -27,19 +27,24 @@ export function installKeyboard(): () => void {
   };
   const up = (e: KeyboardEvent) => held.delete(e.code);
   const clear = () => held.clear();
-  // A held left click on the world counts as a key ("Mouse0"): the barrier fight fires with it.
+  // A held click on the world counts as a key: "Mouse0" (left: fire, attack), "Mouse2" (right: block in a fight).
   const press = (e: PointerEvent) => {
-    if (e.button !== 0 || e.pointerType !== "mouse" || !(e.target instanceof HTMLCanvasElement)) return;
-    held.add("Mouse0");
-    pressCounts.set("Mouse0", (pressCounts.get("Mouse0") ?? 0) + 1); // a quick click still counts (the Smash jab)
+    if ((e.button !== 0 && e.button !== 2) || e.pointerType !== "mouse" || !(e.target instanceof HTMLCanvasElement)) return;
+    const code = `Mouse${e.button}`;
+    held.add(code);
+    pressCounts.set(code, (pressCounts.get(code) ?? 0) + 1); // a quick click still counts (the Smash jab)
   };
-  const release = (e: PointerEvent) => e.button === 0 && held.delete("Mouse0");
+  const release = (e: PointerEvent) => held.delete(`Mouse${e.button}`);
+  // Right click on the world is the block, not the browser's menu.
+  const menu = (e: MouseEvent) => e.target instanceof HTMLCanvasElement && e.preventDefault();
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
   window.addEventListener("blur", clear);
   window.addEventListener("pointerdown", press);
   window.addEventListener("pointerup", release);
+  window.addEventListener("contextmenu", menu);
   return () => {
+    window.removeEventListener("contextmenu", menu);
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", clear);
@@ -69,13 +74,16 @@ export const KEYS = {
   back: ["Escape", "Backspace"],
   reset: ["KeyR"],
   fire: ["KeyF", "Mouse0"],
+  // Fights (Docs/designs/fight-system.md). KeyQ is where Q is on QWERTY: the A key on AZERTY.
+  dodge: ["KeyQ"],
+  block: ["KeyV", "Mouse2"],
   // The gauntlet (a secret): hold to concentrate, tap to blink (or snap, once charged).
   // Same place on AZERTY and QWERTY.
   focus: ["KeyC"],
   blink: ["KeyB"],
 } as const;
 
-export const TOUCH = { move: "move", steer: "steer", action: "action", back: "back", gas: "gas", brake: "brake", fire: "fire", focus: "focus", blink: "blink" } as const;
+export const TOUCH = { move: "move", steer: "steer", action: "action", back: "back", gas: "gas", brake: "brake", fire: "fire", focus: "focus", blink: "blink", dodge: "dodge", block: "block" } as const;
 
 export function joystick(id: string): { x: number; y: number } {
   const j = useJoystickStore.getState().joysticks[id];
@@ -89,3 +97,22 @@ export const isTouchDevice = () => typeof matchMedia !== "undefined" && matchMed
 
 export const prefersReducedMotion = () =>
   typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * How a key (matched by position) is printed on the visitor's keyboard: "KeyQ" is Q on
+ * QWERTY but A on AZERTY. Read from the browser's layout map where it has one (Chromium);
+ * otherwise French visitors are assumed to be on AZERTY.
+ */
+let layout: Map<string, string> | null = null;
+const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }) : null;
+nav?.keyboard
+  ?.getLayoutMap?.()
+  .then((m) => (layout = m))
+  .catch(() => {});
+const AZERTY: Record<string, string> = { KeyQ: "A", KeyA: "Q", KeyW: "Z", KeyZ: "W" };
+export function keyLabel(code: string, lang: "en" | "fr"): string {
+  const printed = layout?.get(code);
+  if (printed) return printed.toUpperCase();
+  if (lang === "fr" && AZERTY[code]) return AZERTY[code]!;
+  return code.replace(/^Key|^Digit/, "");
+}

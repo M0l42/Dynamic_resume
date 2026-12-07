@@ -1,4 +1,4 @@
-import { isTouchDevice } from "../core/input";
+import { isTouchDevice, keyLabel } from "../core/input";
 import { useGame } from "../core/store";
 import { STRINGS } from "./strings";
 import { useCountdownBeep } from "./useCountdownBeep";
@@ -9,7 +9,8 @@ import { useCountdownBeep } from "./useCountdownBeep";
  */
 export function SmashHud() {
   const h = useGame((s) => s.smash);
-  const t = STRINGS[useGame((s) => s.lang)];
+  const lang = useGame((s) => s.lang);
+  const t = STRINGS[lang];
   useCountdownBeep(h?.phase === "intro" ? h.countdown : 0);
   if (!h || h.phase === "gave-up") return null;
   const card = (name: string, pct: number, stocks: number, color: string) => (
@@ -31,7 +32,7 @@ export function SmashHud() {
       <div className="smash-hud" aria-live="off">
         {card(t.you, h.you.pct, h.you.stocks, "#C8743A")}
         {card("Inkling", h.foe.pct, h.foe.stocks, "#8E3FD8")}
-        {h.phase === "fight" && <p className="fight-hint">{isTouchDevice() ? t.smashHelpTouch : t.smashHelp}</p>}
+        {h.phase === "fight" && <p className="fight-hint">{isTouchDevice() ? t.smashHelpTouch : t.smashHelp.replace("{dodge}", keyLabel("KeyQ", lang))}</p>}
       </div>
       {h.phase === "intro" && (
         <div className="fight-banner smash-banner" role="status">

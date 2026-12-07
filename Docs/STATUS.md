@@ -26,7 +26,30 @@ the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: 
 - Public repo: check and redact every image before it goes in.
 - Not every easter egg or game needs an explanation sign.
 
-## Where it stands (2026-12-01)
+## Where it stands (2026-12-07): fight system, step 1 of 5
+
+Design: `Docs/designs/fight-system.md` (decided with Nathan: lock-on controls; Smash rules only in the
+Smash fight, an HP bar everywhere else; the rift is dodge-then-Ekko; unlocked weapons hit toys and targets).
+- Done (step 1): the shared fight core `games/fight/fighter.ts` (pure, tested: light combo on taps,
+  charged heavy on hold, dodge roll with i-frames and input buffering, block with a guard that breaks,
+  hitstun with hit clips) and `games/fight/kits.ts` (FISTS: jab, cross, hook, haymaker).
+- Fight clips (punches, sword, block, hits, roll...) in `public/models/avatar-fight-1/2.glb`, built by
+  `npm run avatar` at meshopt "high" (quantized: ~325 KB gzipped each), loaded the first time a fight is
+  near (`store.wantFightClips`). The avatar scrubs a fight state's clip in step with the rules (`bodies.fight.clip`).
+- Lock-on: `bodies.fight` (target, forced motion, move speed, clip). The walker faces the target, W/S
+  toward/away, A/D strafe; the camera frames both. Keys: Q roll (KeyQ: the A key on AZERTY; hints use
+  `keyLabel`), V or right click shield, F/click attack. Touch: Roll and Shield buttons.
+- The Smash fight's player side runs on the core: her roller dash and ink go through your roll (pass
+  through) and shield (guard cost, no %; a shielded dash bounces her off). Walking out of the arena
+  gives up only after 1.5 s outside (a roll or a knockback past the line doesn't).
+- E2E on 2026-12-07 is unreliable: `nvidia-smi` says "Driver/library version mismatch" (driver updated, no
+  reboot), the suite takes ~15 min instead of ~3 and 6-7 tests fail. The same tests fail on the commit before
+  this work (Game of Life prompt, car rollover: 5 of 6 runs), so it's the machine. Reboot, then re-run it all.
+  The Smash e2e (roll and shield included) and the exhibits e2e passed.
+- Next: step 2, Inkling as an animated character on the avatar skeleton with her brush, her AI on the core.
+- Idea: the walk/climb clips (`avatar-anims-*.glb`, ~3 MB gzipped) would shrink the same way at "high".
+
+## Earlier: where it stood (2026-12-01)
 
 - Content: Software Architect P6 (CI/CD pipeline shared by a Java and an Angular app), P7 (Your Car Your Way: architecture
   and the chat PoC) and P8 (MicroCRM CI/CD) added; LeaseMate links its live site (https://leasemate.website/). Nathan is on P9.

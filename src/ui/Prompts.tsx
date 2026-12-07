@@ -14,7 +14,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart
  * prompt near things you can use, a one-time controls line per mode, and a Back chip.
  */
 export function Prompts() {
-  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins, shredder, climbNote, orderNote, trays, carrying } = useGame();
+  const { mode, nearby, hasMoved, seenModes, lang, toys: toysOn, fightWins, shredder, climbNote, orderNote, trays, carrying, smash } = useGame();
   const snakeOut = PLAN.toys.some((toy) => toy.display === "snake" && toysOn[toy.id]);
   const t = STRINGS[lang];
   const touch = isTouchDevice();
@@ -125,6 +125,9 @@ export function Prompts() {
     context = touch ? t.dropApple : <><kbd>E</kbd> {t.dropApple}</>;
   }
 
+  // In a fight you're locked on: A/D strafe round the opponent instead of turning.
+  const lockedOn = smash?.phase === "fight";
+
   return (
     <>
       {mode.kind !== "walk" && (
@@ -134,8 +137,8 @@ export function Prompts() {
       )}
       <div className="prompts" aria-live="polite">
         {mode.kind === "walk" && (
-          <div className="prompt" style={{ opacity: hasMoved ? 0 : 1 }}>
-            {touch ? t.moveTouch : <><kbd>W/S</kbd> <kbd>A/D</kbd> {t.moveKeys}</>}
+          <div className="prompt" style={{ opacity: hasMoved && !lockedOn ? 0 : 1 }}>
+            {touch ? t.moveTouch : <><kbd>W/S</kbd> <kbd>A/D</kbd> {lockedOn ? t.moveLockOn : t.moveKeys}</>}
           </div>
         )}
         {context && <div className="prompt">{context}</div>}

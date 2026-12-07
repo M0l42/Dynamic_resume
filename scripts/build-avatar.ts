@@ -4,6 +4,7 @@
  *
  *   public/models/avatar.glb         the body (one flat-shaded mesh) and five hairstyles, all skinned to the skeleton
  *   public/models/avatar-anims-*.glb the animation clips the game plays (UAL1 + UAL2)
+ *   public/models/avatar-fight-*.glb  the fight clips (loaded only near a fight)
  *
  * Every part (a faceted head, tapered-prism limbs, mitten hands, a hoodie with a hood and ribbed
  * trim, shoes) is rigidly bound to one bone, like the blocky characters of the world's own
@@ -28,6 +29,15 @@ const CLIPS_1 = [
   "Jump_Start", "Jump_Loop", "Jump_Land", "Roll", "Push_Loop", "Interact", "PickUp_Table",
   "Crouch_Idle_Loop", "Crouch_Fwd_Loop", "Sitting_Enter", "Sitting_Idle_Loop", "Sitting_Exit",
   "Pistol_Idle_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "Pistol_Reload", "Dance_Loop", "Death01",
+];
+/** Fight clips (Docs/designs/fight-system.md): their own files, loaded only when a fight is near. */
+const FIGHT_1 = [
+  "Punch_Jab", "Punch_Cross", "Sword_Attack", "Sword_Idle", "Hit_Chest", "Hit_Head", "Spell_Simple_Shoot",
+];
+const FIGHT_2 = [
+  "Melee_Hook", "Melee_Hook_Rec", "Sword_Regular_A", "Sword_Regular_A_Rec", "Sword_Regular_B", "Sword_Regular_B_Rec",
+  "Sword_Regular_C", "Sword_Regular_Combo", "Sword_Heavy_Combo", "Sword_Dash", "Sword_Block", "Idle_Shield_Loop",
+  "Idle_Shield_Break", "Hit_Knockback", "OverhandThrow",
 ];
 const CLIPS_2 = [
   "Walk_Carry_Loop", "ClimbUp_1m", "Slide_Start", "Slide_Loop", "Slide_Exit", "NinjaJump_Idle_Loop",
@@ -374,7 +384,7 @@ await io.write(`${OUT}/avatar.glb`, doc);
 console.log("avatar.glb", Math.round(readFileSync(`${OUT}/avatar.glb`).length / 1024), "kB");
 
 // ---- animations -----------------------------------------------------------------------------
-async function clips(file: string, keep: string[], out: string) {
+async function clips(file: string, keep: string[], out: string, level: "medium" | "high" = "medium") {
   const adoc = await io.read(`${SRC}/anims/${file}.glb`);
   const aroot = adoc.getRoot();
   for (const n of aroot.listNodes()) {
@@ -396,9 +406,12 @@ async function clips(file: string, keep: string[], out: string) {
   }
   const missing = keep.filter((k) => !aroot.listAnimations().some((a) => a.getName() === k));
   if (missing.length) throw new Error(`${file}: no clip ${missing.join(", ")}`);
-  await adoc.transform(resample({ tolerance: 5e-4 }), dedup(), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+  await adoc.transform(resample({ tolerance: 5e-4 }), dedup(), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level }));
   await io.write(`${OUT}/${out}.glb`, adoc);
   console.log(out, aroot.listAnimations().length, "clips", Math.round(readFileSync(`${OUT}/${out}.glb`).length / 1024), "kB");
 }
 await clips("UAL1_Standard", CLIPS_1, "avatar-anims-1");
 await clips("UAL2_Standard", CLIPS_2, "avatar-anims-2");
+// "high": quantized keyframes (the fight clips were ~3 MB each at "medium").
+await clips("UAL1_Standard", FIGHT_1, "avatar-fight-1", "high");
+await clips("UAL2_Standard", FIGHT_2, "avatar-fight-2", "high");

@@ -56,6 +56,15 @@ export function FollowCamera() {
       desired.y += rig.up;
       lookAt.copy(target).addScaledVector(forward, rig.lookAhead);
       lookAt.y += rig.lookY ?? 1;
+      // Locked on in a fight (the walker faces the opponent): frame both, the camera a little
+      // higher and further back so the opponent stays in view as they close in.
+      const fight = movement === "walk" ? bodies.fight : null;
+      if (fight) {
+        desired.addScaledVector(forward, -1.5);
+        desired.y += 0.8;
+        lookAt.copy(target).lerp(fight.target, 0.4);
+        lookAt.y = target.y + 1;
+      }
     }
 
     const k = reduced ? 1 : 1 - Math.exp(-delta * 5);

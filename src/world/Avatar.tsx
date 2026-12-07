@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useAnimations, useGLTF } from "@react-three/drei";
-import { Color, LoopOnce, LoopRepeat, Quaternion, Vector3, type AnimationAction, type BufferAttribute, type Group, type Mesh, type MeshStandardMaterial } from "three";
+import { Color, LoopOnce, LoopRepeat, Quaternion, Vector3, type AnimationAction, type AnimationClip, type BufferAttribute, type Group, type Mesh, type MeshStandardMaterial } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
@@ -21,6 +21,16 @@ import { ANKLE_HEIGHT, HAND_REACH, lengthAxis, reach, remember, restoreBones, ro
 const BASE = `${import.meta.env.BASE_URL}models/`;
 const MODEL = `${BASE}avatar.glb`;
 const ANIMS = [`${BASE}avatar-anims-1.glb`, `${BASE}avatar-anims-2.glb`];
+/** Fight clips (punches, rolls, blocks, hit reactions): loaded the first time a fight comes near. */
+const FIGHT_ANIMS = [`${BASE}avatar-fight-1.glb`, `${BASE}avatar-fight-2.glb`];
+
+/** Loads the fight clips (suspends until they're in) and hands them to the avatar once. */
+function FightClips({ onLoad }: { onLoad: (clips: AnimationClip[]) => void }) {
+  const a = useGLTF(FIGHT_ANIMS[0]!, false, true);
+  const b = useGLTF(FIGHT_ANIMS[1]!, false, true);
+  useEffect(() => onLoad([...a.animations, ...b.animations]), [a, b, onLoad]);
+  return null;
+}
 /** The model is 1.81 m tall; it's drawn at the climber's size everywhere (1.3 m, the size the walker's capsule was built around, times CLIMB_SCALE): smaller looked tiny next to the world. */
 const HEIGHT = 1.3 * CLIMB_SCALE;
 const SCALE = HEIGHT / 1.81;
@@ -142,7 +152,9 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
   const anims2 = useGLTF(ANIMS[1]!, false, true);
   // Memoized: useAnimations treats a new clips array as new clips and stops and uncaches every
   // action, so any re-render (opening a panel, a look change) left the avatar in its T-pose.
-  const clips = useMemo(() => [...anims1.animations, ...anims2.animations], [anims1, anims2]);
+  const wantFight = useGame((s) => s.fightClips);
+  const [fightAnims, setFightAnims] = useState<AnimationClip[]>([]);
+  const clips = useMemo(() => [...anims1.animations, ...anims2.animations, ...fightAnims], [anims1, anims2, fightAnims]);
   const model = useMemo(() => {
     const copy = cloneSkinned(gltf.scene) as Group;
     copy.traverse((o) => {
@@ -213,7 +225,11 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
     // Which clip: the pose's, or the walk's.
     const walker = standalone ? null : bodies.walker;
     let play: Play;
+    // A fight state's clip (a punch, a roll, a flinch), scrubbed in step with the fight's rules.
+    const fightClip = !pose && !standalone ? bodies.fight?.clip : null;
+    const fc = fightClip && actions[fightClip.clip] ? fightClip : null;
     if (pose?.clip) play = { clip: pose.clip.name, timeScale: pose.clip.timeScale, once: Boolean(pose.clip.once) };
+    else if (fc) play = { clip: fc.clip, timeScale: fc.progress === undefined ? 1 : 0, once: false };
     else if (pose || !walker) play = { clip: "Idle_Loop", timeScale: pose ? 0 : 1, once: false };
     else {
       const v = walker.body.linvel();
@@ -233,6 +249,7 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
     }
     next.timeScale = play.timeScale;
     if (pose?.clip?.time !== undefined) next.time = pose.clip.time;
+    else if (fc?.progress !== undefined) next.time = Math.min(fc.progress, 0.999) * next.getClip().duration;
 
     // Where the avatar is: with the body (default), or where the pose puts it (a lift, a hang).
     const parent = root.parent;
@@ -314,6 +331,11 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
   return (
     <group ref={rootRef} position={[0, -FEET_BELOW_CENTER, 0]} scale={SCALE}>
       <primitive object={model} />
+      {wantFight && fightAnims.length === 0 && (
+        <Suspense fallback={null}>
+          <FightClips onLoad={setFightAnims} />
+        </Suspense>
+      )}
     </group>
   );
 }

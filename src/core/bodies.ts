@@ -36,6 +36,18 @@ export const bodies = {
    * leave it to the animation. Whatever holds something out in front of you sets it while it's held.
    */
   armAim: { left: null, right: null } as Record<"left" | "right", Vector3 | null>,
+  /**
+   * A fight in progress (Docs/designs/fight-system.md), set by the fight's view while you're in it.
+   * The walker locks on (W/S toward/away from `target`, A/D strafe round it) and obeys `forced`
+   * (a roll, stepping into a hit) and `moveScale`; the avatar shows `clip`; the camera frames both.
+   */
+  fight: null as null | {
+    target: Vector3;
+    forced: [number, number] | null;
+    moveScale: number;
+    /** A clip and how far through it (0..1), or looping when `progress` is absent; null: normal locomotion. */
+    clip: { clip: string; progress?: number } | null;
+  },
   car: null as EcctrlVehicleHandle | null,
   /** Set by the climber while mounted: moves toward a direction (keyboard) or grabs a hold (tap). */
   climb: null as null | { move: (dir: { x: number; y: number }) => void; route: Route; state: () => ClimbState },

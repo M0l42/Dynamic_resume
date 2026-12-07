@@ -101,6 +101,9 @@ type GameState = {
   /** The Smash fight's HUD (games/smash): the countdown, your % and stocks, hers. */
   smash: SmashHud | null;
   setSmash: (smash: SmashHud | null) => void;
+  /** The avatar's fight clips (their own files): loaded the first time a fight comes near, then kept. */
+  fightClips: boolean;
+  wantFightClips: () => void;
   /** The shredder & laser cutter's state, for its prompt (games/shredder). */
   shredder: { phase: string; sheets: number } | null;
   setShredder: (shredder: { phase: string; sheets: number } | null) => void;
@@ -229,6 +232,10 @@ export const useGame = create<GameState>((set, get) => ({
   setRift: (rift) => set({ rift }),
   setMarathon: (marathon) => set({ marathon }),
   setSmash: (smash) => set({ smash }),
+  fightClips: false,
+  wantFightClips: () => {
+    if (!get().fightClips) set({ fightClips: true });
+  },
   setClimbNote: (climbNote) => set({ climbNote }),
   setShredder: (shredder) => set({ shredder }),
   setGauntlet: (gauntlet) => set({ gauntlet }),

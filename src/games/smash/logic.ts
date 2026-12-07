@@ -4,13 +4,18 @@
  * and the higher it is the farther a hit launches you. Off the cliff edge and down, you
  * lose a stock; three stocks each.
  *
- * - You: F (or a click) jabs; hold it to charge a smash attack (more damage, far more knockback).
+ * - You: the shared fight moves (games/fight): tap F for the jab-cross-hook combo, hold it
+ *   to charge the haymaker (the smash attack), Q rolls (her hits pass through), right click
+ *   or V shields (her hits cost guard instead of %).
  * - Her: keeps her distance and sprays ink shots; up close she winds up a roller dash (read
- *   the windup and step back); knocked off, she jumps back toward the stage once.
+ *   the windup: roll through it or shield it); knocked off, she jumps back toward the stage once.
  *
  * Your body is the real walker (physics), so the rules hand the view your knockback to
  * apply; hers is simulated here. Pure (9A): no three.js, no React.
  */
+
+import { FISTS } from "../fight/kits";
+import { chargeScale, fighter, inReach, receive, step as stepFighter, striking, type Fighter, type Move } from "../fight/fighter";
 
 export type Vec3 = [number, number, number];
 export type Ground = "floor" | "wall" | "drop";
@@ -33,8 +38,10 @@ export type Foe = {
   dashIn: number;
   /** Side she strafes to (+1/-1). */
   strafe: number;
+  /** This dash already met you (it hit, or you shielded or rolled through it). */
+  dashSpent: boolean;
 };
-export type Ink = { p: Vec3; v: Vec3; ttl: number };
+export type Ink = { p: Vec3; v: Vec3; ttl: number; passed?: boolean };
 export type Splat = { x: number; z: number; age: number };
 export type Phase = "intro" | "fight" | "won" | "lost" | "gave-up";
 export type Fight = {
@@ -44,9 +51,8 @@ export type Fight = {
   foe: Foe;
   ink: Ink[];
   splats: Splat[];
-  /** Your attack: charging (held), then the swing (a short active window). */
-  attack: { kind: "jab" | "smash"; t: number; charge: number; hit: boolean } | null;
-  holding: number;
+  /** Your moves (games/fight): attacks, rolls, shield, flinches. */
+  me: Fighter;
   /** A launch for the view to apply to your body (consumed each frame). */
   launch: Vec3 | null;
   seed: number;
@@ -56,11 +62,16 @@ export type Input = {
   facing: [number, number];
   /** F / click held. */
   attack: boolean;
+  /** Shield held (right click, V). */
+  block?: boolean;
+  /** Roll pressed this frame (Q), toward `dir` (world x, z; none: back). */
+  dodge?: boolean;
+  dir?: [number, number];
   /** You've fallen past the edge (the view knows your body). */
   fell: boolean;
   away: boolean;
 };
-export type Event = "go" | "jab" | "smash" | "hit" | "hurt" | "foe-ko" | "you-ko" | "won" | "lost" | "gave-up";
+export type Event = "go" | "jab" | "smash" | "hit" | "hurt" | "dodge" | "shielded" | "shield-break" | "foe-ko" | "you-ko" | "won" | "lost" | "gave-up";
 
 export const STOCKS = 3;
 export const INTRO = 3;
@@ -70,11 +81,12 @@ const FOE_KEEP = 6; // the distance she likes
 const INK_SPEED = 16;
 const INK_DAMAGE = 2;
 const DASH = { windup: 0.45, time: 0.28, speed: 13, damage: 9, base: 5, growth: 0.07, reach: 1.3 } as const;
-/** Your moves: reach and cone in front of you, damage, knockback (base + growth × %). */
-export const JAB = { reach: 1.8, cone: 0.6, damage: 3, base: 2.5, growth: 0.03, active: [0.05, 0.15] as const, time: 0.25 };
-export const SMASH = { reach: 2.1, cone: 0.7, damage: 12, maxDamage: 20, base: 6, growth: 0.1, active: [0.08, 0.2] as const, time: 0.45, charge: 1 };
-/** Hold longer than this and a jab becomes a smash charge. */
-export const HOLD = 0.3;
+/** Her hits, as fight moves (so your roll and shield answer them like any hit). */
+const DASH_HIT: Move = { id: "roller", clip: "", startup: 0, active: 0, recovery: 0, reach: DASH.reach, arc: Math.PI, damage: DASH.damage, knockback: DASH.base, hitstun: 0.5, heavy: true };
+const INK_HIT: Move = { id: "ink", clip: "", startup: 0, active: 0, recovery: 0, reach: 0.6, arc: Math.PI, damage: INK_DAMAGE, knockback: 1.5, hitstun: 0.2 };
+/** How much a launch grows with %: Smash's rule (knockback × (1 + % × LAUNCH_GROWTH)). */
+export const LAUNCH_GROWTH = 0.016;
+export const smashLaunch = (knockback: number, pct: number) => knockback * (1 + pct * LAUNCH_GROWTH);
 const HITSTUN = 0.35;
 const KO_BELOW = 6; // meters under the shelf
 const RESPAWN = 1.2;
@@ -89,11 +101,10 @@ export function start(foeAt: Vec3, seed = 3): Fight {
     phase: "intro",
     t: 0,
     you: { pct: 0, stocks: STOCKS, invulnerable: 0 },
-    foe: { p: [...foeAt], v: [0, 0, 0], pct: 0, stocks: STOCKS, state: "idle", t: 0, facing: [0, 1], recovery: true, invulnerable: 0, shotIn: 1.2, dashIn: 2.5, strafe: 1 },
+    foe: { p: [...foeAt], v: [0, 0, 0], pct: 0, stocks: STOCKS, state: "idle", t: 0, facing: [0, 1], recovery: true, invulnerable: 0, shotIn: 1.2, dashIn: 2.5, strafe: 1, dashSpent: false },
     ink: [],
     splats: [],
-    attack: null,
-    holding: 0,
+    me: fighter(FISTS),
     launch: null,
     seed,
   };
@@ -130,35 +141,26 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
   f.you.invulnerable = Math.max(0, f.you.invulnerable - dt);
   foe.invulnerable = Math.max(0, foe.invulnerable - dt);
 
-  // --- You: tap to jab, hold to charge a smash, release to swing.
-  if (!f.attack) {
-    if (input.attack) {
-      f.holding += dt;
-    } else if (f.holding > 0) {
-      const smash = f.holding >= HOLD;
-      f.attack = { kind: smash ? "smash" : "jab", t: 0, charge: smash ? Math.min(1, (f.holding - HOLD) / SMASH.charge) : 0, hit: false };
-      events.push(smash ? "smash" : "jab");
-      f.holding = 0;
-    }
-  } else {
-    f.attack.t += dt;
-    const m = f.attack.kind === "smash" ? SMASH : JAB;
-    const [a0, a1] = m.active;
-    if (!f.attack.hit && f.attack.t >= a0 && f.attack.t <= a1 && foe.state !== "ko" && foe.invulnerable === 0) {
-      const [dx, dz] = [foe.p[0] - input.you[0], foe.p[2] - input.you[2]];
-      const d = Math.hypot(dx, dz);
-      const inFront = d < 1e-6 || (dx * input.facing[0] + dz * input.facing[1]) / d > Math.cos(m.cone);
-      if (d < m.reach && inFront && Math.abs(foe.p[1] - input.you[1]) < 1.6) {
-        f.attack.hit = true;
-        const damage = f.attack.kind === "smash" ? SMASH.damage + (SMASH.maxDamage - SMASH.damage) * f.attack.charge : JAB.damage;
-        foe.pct += damage;
-        const dir: [number, number] = d < 1e-6 ? input.facing : [dx / d, dz / d];
-        launchFoe(foe, dir, knockback(m.base, m.growth, foe.pct, f.attack.kind === "smash" ? 1 + f.attack.charge * 0.5 : 1));
-        foe.recovery = true;
-        events.push("hit");
-      }
-    }
-    if (f.attack.t >= m.time) f.attack = null;
+  // --- You: the shared fight moves. Your body is the walker; the view applies `motion`.
+  const me = f.me;
+  me.pos = [input.you[0], input.you[2]];
+  me.facing = input.facing;
+  for (const e of stepFighter(me, dt, { attack: input.attack, block: Boolean(input.block), dodge: Boolean(input.dodge), dir: input.dir ?? [0, 0] })) {
+    if (e === "swing") events.push(me.state.kind === "attack" && me.state.move === FISTS.heavy ? "smash" : "jab");
+    else if (e === "dodge") events.push("dodge");
+    else if (e === "guard-break") events.push("shield-break");
+  }
+  const strike = striking(me);
+  if (strike && foe.state !== "ko" && foe.invulnerable === 0 && inReach(me, strike.move, [foe.p[0], foe.p[2]]) && Math.abs(foe.p[1] - input.you[1]) < 1.6) {
+    if (me.state.kind === "attack") me.state.hit = true;
+    const scale = chargeScale(strike.move, strike.charge);
+    foe.pct += strike.move.damage * scale;
+    const [dx, dz] = [foe.p[0] - input.you[0], foe.p[2] - input.you[2]];
+    const d = Math.hypot(dx, dz);
+    const dir: [number, number] = d < 1e-6 ? input.facing : [dx / d, dz / d];
+    launchFoe(foe, dir, smashLaunch(strike.move.knockback * scale, foe.pct));
+    foe.recovery = true;
+    events.push("hit");
   }
 
   // --- Her.
@@ -195,17 +197,28 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
       if (foe.t >= DASH.windup) Object.assign(foe, { state: "dash", t: 0 });
     } else if (foe.state === "dash") {
       foe.v = [foe.facing[0] * DASH.speed, 0, foe.facing[1] * DASH.speed];
-      if (dist < DASH.reach && f.you.invulnerable === 0) {
-        f.you.pct += DASH.damage;
-        const k = knockback(DASH.base, DASH.growth, f.you.pct);
-        f.launch = [foe.facing[0] * k, 4 + k * 0.4, foe.facing[1] * k];
-        f.you.invulnerable = 0.8;
-        events.push("hurt");
-        Object.assign(foe, { state: "move", t: 0, dashIn: 2.5 + rand(f) * 2 });
+      if (dist < DASH.reach && f.you.invulnerable === 0 && !foe.dashSpent) {
+        const r = receive(me, [foe.p[0], foe.p[2]], DASH_HIT);
+        if (r.result === "hit") {
+          f.you.pct += DASH.damage;
+          const k = knockback(DASH.base, DASH.growth, f.you.pct);
+          f.launch = [foe.facing[0] * k, 4 + k * 0.4, foe.facing[1] * k];
+          f.you.invulnerable = 0.8;
+          events.push("hurt");
+          Object.assign(foe, { state: "move", t: 0, dashIn: 2.5 + rand(f) * 2 });
+        } else if (r.result === "blocked") {
+          // Shielded: she bounces off, open for a moment (punish her).
+          f.launch = [foe.facing[0] * 2, 0.5, foe.facing[1] * 2];
+          events.push(me.state.kind === "broken" ? "shield-break" : "shielded");
+          launchFoe(foe, [-foe.facing[0], -foe.facing[1]], 2.5);
+          foe.t = -0.25; // a longer stagger than a hit's
+        }
+        // Rolled through: the dash carries on past you.
+        foe.dashSpent = true;
       } else if (foe.t >= DASH.time) Object.assign(foe, { state: "move", t: 0, dashIn: 2 + rand(f) * 2 });
     } else {
       // Close: wind up the roller dash. Mid range: ink shots. Otherwise, keep her distance, strafing.
-      if (dist < 3.2 && foe.dashIn <= 0) Object.assign(foe, { state: "windup", t: 0 });
+      if (dist < 3.2 && foe.dashIn <= 0) Object.assign(foe, { state: "windup", t: 0, dashSpent: false });
       else {
         if (dist < 11 && foe.shotIn <= 0) {
           const spread = (rand(f) - 0.5) * 0.15;
@@ -253,12 +266,18 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
     ink.ttl -= dt;
     ink.v[1] -= GRAVITY * 0.35 * dt;
     ink.p = [ink.p[0] + ink.v[0] * dt, ink.p[1] + ink.v[1] * dt, ink.p[2] + ink.v[2] * dt];
-    if (flat(ink.p, input.you) < 0.6 && Math.abs(ink.p[1] - (input.you[1] + 0.3)) < 1 && f.you.invulnerable === 0) {
-      f.you.pct += INK_DAMAGE;
-      const d = Math.hypot(ink.v[0], ink.v[2]) || 1;
-      f.launch = [(ink.v[0] / d) * 1.5, 0.5, (ink.v[2] / d) * 1.5];
-      ink.ttl = 0;
-      events.push("hurt");
+    if (flat(ink.p, input.you) < 0.6 && Math.abs(ink.p[1] - (input.you[1] + 0.3)) < 1 && f.you.invulnerable === 0 && !ink.passed) {
+      const r = receive(me, [ink.p[0] - ink.v[0], ink.p[2] - ink.v[2]], INK_HIT);
+      if (r.result === "dodged") ink.passed = true; // rolled through: it flies on
+      else {
+        if (r.result === "hit") {
+          f.you.pct += INK_DAMAGE;
+          const d = Math.hypot(ink.v[0], ink.v[2]) || 1;
+          f.launch = [(ink.v[0] / d) * 1.5, 0.5, (ink.v[2] / d) * 1.5];
+          events.push("hurt");
+        } else events.push("shielded");
+        ink.ttl = 0;
+      }
     } else if (ink.p[1] <= env.floorY && env.ground(ink.p[0], ink.p[2]) === "floor") {
       f.splats.push({ x: ink.p[0], z: ink.p[2], age: 0 });
       if (f.splats.length > 60) f.splats.shift();

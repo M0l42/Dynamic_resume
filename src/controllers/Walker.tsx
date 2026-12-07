@@ -116,6 +116,43 @@ export function Walker({ active }: { active: boolean }) {
       if (v.x !== 0 || v.z !== 0) handle.body.setLinvel({ x: 0, y: v.y, z: 0 }, true);
       return;
     }
+    // In a fight: locked on the opponent. Facing them, W/S toward/away, A/D strafe round them;
+    // a roll or a lunge moves the body itself, and attacking or a hit stops you walking.
+    const fight = bodies.fight;
+    if (fight) {
+      if (parkour.busy) parkour.release(handle);
+      const at = handle.currPos;
+      const dx = fight.target.x - at.x;
+      const dz = fight.target.z - at.z;
+      if (Math.hypot(dx, dz) > 0.3) bodies.walkYaw = Math.atan2(-dx, -dz);
+      heading.set(-Math.sin(bodies.walkYaw), 0, -Math.cos(bodies.walkYaw));
+      handle.setForwardDir(heading);
+      const v = handle.body.linvel();
+      if (fight.forced) {
+        handle.setMovement(IDLE);
+        handle.body.setLinvel({ x: fight.forced[0], y: v.y, z: fight.forced[1] }, true);
+        return;
+      }
+      // Attacking or stunned: no walking (a launch keeps flying: the velocity is left alone).
+      if (fight.moveScale <= 0) {
+        handle.setMovement(IDLE);
+        return;
+      }
+      const s = joystick(TOUCH.move);
+      const fwd = isDown(...KEYS.forward) || s.y > 0.25;
+      const back = isDown(...KEYS.backward) || s.y < -0.25;
+      const left = isDown(...KEYS.left) || s.x < -0.25;
+      const right = isDown(...KEYS.right) || s.x > 0.25;
+      handle.setMovement({ ...IDLE, forward: fwd, backward: back, leftward: left, rightward: right, jump: isDown(...KEYS.jump) });
+      if (fight.moveScale < 1) {
+        // Blocking or charging: a slow shuffle.
+        const max = WALK_SPEED * fight.moveScale;
+        const h = Math.hypot(v.x, v.z);
+        if (h > max) handle.body.setLinvel({ x: (v.x / h) * max, y: v.y, z: (v.z / h) * max }, true);
+      }
+      if (fwd || back || left || right) useGame.getState().markMoved();
+      return;
+    }
     const stick = joystick(TOUCH.move);
     // Touch has no run button: in the marathon, pushing the stick forward holds a middling stride.
     const touchRace = stick.y > 0.25 && useGame.getState().marathon?.phase === "running";
