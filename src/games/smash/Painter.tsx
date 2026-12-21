@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useAnimations, useGLTF } from "@react-three/drei";
-import { LoopRepeat, MeshStandardMaterial, Quaternion, Vector3, type AnimationAction, type Group, type Mesh } from "three";
+import { LoopRepeat, MeshStandardMaterial, Vector3, type AnimationAction, type Group, type Mesh } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ANIMS, FIGHT_ANIMS, SCALE } from "../../world/Avatar";
 
@@ -10,7 +10,6 @@ const MODEL = `${import.meta.env.BASE_URL}models/painter.glb`;
 const SIZE = 0.94;
 const FADE = 0.12;
 const Y_AXIS = new Vector3(0, 1, 0);
-const turnQuat = new Quaternion();
 
 /** What she's doing this frame: where, facing which way, which clip (scrubbed or looping), turned into a roll. */
 export type PainterPose = {
@@ -20,8 +19,8 @@ export type PainterPose = {
   clip: string;
   progress?: number;
   turn?: number;
-  /** Tilt (radians about her own X; a launch spins her). */
-  spin?: number;
+  /** What's in her hand (default: the brush). */
+  tool?: "brush" | "sprayer";
   visible: boolean;
 };
 
@@ -50,6 +49,7 @@ export function Painter({ pose }: { pose: () => PainterPose }) {
     });
     return copy;
   }, [gltf]);
+  const tools = useMemo(() => ({ brush: model.getObjectByName("PainterBrush"), sprayer: model.getObjectByName("PainterSprayer") }), [model]);
   const root = useRef<Group>(null);
   const body = useRef<Group>(null);
   const { actions } = useAnimations(clips, body);
@@ -66,7 +66,8 @@ export function Painter({ pose }: { pose: () => PainterPose }) {
     g.position.set(...p.at);
     g.rotation.set(0, p.heading, 0);
     b.quaternion.setFromAxisAngle(Y_AXIS, p.turn ?? 0);
-    if (p.spin) b.quaternion.multiply(turnQuat.setFromAxisAngle(Y_AXIS, p.spin));
+    if (tools.brush) tools.brush.visible = p.tool !== "sprayer";
+    if (tools.sprayer) tools.sprayer.visible = p.tool === "sprayer";
     const next = actions[p.clip] ?? actions.Idle_Loop;
     if (!next) return;
     // A new clip, or the same one no longer in the mixer: when the clip list changes (the fight

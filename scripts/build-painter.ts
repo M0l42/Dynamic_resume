@@ -4,7 +4,7 @@
  * Library, CC0), so every avatar clip plays on her too.
  *
  *   public/models/painter.glb   her body (colors baked into the vertices) and her wall brush,
- *                               skinned to the right hand
+ *                               and paint sprayer, both skinned to the right hand (one shown at a time)
  *
  * The look: a choppy dark undercut swept to one side, a messy topknot with a paintbrush stuck
  * through it, a mustard work jacket hanging off her left shoulder, purple dungarees with one strap
@@ -153,25 +153,24 @@ head.ellipsoid(HEAD, [0.13, 0.15, 0.135], 10, 7, R.skin);
 for (const s of [1, -1]) head.ellipsoid([s * 0.132, 1.695, -0.005], [0.022, 0.036, 0.027], 5, 3, R.skin);
 head.box([0, 1.695, 0.137], [0.016, 0.022, 0.018], R.skin);
 for (const s of [1, -1]) {
-  head.box([s * 0.053, 1.725, 0.122], [0.017, 0.025, 0.02], R.dark);
+  head.box([s * 0.05, 1.722, 0.118], [0.013, 0.019, 0.014], R.dark);
   head.tube([s * 0.022, 1.762, 0.137], [s * 0.088, 1.782, 0.112], [0.013, 0.013], [0.009, 0.009], 4, R.hair);
 }
-head.tube([-0.035, 1.642, 0.122], [0.012, 1.638, 0.131], [0.007, 0.007], [0.008, 0.008], 4, R.dark);
-head.tube([0.012, 1.638, 0.131], [0.052, 1.66, 0.12], [0.008, 0.008], [0.006, 0.006], 4, R.dark);
+head.tube([-0.035, 1.642, 0.112], [0.012, 1.638, 0.118], [0.007, 0.007], [0.008, 0.008], 4, R.dark);
+head.tube([0.012, 1.638, 0.118], [0.05, 1.66, 0.115], [0.008, 0.008], [0.006, 0.006], 4, R.dark);
 head.tube([-0.052, 1.678, 0.12], [-0.092, 1.668, 0.094], [0.013, 0.012], [0.008, 0.01], 5, R.paint);
 
 // The undercut: cropped close all round, long and choppy on top, swept over to her left.
 head.ellipsoid(add(HEAD, [0, 0.008, -0.008]), [0.136, 0.154, 0.143], 12, 4, R.cropped, [-25, 45], [75, 285]);
 head.ellipsoid(add(HEAD, [0.008, 0.02, -0.008]), [0.148, 0.16, 0.152], 10, 4, R.hair, [32, 90]);
-const locks: [V, V, number][] = [
-  [[-0.05, 1.84, 0.08], [0.045, 1.795, 0.148], 0.042],
-  [[0.0, 1.85, 0.07], [0.1, 1.765, 0.12], 0.046],
-  [[0.05, 1.84, 0.04], [0.15, 1.7, 0.07], 0.05],
-  [[0.06, 1.84, 0.0], [0.168, 1.66, 0.015], 0.052],
-  [[0.06, 1.83, -0.05], [0.155, 1.64, -0.055], 0.052],
-  [[0.03, 1.82, -0.09], [0.1, 1.65, -0.13], 0.05],
+const locks: [V, V, number, number][] = [
+  [[-0.05, 1.835, 0.075], [0.07, 1.8, 0.135], 0.05, 0.03],
+  [[0.02, 1.835, 0.06], [0.125, 1.765, 0.095], 0.066, 0.036],
+  [[0.05, 1.83, 0.01], [0.15, 1.725, 0.035], 0.076, 0.046],
+  [[0.045, 1.82, -0.05], [0.14, 1.7, -0.06], 0.08, 0.05],
 ];
-for (const [a, b, r] of locks) head.tube(a, b, [r, r * 0.7], [r * 0.45, r * 0.25], 5, R.hair);
+// Broad flat wedges, cut blunt: a heavy choppy sweep rather than separate strands.
+for (const [a, b, wide, end] of locks) head.tube(a, b, [wide, wide * 0.7], [end, end * 0.6], 4, R.hair);
 // The topknot: a lumpy bun with stray ends, a violet tie, and a paintbrush stuck through it.
 head.tube([-0.01, 1.85, -0.05], [-0.015, 1.89, -0.06], [0.04, 0.04], [0.036, 0.036], 7, R.violet);
 head.ellipsoid([-0.015, 1.925, -0.065], [0.068, 0.055, 0.064], 7, 5, R.hair);
@@ -230,6 +229,21 @@ for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
 const brush = new Part(jointIndex.get("hand_r")!);
 wallBrush(add(at("hand_r"), [-0.065, -0.005, 0]), (piece) => [brush, R[piece]]);
 
+// Her paint sprayer, a workshop spray gun, drawn when she shoots (the brush is hidden then). In the
+// bind pose the arm points along -X with the thumb toward +Z, so the nozzle is -X and up is +Z.
+const sprayer = new Part(jointIndex.get("hand_r")!);
+{
+  const g = (x: number, up: number, side = 0): V => add(at("hand_r"), [-0.075 - x, -0.005 + side, up]);
+  sprayer.tube(g(0, -0.09), g(0.01, 0.06), [0.022, 0.03], [0.022, 0.03], 6, R.dark); // grip
+  sprayer.tube(g(-0.07, 0.085), g(0.16, 0.085), [0.036, 0.036], [0.032, 0.032], 8, R.jacket); // body
+  sprayer.tube(g(0.16, 0.085), g(0.27, 0.085), [0.022, 0.022], [0.018, 0.018], 8, R.metal); // barrel
+  sprayer.tube(g(0.27, 0.085), g(0.31, 0.085), [0.034, 0.034], [0.046, 0.046], 8, R.teal); // fan nozzle
+  sprayer.tube(g(0.055, 0.115), g(0.055, 0.15), [0.022, 0.022], [0.05, 0.05], 8, R.metal); // the cup's neck
+  sprayer.tube(g(0.055, 0.15), g(0.055, 0.27), [0.06, 0.06], [0.06, 0.06], 8, R.paint); // the cup, full of paint
+  sprayer.tube(g(0.055, 0.27), g(0.055, 0.285), [0.064, 0.064], [0.05, 0.05], 8, R.dark); // its lid
+  sprayer.box(g(0.06, 0.02), [0.008, 0.01, 0.035], R.metal); // trigger
+}
+
 /** A skinned primitive with its colors baked in (each vertex its part's slot). */
 function primitive(name: string, ps: Part[]) {
   const positions = ps.flatMap((p) => p.positions);
@@ -267,7 +281,7 @@ function primitive(name: string, ps: Part[]) {
     .setAttribute("COLOR_0", acc(colors, "VEC3"))
     .setMaterial(doc.createMaterial(name).setRoughnessFactor(0.85).setMetallicFactor(0));
 }
-for (const [name, ps] of [["PainterBody", parts], ["PainterBrush", [brush]]] as [string, Part[]][]) {
+for (const [name, ps] of [["PainterBody", parts], ["PainterBrush", [brush]], ["PainterSprayer", [sprayer]]] as [string, Part[]][]) {
   const mesh = doc.createMesh(name).addPrimitive(primitive(name, ps));
   scene.addChild(doc.createNode(name).setMesh(mesh).setSkin(skin));
 }

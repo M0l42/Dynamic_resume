@@ -37,6 +37,8 @@ export type Foe = {
   t: number;
   /** Unit vector she faces (x, z). */
   facing: [number, number];
+  /** Her last hit sent her flying (a tumble), rather than sliding back on her feet (a flinch). */
+  launched: boolean;
   /** She can jump back once while off the stage. */
   recovery: boolean;
   invulnerable: number;
@@ -104,6 +106,8 @@ export const GRAVITY = 20;
 const FOE_SPEED = 4.2;
 const FOE_KEEP = 6; // the distance she likes
 const INK_SPEED = 16;
+/** Her sprayer's nozzle, from her feet (m): where the shots leave. */
+const MUZZLE = { ahead: 0.75, up: 1.35 } as const;
 const INK_DAMAGE = 2;
 const INK_GRAVITY = GRAVITY * 0.35;
 export const DASH = { windup: 0.45, time: 0.28, speed: 13, damage: 9, base: 5, growth: 0.07, reach: 1.3 } as const;
@@ -124,6 +128,13 @@ const INK_HIT: Move = { id: "paint", clip: "", startup: 0, active: 0, recovery: 
 export const LAUNCH_GROWTH = 0.016;
 export const smashLaunch = (knockback: number, pct: number) => knockback * (1 + pct * LAUNCH_GROWTH);
 const HITSTUN = 0.35;
+/** A hit slower than this (m/s) only slides her back, on her feet; from here up it sends her flying. */
+export const LAUNCH_FROM = 5;
+/** How fast she slows down skidding on the ground (1/s). */
+const SKID = 5;
+/** Thrown back: the part of the knockback clip before she's flat on her back, played over `time` s, then held while she's in the air. */
+const TUMBLE = { time: 0.3, until: 0.24 } as const;
+const tumble = (t: number) => TUMBLE.until * Math.min(1, Math.max(0, t) / TUMBLE.time);
 const KO_BELOW = 6; // meters under the shelf
 const RESPAWN = 1.2;
 /** She can only jump back once she's drifting outward slower than this (m/s). */
@@ -134,7 +145,7 @@ const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 function newFoe(at: Vec3): Foe {
   return {
-    p: [...at], v: [0, 0, 0], pct: 0, stocks: STOCKS, state: "idle", t: 0, facing: [0, 1], recovery: true, invulnerable: 0,
+    p: [...at], v: [0, 0, 0], pct: 0, stocks: STOCKS, state: "idle", t: 0, facing: [0, 1], launched: false, recovery: true, invulnerable: 0,
     shotIn: 1.2, burst: 0, dashIn: 2.5, strafe: 1, dashSpent: false, tank: 1, fighter: fighter(BRUSH, [at[0], at[2]]),
     threat: 0, combo: 0, shieldFor: 0, rollDir: null, thinkIn: 0, brain: true,
   };
@@ -150,9 +161,11 @@ export function start(foeAt: Vec3, seed = 3, kit: Kit = FISTS): Fight {
 /** Knockback speed for a hit at `pct` (after the hit's damage): Smash's grows with damage. */
 export const knockback = (base: number, growth: number, pct: number, scale = 1) => (base + pct * growth) * scale;
 
-/** Launches the foe: along `dir`, rising, into hitstun. */
+/** Knocks the foe back along `dir`, turned to face the hit: a slide if it's light, a launch if it's hard (or she's in the air). */
 function launchFoe(foe: Foe, dir: [number, number], speed: number) {
-  foe.v = [dir[0] * speed, 4 + speed * 0.45, dir[1] * speed];
+  foe.launched = speed >= LAUNCH_FROM || foe.v[1] !== 0;
+  foe.v = [dir[0] * speed, foe.launched ? 3 + speed * 0.45 : 0, dir[1] * speed];
+  foe.facing = [-dir[0], -dir[1]];
   foe.state = "hitstun";
   foe.t = 0;
   foe.combo = 0;
@@ -203,8 +216,8 @@ function shoot(f: Fight, foe: Foe, you: Vec3, env: Env) {
   const dist = Math.hypot(dx, dz) || 1;
   const [c, s] = [Math.cos(spread), Math.sin(spread)];
   const d: [number, number] = [(dx * c - dz * s) / dist, (dx * s + dz * c) / dist];
-  const from: Vec3 = [foe.p[0] + d[0] * 0.5, foe.p[1] + 1, foe.p[2] + d[1] * 0.5];
-  const time = Math.max(0.05, (dist - 0.5) / INK_SPEED);
+  const from: Vec3 = [foe.p[0] + d[0] * MUZZLE.ahead, foe.p[1] + MUZZLE.up, foe.p[2] + d[1] * MUZZLE.ahead];
+  const time = Math.max(0.05, (dist - MUZZLE.ahead) / INK_SPEED);
   const vy = (you[1] + 0.4 - from[1] + 0.5 * INK_GRAVITY * time * time) / time;
   f.ink.push({ p: from, v: [d[0] * INK_SPEED, vy, d[1] * INK_SPEED], ttl: 1.2 });
   foe.tank = Math.max(0, foe.tank - TANK.shot);
@@ -428,7 +441,10 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
       if (g === "floor" && foe.p[1] < env.floorY && foe.p[1] > env.floorY - 1.5) {
         foe.p[1] = env.floorY;
         foe.v[1] = 0;
-        if (foe.state === "hitstun") foe.v = [foe.v[0] * 0.3, 0, foe.v[2] * 0.3];
+        if (foe.state === "hitstun") {
+          const k = Math.exp(-SKID * dt);
+          foe.v = [foe.v[0] * k, 0, foe.v[2] * k];
+        }
       }
     }
     if (foe.p[1] < env.floorY - KO_BELOW) {
@@ -489,7 +505,9 @@ export function foeClip(foe: Foe): { clip: string; progress?: number; turn?: num
   const hf = foe.fighter;
   switch (foe.state) {
     case "hitstun":
-      return { clip: "Hit_Knockback", progress: Math.min(1, Math.max(0, foe.t) / 0.6) };
+      return foe.launched
+        ? { clip: "Hit_Knockback", progress: tumble(foe.t) }
+        : { clip: hf.flinches % 2 ? "Hit_Chest" : "Hit_Head", progress: Math.min(1, Math.max(0, foe.t) / HITSTUN) };
     case "windup":
       return { clip: "Sword_Dash", progress: 0.35 * Math.min(1, foe.t / DASH.windup) };
     case "dash":
@@ -497,13 +515,15 @@ export function foeClip(foe: Foe): { clip: string; progress?: number; turn?: num
     case "refill":
       return { clip: "Crouch_Idle_Loop" };
     case "shoot":
-      return { clip: "Spell_Simple_Shoot", progress: Math.min(1, foe.t / 0.4) };
+      return { clip: "Pistol_Shoot", progress: Math.min(1, foe.t / BURST.gap) };
     case "melee": {
       const c = clipOf(hf);
       if (!c) return { clip: "Sword_Idle" };
       return "loop" in c ? { clip: c.clip } : { clip: c.clip, progress: c.progress, turn: dodgeTurn(hf) ?? undefined };
     }
     case "move":
+      // Still in the air: still thrown back, until she lands or jumps back; legs not running.
+      if (foe.v[1] !== 0) return foe.launched && foe.recovery ? { clip: "Hit_Knockback", progress: TUMBLE.until } : { clip: "Jump_Loop" };
       return { clip: Math.hypot(foe.v[0], foe.v[2]) > 0.5 ? "Jog_Fwd_Loop" : "Sword_Idle" };
     default:
       return { clip: "Sword_Idle" };

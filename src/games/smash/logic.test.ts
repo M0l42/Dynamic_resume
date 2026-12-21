@@ -112,6 +112,34 @@ describe("the Smash fight", () => {
     expect(env.ground(f.foe.p[0], f.foe.p[2])).toBe("floor");
   });
 
+  it("a jab slides her back on her feet; a charged smash sends her flying, and she never runs in the air", () => {
+    const f = fighting([0, 0, 1.2]);
+    let top = 0;
+    let flinched = false;
+    step(f, DT, { ...idle, attack: true }, env);
+    for (let i = 0; i < 40; i++) {
+      step(f, DT, idle, env);
+      top = Math.max(top, f.foe.p[1]);
+      if (f.foe.state === "hitstun") flinched ||= /^Hit_(Chest|Head)$/.test(foeClip(f.foe).clip);
+    }
+    expect(f.foe.pct).toBe(JAB.damage);
+    expect(top).toBe(0);
+    expect(flinched).toBe(true);
+
+    const g = fighting([0, 0, 1.2]);
+    const clips = new Set<string>();
+    top = 0;
+    for (let i = 0; i < 180; i++) {
+      if (g.foe.pct === 0) Object.assign(g.foe, { p: [0, 0, 1.2], v: [0, 0, 0] });
+      step(g, DT, { ...idle, attack: i < (HOLD + CHARGE) / DT }, env);
+      top = Math.max(top, g.foe.p[1]);
+      if (g.foe.v[1] !== 0) clips.add(foeClip(g.foe).clip);
+    }
+    expect(top).toBeGreaterThan(0.5);
+    expect(clips).toContain("Hit_Knockback");
+    expect(clips).not.toContain("Jog_Fwd_Loop");
+  });
+
   it("wins after three KOs", () => {
     const f = fighting();
     const events: string[] = [];

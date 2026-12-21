@@ -185,7 +185,7 @@ function LiveFight({ toy }: { toy: Toy }) {
     herPose.clip = c.clip;
     herPose.progress = c.progress;
     herPose.turn = c.turn;
-    herPose.spin = fo.state === "hitstun" && fo.p[1] > SHELF_Y + 0.3 ? fo.t * 14 : 0;
+    herPose.tool = fo.state === "shoot" ? "sprayer" : "brush";
     herPose.visible = fo.state !== "ko" && !(fo.invulnerable > 0 && Math.floor(clock.elapsedTime * 12) % 2 === 0);
     // A smash charging glows at your feet.
     if (charge.current && p) {

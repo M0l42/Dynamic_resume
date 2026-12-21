@@ -40,6 +40,14 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
 - Next: weapons hitting the other toys and usable anywhere, then step 4 (the rift's duel, an original time-bending
   duelist).
 
+## Mira's redesign and the Smash fight's feel (2026-12-22)
+
+- Mira, still our own character: choppy undercut and topknot with a paintbrush through it, mustard work jacket off one
+  shoulder, respirator, belt of spray cans, dented tank. She shoots with a paint sprayer (`PainterSprayer` in
+  painter.glb, shown in place of the brush while her state is "shoot").
+- Hits on her: under `LAUNCH_FROM` she slides back on her feet with a flinch; from there up she's launched, thrown back
+  until she lands (no more spinning or running in the air).
+
 ## How to work here
 
 - Node 22: `source ~/.nvm/nvm.sh && nvm use 22`.
