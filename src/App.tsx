@@ -14,6 +14,7 @@ import { Environment } from "./world/Environment";
 import { Blockout } from "./world/Blockout";
 import { CoreColliders } from "./world/CoreColliders";
 import { FollowCamera } from "./world/FollowCamera";
+import { Armed } from "./games/armed/view";
 import { InputRouter } from "./world/InputRouter";
 import { DrawCallProbe } from "./world/DrawCallProbe";
 import { FpsCap, readFpsCap } from "./world/FpsCap";
@@ -93,6 +94,7 @@ export function App() {
             <Player />
           </Physics>
           <FollowCamera />
+          <Armed />
           <InputRouter />
           <ShellHandoff />
           <DrawCallProbe />

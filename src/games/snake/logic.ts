@@ -136,3 +136,13 @@ export function halve(snake: Snake): Snake {
   const length = Math.max(Math.min(START_LENGTH, snake.body.length), Math.ceil(snake.body.length / 2));
   return { ...snake, body: snake.body.slice(0, length), target: length };
 }
+
+/**
+ * A weapon hit on segment `index` (0: the head): the body is cut there, the tail falls away
+ * (never below its starting length). A hit on the head just makes it replan its way.
+ */
+export function cut(snake: Snake, index: number): Snake {
+  const length = Math.max(Math.min(START_LENGTH, snake.body.length), index);
+  if (index <= 0 || length >= snake.body.length) return { ...snake, path: [] };
+  return { ...snake, body: snake.body.slice(0, length), target: length, path: [] };
+}

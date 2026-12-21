@@ -105,3 +105,20 @@ export function halve(life: Life): Life {
   for (const i of living.slice(0, Math.floor(living.length / 2))) cells[i] = 0;
   return { ...life, cells, history: [], looping: 0 };
 }
+
+/**
+ * A weapon on the floor (games/armed): `on` paints live cells (the brush: a glider, heading
+ * where you swing, `dir` its sign on each axis), off clears a 3x3 around (x, y).
+ */
+export function strikeCells(life: Life, x: number, y: number, on: boolean, dir: [number, number] = [1, 1]): Life {
+  const cells = life.cells.slice();
+  const set = (cx: number, cy: number, v: 0 | 1) => void (cells[wrap(cy, life.size) * life.size + wrap(cx, life.size)] = v);
+  if (on) {
+    const sx = dir[0] < 0 ? -1 : 1;
+    const sy = dir[1] < 0 ? -1 : 1;
+    for (const [gx, gy] of [[0, -1], [1, 0], [-1, 1], [0, 1], [1, 1]] as const) set(x + gx * sx, y + gy * sy, 1);
+  } else {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) set(x + dx, y + dy, 0);
+  }
+  return { ...life, cells, looping: 0 };
+}

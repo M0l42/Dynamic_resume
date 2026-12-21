@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
-import { bodies } from "../../core/bodies";
+import { bodies, type HitTarget } from "../../core/bodies";
 import { useGame } from "../../core/store";
 import { PALETTE } from "../../world/Environment";
 import { PLAN } from "../../world/plan";
 import { cellAt, cellCenter, nearestFreeCell, valleyMap } from "../../world/snakeMap";
 import type { Toy } from "../../world/worldPlan";
-import { APPLES, DROPPED_MAX, MAX_LENGTH, dropApple, halve, init, step, type Snake } from "./logic";
+import { APPLES, DROPPED_MAX, MAX_LENGTH, cut, dropApple, halve, init, step, type Snake } from "./logic";
 
 /** Moves per second: a brisk run (12 m/s on the 2 m grid). */
 const MOVES_PER_SECOND = 6;
@@ -63,9 +63,21 @@ function LiveSnake({ toy }: { toy: Toy }) {
       return before - state.current.body.length;
     };
     bodies.snapTargets.add(snapped);
+    // Your weapons (games/armed): a hit on a segment cuts the snake there.
+    const target: HitTarget = {
+      spots: () => state.current.body.map((c) => ({ at: cellCenter(map, c), radius: 0.8 })),
+      hit: (i) => {
+        const before = state.current.body.length;
+        state.current = cut(state.current, i);
+        previous.current = previous.current.slice(0, state.current.body.length);
+        return state.current.body.length < before ? "cut" : "hit";
+      },
+    };
+    bodies.targets.add(target);
     return () => {
       bodies.snake = null;
       bodies.snapTargets.delete(snapped);
+      bodies.targets.delete(target);
       delete bodies.toyStates[toy.id];
     };
   });
@@ -108,7 +120,9 @@ function LiveSnake({ toy }: { toy: Toy }) {
     if (moved) {
       drawApples();
       const [hx, hz] = cellCenter(map, state.current.body[0]!);
-      bodies.toyStates[toy.id] = { length: state.current.body.length, eaten: state.current.eaten, apples: state.current.apples.length, headX: hx, headZ: hz };
+      const body = state.current.body;
+      const [mx, mz] = cellCenter(map, body[Math.floor(body.length / 2)]!);
+      bodies.toyStates[toy.id] = { length: body.length, eaten: state.current.eaten, apples: state.current.apples.length, headX: hx, headZ: hz, midX: mx, midZ: mz };
     }
     // Glide: each segment slides from where it was to where it is over one tick.
     const k = clock.current / tick;

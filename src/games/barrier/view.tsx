@@ -1,17 +1,20 @@
 import { playEvents } from "../../core/sfx";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BoxGeometry, Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
-import { bodies } from "../../core/bodies";
+import { BoxGeometry, Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh } from "three";
+import { bodies, type HitTarget } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown } from "../../core/input";
 import { useGame, type FightHud } from "../../core/store";
 import { useArsenal } from "../../core/arsenal";
+import { isMelee } from "../fight/arsenal";
 import { PLAN } from "../../world/plan";
 import { SNAKE_CELL, valleyMap } from "../../world/snakeMap";
 import { NearOnly } from "../../world/NearOnly";
-import { holdInHand, useArmAim } from "../../world/Arm";
+import { Pistols } from "../../world/Pistols";
 import type { Toy } from "../../world/worldPlan";
-import { PLAYER_HP, SLAM_LANDS, SLAM_TIME, WAKE_UP, isFree, nextRound, snap, standing, start, step, type Fight } from "./logic";
+import { HIT_RADIUS, PLAYER_HP, SLAM_LANDS, SLAM_TIME, WAKE_UP, isFree, nextRound, snap, standing, start, step, strike, type Fight } from "./logic";
+
+const always = () => true;
 
 // The high school game's colors: a blue post, a yellow head, a red arm.
 const COLORS = ["#1F3FD6", "#F2D32C", "#D8262B"].map((c) => new Color(c));
@@ -31,7 +34,6 @@ const GEOMETRY = [
 ];
 const HINGE = new Vector3(-0.375, 1.98, 0);
 
-const gunMaterial = new MeshStandardMaterial({ color: "#111214", roughness: 0.6, flatShading: true });
 const bulletMaterial = new MeshStandardMaterial({ color: "#FFE9A0", emissive: new Color("#FFC940"), emissiveIntensity: 1.4 });
 const dormantMaterials = COLORS.map((color) => new MeshStandardMaterial({ color, flatShading: true }));
 // Fighting barriers are instanced: their colors (and hit flashes) are per instance.
@@ -105,14 +107,6 @@ function hudOf(f: Fight): FightHud {
   };
 }
 
-/** Arm directions while shooting (props' frame, -Z ahead): out in front, a touch apart. */
-const AIM_LEFT: [number, number, number] = [-0.16, 0.0, -1];
-const AIM_RIGHT: [number, number, number] = [0.16, 0.0, -1];
-/** The pistols were modeled for a bigger body: shrunk to sit in this avatar's hand. */
-const GUN_SCALE = 0.55;
-/** The pistol's origin sits this far (props' frame) from the palm, so its grip (0.1 below the origin, scaled) is in the hand. */
-const GUN_IN_HAND: [number, number, number] = [0, 0.1 * GUN_SCALE, -0.05 * GUN_SCALE];
-
 function LiveFight({ toy }: { toy: Toy }) {
   const gauntletOn = useGame((s) => s.gauntlet !== null);
   const [initial] = useState(() => {
@@ -128,11 +122,8 @@ function LiveFight({ toy }: { toy: Toy }) {
   const scale = initial.round <= 1 ? BOSS_SCALE : 1;
   const shown = useRef("");
   const parts = useRef<(InstancedMesh | null)[]>([]);
-  const gunL = useRef<Group>(null);
-  const gunR = useRef<Group>(null);
-  // Both arms out ahead, each with its pistol (the gauntlet, when worn, is the left arm and aims itself).
-  useArmAim("left", gauntletOn ? null : AIM_LEFT);
-  useArmAim("right", AIM_RIGHT);
+  // A melee weapon in hand (the brush, the blade): you swing at them (games/armed) instead of shooting.
+  const melee = useArsenal((s) => isMelee(s.equipped));
   const bullets = useRef<InstancedMesh>(null);
   /** Each barrier's heading, kept once it's down so it topples where it faced. */
   const yaws = useRef<number[]>([]).current;
@@ -142,8 +133,21 @@ function LiveFight({ toy }: { toy: Toy }) {
     // The gauntlet's snap: half of them turn to dust.
     const snapped = () => snap(fight.current);
     bodies.snapTargets.add(snapped);
+    // Your swings (games/armed): every standing barrier is a target.
+    const target: HitTarget = {
+      spots: () => standing(fight.current).map((b) => ({ at: [b.x, b.z] as [number, number], radius: HIT_RADIUS * 0.8 })),
+      hit: (i, hit) => {
+        const f = fight.current;
+        const b = standing(f)[i];
+        if (!b) return null;
+        const events = strike(f, b, hit.damage, hit.dir, hit.knockback * 0.5);
+        return events.includes("down") ? "down" : events.length ? "hit" : null;
+      },
+    };
+    bodies.targets.add(target);
     return () => {
       bodies.snapTargets.delete(snapped);
+      bodies.targets.delete(target);
       delete bodies.toyStates[toy.id];
     };
   }, [toy.id]);
@@ -178,7 +182,8 @@ function LiveFight({ toy }: { toy: Toy }) {
         player: [p.x, p.z],
         facing: [-Math.sin(yaw), -Math.cos(yaw)],
         // You can't shoot while you concentrate on the gauntlet.
-        fire: (isDown(...KEYS.fire) || buttonDown(TOUCH.fire)) && !isDown(...KEYS.focus) && !buttonDown(TOUCH.focus),
+        fire: !isMelee(useArsenal.getState().equipped) && (isDown(...KEYS.fire) || buttonDown(TOUCH.fire)) && !isDown(...KEYS.focus) && !buttonDown(TOUCH.focus),
+        dodging: bodies.dodging,
       });
       if (events.includes("won")) {
       game.winFight();
@@ -243,10 +248,6 @@ function LiveFight({ toy }: { toy: Toy }) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
 
-    // Your pistols, one in each hand, pointing where you face.
-    if (gunL.current) holdInHand(gunL.current, "left", GUN_IN_HAND);
-    if (gunR.current) holdInHand(gunR.current, "right", GUN_IN_HAND);
-
     const mesh = bullets.current;
     if (mesh) {
       for (let i = 0; i < MAX_BULLETS; i++) {
@@ -270,16 +271,8 @@ function LiveFight({ toy }: { toy: Toy }) {
           castShadow
         />
       ))}
-      {[gunL, gunR].map((ref, i) => (
-        <group key={i} ref={ref} scale={GUN_SCALE}>
-          <mesh material={gunMaterial} position={[0, -0.1, 0.05]} rotation-x={-0.25} castShadow>
-            <boxGeometry args={[0.1, 0.24, 0.13]} />
-          </mesh>
-          <mesh material={gunMaterial} position={[0, 0.04, -0.14]} castShadow>
-            <boxGeometry args={[0.11, 0.12, 0.46]} />
-          </mesh>
-        </group>
-      ))}
+      {/* Your pistols, one in each hand, pointing where you face (the gauntlet, when worn, is the left arm and aims itself). */}
+      {!melee && <Pistols aiming={always} leftArm={!gauntletOn} />}
       <instancedMesh ref={bullets} args={[undefined, bulletMaterial, MAX_BULLETS]} frustumCulled={false}>
         <sphereGeometry args={[0.09, 6, 4]} />
       </instancedMesh>

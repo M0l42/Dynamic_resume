@@ -66,3 +66,15 @@ describe("the gauntlet's snap", () => {
     expect(halve({ ...s, body: [1, 2, 3, 4, 5], target: 5 }).body).toHaveLength(4);
   });
 });
+
+describe("a weapon on the snake", () => {
+  it("cuts it at the segment hit, never below its starting length; the head only replans", async () => {
+    const { cut } = await import("./logic");
+    const s = { body: Array.from({ length: 12 }, (_, i) => i), target: 12, path: [3], apples: [], eaten: 0, seed: 1 };
+    expect(cut(s, 8).body).toHaveLength(8);
+    expect(cut(s, 8).target).toBe(8);
+    expect(cut(s, 2).body).toHaveLength(4);
+    expect(cut(s, 0).body).toHaveLength(12);
+    expect(cut(s, 0).path).toEqual([]);
+  });
+});

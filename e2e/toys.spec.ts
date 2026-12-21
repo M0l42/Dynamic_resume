@@ -466,3 +466,57 @@ test("training dummies by the arena: the brush swings and the pistols shoot thei
   }
   await expect.poll(async () => (await yard()).hp1!).toBeLessThan(before);
 });
+
+test("your weapons anywhere: the brush paints the life floor, a punch clears it, the pistols shoot the snake (arsenal)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("arsenal", JSON.stringify({ unlocked: ["fists", "pistols", "brush"], equipped: "brush" })));
+  await openWorld(page);
+  // On the life floor, facing along it: a brush swing paints a glider.
+  const floor = await page.evaluate(() => {
+    const g = (window.__game.scene() as { getObjectByName: (n: string) => { updateWorldMatrix: (a: boolean, b: boolean) => void; matrixWorld: { elements: number[] } } }).getObjectByName("life-floor");
+    g.updateWorldMatrix(true, false);
+    const e = g.matrixWorld.elements;
+    return [e[12]!, e[13]!, e[14]!] as [number, number, number];
+  });
+  await page.evaluate(([x, y, z]) => {
+    window.__game.teleport(x, y + 1.5, z + 2);
+    window.__game.setWalkYaw(0); // facing -Z, over the floor's middle
+  }, floor);
+  await expect.poll(() => page.evaluate(() => window.__game.toy("armed").free ?? 0), { timeout: 15_000 }).toBe(1);
+  const population = () => page.evaluate(() => window.__game.toy("game-of-life").population ?? -1);
+  await page.keyboard.press("KeyF");
+  await expect.poll(population).toBeGreaterThan(0);
+  const painted = await population();
+  expect(painted).toBeGreaterThanOrEqual(5);
+  // Fists clear cells.
+  await page.keyboard.press("Digit1");
+  await page.waitForTimeout(600);
+  await page.keyboard.press("KeyF");
+  await expect.poll(population).toBeLessThan(painted);
+
+  // The snake out: two pistol shots down its length cut it shorter.
+  const button = (await page.evaluate(() => window.__game.toyButton("snake-ai")))!;
+  await page.evaluate(([x, , z]) => window.__game.teleport(x + 0.6, 1.5, z), button);
+  await expect.poll(() => nearby(page)).toBe("toy:snake-ai");
+  await page.keyboard.press("KeyE");
+  await page.keyboard.press("Digit2");
+  await expect(page.locator(".arsenal-slot.on")).toHaveAttribute("title", "Pistols");
+  // Once it has eaten, it's long enough to cut (it starts at 4, each apple adds 3).
+  await expect.poll(() => page.evaluate(() => window.__game.toy("snake-ai").eaten ?? 0), { timeout: 40_000 }).toBeGreaterThan(0);
+  const shotsBefore = await page.evaluate(() => window.__game.toy("armed").shots ?? 0);
+  // Stand beside the middle of its body, facing it, and shoot.
+  let cut = false;
+  for (let k = 0; k < 20 && !cut; k++) {
+    const before = await page.evaluate(() => window.__game.toy("snake-ai").length ?? 0);
+    await page.evaluate(() => {
+      const s = window.__game.toy("snake-ai");
+      window.__game.teleport((s.midX ?? 0) + 5, 1.5, s.midZ ?? 0);
+      window.__game.setWalkYaw(Math.PI / 2); // facing -X, at the middle of its body
+    });
+    await page.keyboard.press("KeyF");
+    await page.waitForTimeout(250);
+    cut = (await page.evaluate(() => window.__game.toy("snake-ai").length ?? 0)) < before;
+  }
+  expect(await page.evaluate(() => window.__game.toy("armed").shots ?? 0)).toBeGreaterThan(shotsBefore);
+  expect(cut).toBe(true);
+});

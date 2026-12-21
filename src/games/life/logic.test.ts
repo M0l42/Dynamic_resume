@@ -51,3 +51,17 @@ describe("the gauntlet's snap", () => {
     expect(population(halve(life))).toBe(before - Math.floor(before / 2));
   });
 });
+
+describe("a weapon on the floor", () => {
+  it("the brush paints a glider, anything else clears a 3x3", async () => {
+    const { strikeCells, population, init, alive } = await import("./logic");
+    const empty = init(24, []);
+    const painted = strikeCells(empty, 10, 10, true);
+    expect(population(painted)).toBe(5);
+    const full = init(24, Array.from({ length: 24 * 24 }, (_, i): [number, number] => [i % 24, Math.floor(i / 24)]));
+    const cleared = strikeCells(full, 5, 5, false);
+    expect(population(cleared)).toBe(24 * 24 - 9);
+    expect(alive(cleared, 5, 5)).toBe(false);
+    expect(alive(cleared, 7, 5)).toBe(true);
+  });
+});

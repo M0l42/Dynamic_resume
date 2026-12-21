@@ -5,6 +5,19 @@ import type { ResumePoint } from "./resumePoint";
 import type { AvatarPose } from "../world/avatarPose";
 import type { RockRay } from "../controllers/climbPose";
 import type { ClimbState, Route } from "../games/climb/logic";
+import type { Spot } from "../games/fight/targets";
+import type { Weapon } from "../games/fight/arsenal";
+
+/** A swing or a shot of yours landing on something (games/armed). */
+export type Hit = { kind: "melee" | "shot"; weapon: Weapon; damage: number; knockback: number; heavy: boolean; from: [number, number]; dir: [number, number] };
+/** Something your weapons can hit out in the world: a toy puts up its spots and takes the hits. */
+export type HitTarget = {
+  spots(): Spot[];
+  /** Spot `i` takes `hit`: a sound event ("hit", "down") or null. */
+  hit(i: number, hit: Hit): string | null;
+  /** A swing landing on the ground at `point` (the life floor paints or clears cells). */
+  ground?(point: [number, number], hit: Hit): string | null;
+};
 
 /**
  * Per-frame shared state that must NOT go through React (it changes every frame).
@@ -66,6 +79,10 @@ export const bodies = {
    * halves itself (the barrier fight, the snake, the life grid) and returns what it took.
    */
   snapTargets: new Set<() => number>(),
+  /** What your weapons hit out in the world (games/armed): every live toy that can be hit registers itself. */
+  targets: new Set<HitTarget>(),
+  /** You're rolling through your i-frames right now (games/armed): what would hit you misses. */
+  dodging: false,
   /** Live state of the M3 toys, by id (for the test hook): the life grid's generation... */
   toyStates: {} as Record<string, Record<string, number>>,
   /** The DOOH slide atlas once drawn (render/slides.ts), for the test hook. */

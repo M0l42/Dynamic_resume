@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh } from "three";
-import { bodies } from "../../core/bodies";
+import { bodies, type HitTarget } from "../../core/bodies";
 import { useGame } from "../../core/store";
 import { PALETTE } from "../../world/Environment";
 import type { Toy } from "../../world/worldPlan";
-import { halve, init, population, step, type Life } from "./logic";
+import { halve, init, population, step, strikeCells, type Life } from "./logic";
 
 /** Cells across the grid, and generations per second while it runs. */
 export const LIFE_SIZE = 24;
@@ -56,7 +56,34 @@ export function LifeFloor({ toy }: { toy: Toy }) {
       return before - population(life.current);
     };
     bodies.snapTargets.add(target);
-    return () => void bodies.snapTargets.delete(target);
+    // Your weapons (games/armed): a swing on the floor paints cells (the brush) or clears them.
+    const struck: HitTarget = {
+      spots: () => [],
+      hit: () => null,
+      ground: (point, hit) => {
+        const dx = point[0] - center[0];
+        const dz = point[1] - center[2];
+        const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+        // Into the grid's frame (its group is turned by `yaw` about Y).
+        const lx = c * dx - s * dz;
+        const lz = s * dx + c * dz;
+        const x = Math.floor((lx + w / 2) / cell);
+        const y = Math.floor((lz + w / 2) / cell);
+        if (x < 0 || y < 0 || x >= LIFE_SIZE || y >= LIFE_SIZE) return null;
+        const brush = hit.weapon === "brush";
+        const fx = c * hit.dir[0] - s * hit.dir[1];
+        const fz = s * hit.dir[0] + c * hit.dir[1];
+        life.current = strikeCells(life.current, x, y, brush, [fx, fz]);
+        paint();
+        bodies.toyStates[toy.id] = { ...bodies.toyStates[toy.id], population: population(life.current) };
+        return brush ? "paint" : "hit";
+      },
+    };
+    bodies.targets.add(struck);
+    return () => {
+      bodies.snapTargets.delete(target);
+      bodies.targets.delete(struck);
+    };
   });
 
   useFrame((_, delta) => {
@@ -65,12 +92,12 @@ export function LifeFloor({ toy }: { toy: Toy }) {
     if (clock.current < 1 / GENERATIONS_PER_SECOND) return;
     clock.current = 0;
     life.current = step(life.current);
-    bodies.toyStates[toy.id] = { generation: life.current.generation };
+    bodies.toyStates[toy.id] = { generation: life.current.generation, population: population(life.current) };
     paint();
   });
 
   return (
-    <group position={center} rotation-y={yaw}>
+    <group name="life-floor" position={center} rotation-y={yaw}>
       <instancedMesh ref={ref} args={[undefined, cellMaterial, LIFE_SIZE * LIFE_SIZE]} frustumCulled={false}>
         <boxGeometry args={[cell * 0.84, 0.1, cell * 0.84]} />
       </instancedMesh>

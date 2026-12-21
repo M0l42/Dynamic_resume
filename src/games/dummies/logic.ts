@@ -5,14 +5,15 @@
  * dummy knocked down stands back up, full, after a moment. Pure (9A): no three.js, no React.
  */
 
-import { inReach, type Fighter, type Move } from "../fight/fighter";
+import type { Fighter, Move } from "../fight/fighter";
+import { PISTOL, meleeHits, shotHit, type Spot } from "../fight/targets";
 
 export type Vec2 = [number, number];
 export type Dummy = { at: Vec2; hp: number; /** Seconds since its last hit (it wobbles). */ hitAgo: number; /** Seconds left lying down (0: standing). */ down: number };
 
 export const DUMMY = { hp: 30, down: 3, radius: 0.35 } as const;
 /** A pistol shot: damage, range (m) and how far off your aim (radians) it still finds a dummy. */
-export const SHOT = { damage: 2, range: 22, cone: 0.12 } as const;
+export const SHOT = PISTOL;
 
 export function dummies(spots: Vec2[]): Dummy[] {
   return spots.map((at) => ({ at: [...at], hp: DUMMY.hp, hitAgo: 99, down: 0 }));
@@ -33,7 +34,8 @@ export function tick(ds: Dummy[], dt: number): ("up")[] {
   return events;
 }
 
-function damage(d: Dummy, amount: number): "hit" | "down" {
+/** A hit for `amount` HP: it wobbles, or goes down at 0 (and gets back up after a while). */
+export function damage(d: Dummy, amount: number): "hit" | "down" {
   d.hp = Math.max(0, d.hp - amount);
   d.hitAgo = 0;
   if (d.hp > 0) return "hit";
@@ -41,29 +43,28 @@ function damage(d: Dummy, amount: number): "hit" | "down" {
   return "down";
 }
 
+/** The standing dummies as targets (games/fight/targets.ts); `index` maps back to the list. */
+export function spotsOf(ds: Dummy[]): { spots: Spot[]; index: number[] } {
+  const index: number[] = [];
+  const spots: Spot[] = [];
+  ds.forEach((d, i) => {
+    if (d.down > 0) return;
+    index.push(i);
+    spots.push({ at: d.at, radius: DUMMY.radius });
+  });
+  return { spots, index };
+}
+
 /** A swing landing now (the fight core's `striking`): every standing dummy in its reach and arc takes it. */
 export function swingAt(ds: Dummy[], f: Fighter, move: Move, scale = 1): ("hit" | "down")[] {
-  const out: ("hit" | "down")[] = [];
-  for (const d of ds) if (d.down === 0 && inReach(f, move, d.at, DUMMY.radius)) out.push(damage(d, move.damage * scale));
-  return out;
+  const { spots, index } = spotsOf(ds);
+  return meleeHits(f, move, spots).map((k) => damage(ds[index[k]!]!, move.damage * scale));
 }
 
 /** A pistol shot from `from` along `dir` (unit): the nearest standing dummy within the cone takes it; returns its index or -1. */
 export function shootAt(ds: Dummy[], from: Vec2, dir: Vec2): { index: number; result: "hit" | "down" | null } {
-  let best = -1;
-  let bestDist = Infinity;
-  ds.forEach((d, i) => {
-    if (d.down > 0) return;
-    const dx = d.at[0] - from[0];
-    const dz = d.at[1] - from[1];
-    const dist = Math.hypot(dx, dz);
-    if (dist > SHOT.range || dist < 1e-6) return;
-    const off = Math.acos(Math.max(-1, Math.min(1, (dx * dir[0] + dz * dir[1]) / dist)));
-    // Wider for a close dummy: its body covers more of your view.
-    if (off <= SHOT.cone + Math.atan(DUMMY.radius / dist) && dist < bestDist) {
-      best = i;
-      bestDist = dist;
-    }
-  });
-  return { index: best, result: best >= 0 ? damage(ds[best]!, SHOT.damage) : null };
+  const { spots, index } = spotsOf(ds);
+  const k = shotHit(from, dir, spots, SHOT.range, SHOT.cone);
+  const i = k >= 0 ? index[k]! : -1;
+  return { index: i, result: i >= 0 ? damage(ds[i]!, SHOT.damage) : null };
 }

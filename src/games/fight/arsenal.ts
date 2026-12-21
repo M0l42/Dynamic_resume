@@ -48,3 +48,6 @@ export function parse(saved: string | null): Arsenal {
 export function kitOf(w: Weapon): Kit {
   return w === "brush" || w === "blade" ? BRUSH : FISTS;
 }
+
+/** A weapon you swing (the brush, the blade), rather than punch or shoot with. */
+export const isMelee = (w: Weapon) => w === "brush" || w === "blade";

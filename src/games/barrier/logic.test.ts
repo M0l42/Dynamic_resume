@@ -197,3 +197,26 @@ describe("the gauntlet's snap", () => {
     expect(boss.barriers[0]!.hp).toBe(BOSS_HP / 2);
   });
 });
+
+describe("melee on the barrier (games/armed)", () => {
+  it("a swing takes HP (a pistol shot is 1) and knocks it back; the last one down wins", async () => {
+    const { strike, MELEE_PER_HP } = await import("./logic");
+    const f = start(1, [0, 0]);
+    const b = f.barriers[0]!;
+    expect(strike(f, b, 4 * MELEE_PER_HP, [0, 1], 1)).toEqual(["hit"]);
+    expect(b.hp).toBe(BOSS_HP - 4);
+    expect(b.z).toBeGreaterThan(0.5);
+    expect(strike(f, b, 1, [0, 1], 0)).toEqual(["hit"]);
+    expect(b.hp).toBe(BOSS_HP - 5); // never less than 1
+    strike(f, b, 100 * MELEE_PER_HP, [0, 1], 0);
+    expect(b.down).toBe(0);
+    expect(strike(f, b, 3, [0, 1], 0)).toEqual([]);
+    expect(step(f, DT, { player: [5, 5], facing: [0, 1], fire: false })).toContain("won");
+  });
+  it("a roll through your i-frames makes its slam miss", () => {
+    const f = start(1, [0, 0]);
+    const events = run(f, 30, () => ({ player: [0, 0.5], facing: [0, 1], fire: false, dodging: true }));
+    expect(events).not.toContain("hurt");
+    expect(f.playerHp).toBe(PLAYER_HP);
+  });
+});

@@ -58,7 +58,7 @@ export type Fight = {
   fieldCell: number;
   fieldAge: number;
 };
-export type Input = { player: Vec2; /** Unit vector the player faces. */ facing: Vec2; fire: boolean };
+export type Input = { player: Vec2; /** Unit vector the player faces. */ facing: Vec2; fire: boolean; /** Rolling through your i-frames: a slam misses. */ dodging?: boolean };
 export type Event = "shot" | "hit" | "down" | "hurt" | Result;
 
 export const PLAYER_HP = 5;
@@ -382,7 +382,7 @@ export function step(f: Fight, dt: number, input: Input): Event[] {
       const before = b.slam;
       b.slam += dt;
       const lands = SLAM_TIME * SLAM_LANDS;
-      if (before < lands && b.slam >= lands && d < SLAM_REACH && f.invulnerable === 0) {
+      if (before < lands && b.slam >= lands && d < SLAM_REACH && f.invulnerable === 0 && !input.dodging) {
         f.playerHp -= 1;
         f.invulnerable = INVULNERABLE;
         b.struck = true;
@@ -455,4 +455,22 @@ export function snap(f: Fight): number {
   const dusted = up.filter((_, i) => i % 2 === 1);
   for (const b of dusted) Object.assign(b, { hp: 0, down: 0, dust: true });
   return dusted.length;
+}
+
+/** A melee weapon's damage in barrier HP (a pistol shot is 1): a jab ~1, the brush's slam ~4. */
+export const MELEE_PER_HP = 3;
+
+/**
+ * A swing of yours lands on a standing barrier (games/armed: the brush or the blade in this
+ * fight): damage in the fight core's points, knocked back along `dir` (unit) by `push` m.
+ */
+export function strike(f: Fight, b: Barrier, damage: number, dir: Vec2, push: number): Event[] {
+  if (f.result || b.down >= 0 || b.hp <= 0) return [];
+  b.hp -= Math.max(1, Math.round(damage / MELEE_PER_HP));
+  b.hurt = 0.1;
+  b.slam = 0;
+  tryMove(f, b, dir[0] * push, dir[1] * push);
+  if (b.hp > 0) return ["hit"];
+  b.down = 0;
+  return ["hit", "down"];
 }

@@ -37,8 +37,7 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
   purple dungarees, lilac shoes, purple paint. The Smash countdown shows the fact line `smashFact` (EN/FR).
 - Training dummies done (step 3, part 2): `games/dummies` beside the arena pad (`TrainingYard`, paused during the
   Smash fight); test hook `toy("training-yard")` (near, hp0-2, shots, pistols).
-- Next: weapons hitting the other toys and usable anywhere, then step 4 (the rift's duel, an original time-bending
-  duelist).
+- Next: step 4 (the rift's duel, an original time-bending duelist).
 
 ## Mira's redesign and the Smash fight's feel (2026-12-22)
 
@@ -47,6 +46,16 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
   painter.glb, shown in place of the brush while her state is "shoot").
 - Hits on her: under `LAUNCH_FROM` she slides back on her feet with a flinch; from there up she's launched, thrown back
   until she lands (no more spinning or running in the air).
+
+## Fight step 3 finished: weapons anywhere (2026-12-22)
+
+- `games/armed/view.tsx` (mounted in App, outside Physics) owns your weapon whenever no game has the keys
+  (`busy()`: Smash fight, rift run, a gym set, carrying, posed, not walking). In the barrier fight it only swings
+  with a melee weapon (the fight's pistols otherwise) and always rolls (`bodies.dodging` makes a slam miss).
+- Targets: a toy adds a `HitTarget` to `bodies.targets` (spots + `hit()`, optional `ground()`); picking is pure in
+  `games/fight/targets.ts`. Registered: training dummies, barriers, snake segments, the life floor.
+- Pistols: `world/Pistols.tsx`, shared with the barrier fight. Test hook: `toy("armed")` (free, shots, state, targets);
+  `toy("game-of-life").population`, `toy("snake-ai").midX/midZ`.
 
 ## How to work here
 
