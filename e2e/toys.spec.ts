@@ -520,3 +520,36 @@ test("your weapons anywhere: the brush paints the life floor, a punch clears it,
   expect(await page.evaluate(() => window.__game.toy("armed").shots ?? 0)).toBeGreaterThan(shotsBefore);
   expect(cut).toBe(true);
 });
+
+test("the rift's duel: last the dodging and Kairo steps in; your hits take his HP bar down; walking off ends it (M5)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openWorld(page);
+  const pad = (await page.evaluate(() => window.__game.toyButton("rift")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  await expect.poll(() => nearby(page)).toBe("toy:rift");
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("rift"));
+  await expect.poll(async () => (await state()).phase, { timeout: 15_000 }).toBe(2);
+  // (His AI off for the test: it checks the wiring; his fighting is unit-tested.)
+  await page.evaluate(() => window.__game.riftSkip(true));
+  await expect.poll(async () => (await state()).phase, { timeout: 10_000 }).toBe(4);
+  await expect(page.locator(".smash-fact", { hasText: "Ekko" })).toBeVisible();
+  await expect.poll(async () => (await state()).duel, { timeout: 10_000 }).toBe(1);
+  // Close in on him, facing him, and swing until his bar drops.
+  let hit = false;
+  for (let k = 0; k < 40 && !hit; k++) {
+    await page.evaluate(() => {
+      const s = window.__game.toy("rift");
+      window.__game.teleport((s.kx ?? 0) + 1.2, 1.5, s.kz ?? 0);
+      window.__game.setWalkYaw(Math.PI / 2); // facing -X, at him
+    });
+    await page.keyboard.press("KeyF");
+    await page.waitForTimeout(350);
+    hit = ((await state()).foeHp ?? 140) < 140;
+  }
+  expect(hit).toBe(true);
+  await expect(page.locator(".fight-bar[aria-label='Kairo']")).toBeVisible();
+  // Walking off the rift gives up: the run ends.
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x + 40, y + 1.5, z), pad);
+  await expect.poll(async () => (await state()).phase, { timeout: 10_000 }).toBe(3);
+});

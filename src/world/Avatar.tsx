@@ -126,7 +126,7 @@ function applyLook(root: Group, look: Look, gauntlet: boolean) {
 }
 
 /** The held weapons' colors (scripts/build-avatar.ts builds them one material per color). */
-const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#9B4DE0" };
+const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#9B4DE0", BladeGrip: "#3A2A22", BladeBrass: "#C9A24A", BladeSteel: "#C8CDD3", BladeAmber: "#FFB23A" };
 
 /** The gauntlet's glove color and its five stones' materials (colors from the game's rules), found in the model. */
 function gauntletMaterials(root: Group): MeshStandardMaterial[] {
@@ -138,6 +138,7 @@ function gauntletMaterials(root: Group): MeshStandardMaterial[] {
     if (material.name === "Gauntlet") material.color.set(GAUNTLET_WHITE);
     const weapon = WEAPON_TINT[material.name];
     if (weapon) material.color.set(weapon);
+    if (material.name === "BladeAmber") material.emissive.set(weapon!), (material.emissiveIntensity = 0.7);
     const stone = /^stone(\d)$/.exec(material.name);
     if (stone) {
       const i = Number(stone[1]);
@@ -211,7 +212,7 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
   const lastPose = useRef<AvatarPose | null>(null);
   const stones = useMemo(() => gauntletMaterials(model), [model]);
   /** The held weapon meshes, shown when equipped (core/arsenal.ts) and the hands are free. */
-  const held = useMemo(() => ({ brush: model.getObjectByName("Brush") ?? null }), [model]);
+  const held = useMemo(() => ({ brush: model.getObjectByName("Brush") ?? null, blade: model.getObjectByName("Blade") ?? null }), [model]);
   useEffect(() => {
     bodies.rig = { hand: bones.hand, shoulder: bones.upper, stones };
     return () => {
@@ -235,7 +236,10 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
     const active = w > 0 ? lastPose.current : null;
 
     // The weapon in hand: while walking free (not posed, climbing or carrying a tray).
-    if (held.brush) held.brush.visible = !standalone && !pose && useArsenal.getState().equipped === "brush" && useGame.getState().carrying === null;
+    const hands = !standalone && !pose && useGame.getState().carrying === null;
+    const holding = useArsenal.getState().equipped;
+    if (held.brush) held.brush.visible = hands && holding === "brush";
+    if (held.blade) held.blade.visible = hands && holding === "blade";
 
     // Which clip: the pose's, or the walk's.
     const walker = standalone ? null : bodies.walker;

@@ -53,3 +53,23 @@ describe("dodge the skillshots", () => {
     expect(step(r, DT, { ...idle, you: [8, 0], rewind: true }, C)).not.toContain("rewind");
   });
 });
+
+describe("then the duel", () => {
+  it("lasting DUEL_AT seconds stops the skillshots and calls the duel; endDuel ends the run", async () => {
+    const { DUEL_AT, endDuel, init, step } = await import("./logic");
+    const r = init(3);
+    step(r, 0.01, { you: [0, 0], start: true, rewind: false, away: false }, [0, 0]);
+    const events: string[] = [];
+    // Invulnerable throughout (as if every shot missed): just time passing.
+    for (let t = 0; t < 3 + DUEL_AT + 0.5; t += 0.05) {
+      r.invulnerable = 1;
+      events.push(...step(r, 0.05, { you: [0, 0], start: false, rewind: false, away: false }, [0, 0]));
+    }
+    expect(events).toContain("duel");
+    expect(r.phase).toBe("duel");
+    expect(r.shots).toHaveLength(0);
+    endDuel(r, true);
+    expect(r.phase).toBe("over");
+    expect(r.won).toBe(true);
+  });
+});

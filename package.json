@@ -17,7 +17,8 @@
     "check:privacy": "tsx scripts/check-privacy.ts",
     "assets": "tsx scripts/assets.ts",
     "avatar": "tsx scripts/build-avatar.ts",
-    "painter": "tsx scripts/build-painter.ts"
+    "painter": "tsx scripts/build-painter.ts",
+    "duelist": "tsx scripts/build-duelist.ts"
   },
   "private": true,
   "dependencies": {

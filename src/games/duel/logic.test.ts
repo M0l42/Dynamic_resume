@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { FISTS } from "../fight/kits";
+import { DASH, FIELD, FOE_HP, INTRO, REWIND, RING, YOU_HP, YOUR_REWIND, start, step, type Duel, type Input } from "./logic";
+
+const DT = 1 / 60;
+const still = (you: [number, number] = [0, 0], over: Partial<Input> = {}): Input => ({ you, facing: [0, 1], attack: false, block: false, dodge: false, dir: [0, 0], rewind: false, away: false, ...over });
+function run(d: Duel, seconds: number, input: (d: Duel) => Input) {
+  const events: string[] = [];
+  for (let t = 0; t < seconds; t += DT) events.push(...step(d, DT, input(d)));
+  return events;
+}
+/** A duel already past its intro, his AI off: he does only what a test tells him. */
+function fight(foeAt: [number, number] = [0, 6]): Duel {
+  const d = start(foeAt, [0, 0], FISTS, 3);
+  d.foe.brain = false;
+  run(d, INTRO + DT, () => still());
+  return d;
+}
+
+describe("the rift's duel with Kairo", () => {
+  it("steps in, then GO; walking off gives up", () => {
+    const d = start([0, 6], [0, 0], FISTS);
+    expect(run(d, INTRO + 0.05, () => still())).toContain("go");
+    expect(d.phase).toBe("fight");
+    expect(step(d, DT, still([0, 0], { away: true }))).toEqual(["gave-up"]);
+  });
+
+  it("his ring hits you on the way out and again on the way back; a roll lets it by", () => {
+    const d = fight();
+    d.foe.action = { kind: "throw", t: 0 };
+    const events = run(d, RING.windup + 1.6, () => still());
+    expect(events.filter((e) => e === "hurt")).toHaveLength(2);
+    expect(d.youHp).toBe(YOU_HP - 2 * RING.damage);
+    expect(d.foe.ring).toBeNull(); // back in his hand
+
+    const e = fight();
+    e.foe.action = { kind: "throw", t: 0 };
+    // Roll just as it arrives (it reaches you after the windup and ~6 m of flight).
+    let rolled = false;
+    const ev = run(e, RING.windup + 0.5, (x) => {
+      const near = x.foe.ring && !x.foe.ring.back && Math.hypot(x.foe.ring.pos[0], x.foe.ring.pos[1]) < 2.2;
+      const go = Boolean(near) && !rolled;
+      if (go) rolled = true;
+      return still([0, 0], { dodge: go, dir: [1, 0] });
+    });
+    expect(ev).not.toContain("hurt");
+  });
+
+  it("his dash-strike winds up, then goes through where you stood", () => {
+    const d = fight([0, 6]);
+    d.foe.action = { kind: "windup", t: 0, dir: [0, -1] };
+    const events = run(d, DASH.windup + DASH.time + 0.05, () => still());
+    expect(events).toContain("dash");
+    expect(d.youHp).toBe(YOU_HP - DASH.damage);
+    expect(d.moveYou === null || d.moveYou[1] < 0).toBe(true);
+  });
+
+  it("his field slows you once it's live, not before, and not outside it", () => {
+    const d = fight();
+    d.foe.field = { at: [0, 0], delay: FIELD.delay, left: FIELD.time };
+    step(d, DT, still());
+    expect(d.slowed).toBe(false);
+    run(d, FIELD.delay, () => still());
+    expect(d.slowed).toBe(true);
+    step(d, DT, still([FIELD.radius + 1, 0]));
+    expect(d.slowed).toBe(false);
+  });
+
+  it("your hits take his HP; knocked out once, he rewinds with some back; twice, you win", () => {
+    const d = fight([0, 1.2]);
+    let events: string[] = [];
+    // Jab after jab, facing him, until it's over.
+    for (let k = 0; k < 400 && d.phase === "fight"; k++) {
+      events.push(...run(d, 0.05, () => still([0, 0], { attack: true })));
+      events.push(...run(d, 0.3, () => still()));
+      if (d.foe.action.kind === "rewind") {
+        events.push(...run(d, REWIND.time + 0.05, () => still()));
+        d.foe.f.pos = [0, 1.2];
+      }
+      d.foe.f.state = { kind: "idle" };
+    }
+    expect(events.filter((e) => e === "hit").length).toBeGreaterThan(10);
+    expect(events).toContain("foe-rewind");
+    expect(events).toContain("won");
+    expect(d.foe.rewound).toBe(true);
+    void FOE_HP;
+  });
+
+  it("your R takes you back 3 s with some HP, then waits", () => {
+    const d = fight([0, 20]);
+    run(d, 1, () => still([0, 0]));
+    d.youHp = 50;
+    run(d, 3.2, (x) => still([x.clock, 0]));
+    const ev = step(d, DT, still([5, 0], { rewind: true }));
+    expect(ev).toContain("rewind");
+    expect(d.youHp).toBe(50 + YOUR_REWIND.heal);
+    expect(d.moveYou![0]).toBeLessThan(3);
+    expect(step(d, DT, still([5, 0], { rewind: true }))).not.toContain("rewind");
+  });
+
+  it("with his AI on, he fights back: you lose standing still", () => {
+    const d = start([0, 8], [0, 0], FISTS, 11);
+    const events = run(d, 60, () => still());
+    expect(events).toContain("lost");
+    expect(events.some((e) => e === "throw" || e === "dash" || e === "swing")).toBe(true);
+  });
+});

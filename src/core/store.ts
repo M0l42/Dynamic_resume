@@ -21,7 +21,9 @@ export type FightHud = {
 
 export type ParkourHud = { phase: "idle" | "running" | "done" | "fell"; t: number; time: number | null; best: number | null; improved: boolean };
 export type GymHud = { station: "bench" | "pullup" | "squat" | "treadmill"; /** A treadmill run: speed (km/h), meters run, seconds left. */ run?: { kmh: number; m: number; left: number }; phase: "idle" | "lifting" | "done"; reps: number; fails: number; cursor: number; zone: number; kg: number; best: number | null; improved: boolean };
-export type RiftHud = { phase: "idle" | "countdown" | "running" | "over"; t: number; hp: number; rewindIn: number; best: number | null; improved: boolean };
+/** The rift's duel (games/duel): its phase, both HP bars, your R, the intro's seconds left. */
+export type DuelHud = { phase: "intro" | "fight" | "won" | "lost" | "gave-up"; you: number; youMax: number; foe: number; foeMax: number; rewindIn: number; intro: number; slowed: boolean };
+export type RiftHud = { phase: "idle" | "countdown" | "running" | "duel" | "over"; t: number; hp: number; rewindIn: number; best: number | null; improved: boolean; duel?: DuelHud; won?: boolean | null };
 export type MarathonHud = { phase: "idle" | "countdown" | "running" | "done" | "dq"; t: number; next: number; total: number; time: number | null; best: number | null; improved: boolean };
 export type SmashHud = {
   phase: "intro" | "fight" | "won" | "lost" | "gave-up";

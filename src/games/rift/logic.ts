@@ -3,12 +3,13 @@
  * skillshots come at you from all round, each shown first as a line on the ground; they
  * come faster and more often as you last. 3 HP. Ekko's R, Chronobreak: back to where you
  * were 3 s ago (his ghost marks it), healing 1 HP, then a cooldown. Your score is how
- * long you last. Pure (9A).
+ * long you last. Last DUEL_AT seconds and the skillshots stop: Kairo steps in for a duel
+ * (games/duel); the view runs it and ends the run with `endDuel`. Pure (9A).
  */
 
 export type Vec2 = [number, number];
 export type Shot = { from: Vec2; dir: Vec2; speed: number; warn: number; t: number; kind: number };
-export type Phase = "idle" | "countdown" | "running" | "over";
+export type Phase = "idle" | "countdown" | "running" | "duel" | "over";
 export type Run = {
   phase: Phase;
   t: number;
@@ -22,9 +23,11 @@ export type Run = {
   seed: number;
   /** Where Chronobreak sends you this frame (for the view to apply). */
   rewindTo: Vec2 | null;
+  /** How the duel ended (null: no duel this run, or not over yet). */
+  won: boolean | null;
 };
 export type Input = { you: Vec2; start: boolean; rewind: boolean; away: boolean };
-export type Event = "go" | "hit" | "rewind" | "over" | "gave-up";
+export type Event = "go" | "hit" | "rewind" | "duel" | "over" | "gave-up";
 
 export const HP = 3;
 export const COUNTDOWN = 3;
@@ -32,10 +35,12 @@ export const RADIUS = 11; // the rift: shots come from this far out
 export const WARN = 0.7; // seconds a skillshot's line shows before it fires
 export const REWIND_BACK = 3;
 export const REWIND_COOLDOWN = 12;
+/** Last this long dodging and the duel begins. */
+export const DUEL_AT = 20;
 const HIT_RADIUS = 0.65;
 
 const rand = (r: Run) => (r.seed = (r.seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-export const init = (seed = 5): Run => ({ phase: "idle", t: 0, hp: HP, shots: [], nextShot: 1, trail: [], rewindIn: 0, invulnerable: 0, seed, rewindTo: null });
+export const init = (seed = 5): Run => ({ phase: "idle", t: 0, hp: HP, shots: [], nextShot: 1, trail: [], rewindIn: 0, invulnerable: 0, seed, rewindTo: null, won: null });
 
 /** Shots per second at time t: it ramps up. */
 export const rate = (t: number) => 0.8 + t * 0.06;
@@ -44,9 +49,11 @@ export function step(r: Run, dt: number, input: Input, center: Vec2): Event[] {
   const events: Event[] = [];
   r.rewindTo = null;
   if (r.phase === "idle" || r.phase === "over") {
-    if (input.start) Object.assign(r, { phase: "countdown", t: 0, hp: HP, shots: [], nextShot: 1, trail: [], rewindIn: 0, invulnerable: 0 });
+    if (input.start) Object.assign(r, { phase: "countdown", t: 0, hp: HP, shots: [], nextShot: 1, trail: [], rewindIn: 0, invulnerable: 0, won: null });
     return events;
   }
+  // The duel runs on its own rules (games/duel); the view ends it.
+  if (r.phase === "duel") return events;
   if (input.away) {
     Object.assign(r, { phase: "idle", shots: [] });
     return ["gave-up"];
@@ -103,8 +110,16 @@ export function step(r: Run, dt: number, input: Input, center: Vec2): Event[] {
   if (r.hp <= 0) {
     r.phase = "over";
     events.push("over");
+  } else if (r.t >= DUEL_AT) {
+    Object.assign(r, { phase: "duel", shots: [] });
+    events.push("duel");
   }
   return events;
+}
+
+/** The duel's over (or given up): the run ends, its time is the dodging part. */
+export function endDuel(r: Run, won: boolean | null) {
+  Object.assign(r, { phase: "over", won, shots: [] });
 }
 
 export const shotAt = (s: Shot): Vec2 => [s.from[0] + s.dir[0] * s.speed * s.t, s.from[1] + s.dir[1] * s.speed * s.t];

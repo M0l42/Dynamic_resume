@@ -15,7 +15,8 @@ export function TouchControls() {
   const t = STRINGS[lang];
 
   const smashOn = smash?.phase === "intro" || smash?.phase === "fight";
-  const riftOn = rift?.phase === "countdown" || rift?.phase === "running";
+  const riftOn = rift?.phase === "countdown" || rift?.phase === "running" || rift?.phase === "duel";
+  const duelOn = rift?.phase === "duel";
   const free = !smashOn && !riftOn && !(fight && !fight.result) && carrying === null && !nearby;
   if (mode.kind === "walk") {
     return (
@@ -23,8 +24,9 @@ export function TouchControls() {
         <div className="touch-left"><Joystick id={TOUCH.move} /></div>
         <div className="touch-right">
           {fight && !fight.result && <VirtualButton id={TOUCH.fire} label={t.shoot} />}
-          {smash?.phase === "fight" && <VirtualButton id={TOUCH.block} label={t.block} />}
-          {smash?.phase === "fight" && <VirtualButton id={TOUCH.dodge} label={t.dodge} />}
+          {(smash?.phase === "fight" || duelOn) && <VirtualButton id={TOUCH.block} label={t.block} />}
+          {(smash?.phase === "fight" || duelOn) && <VirtualButton id={TOUCH.dodge} label={t.dodge} />}
+          {duelOn && <VirtualButton id={TOUCH.fire} label={t.attack} />}
           {smash?.phase === "fight" && <VirtualButton id={TOUCH.fire} label={t.smashHelpTouch.split(" · ")[0]!} />}
           {/* Your weapon anywhere else (games/armed): attack or shoot, roll; block with a melee weapon. */}
           {free && <VirtualButton id={TOUCH.dodge} label={t.dodge} />}

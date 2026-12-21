@@ -20,7 +20,7 @@ function busy(): "free" | "barrier" | "busy" {
   const g = useGame.getState();
   if (g.mode.kind !== "walk" || g.carrying !== null || bodies.pose || !bodies.walker) return "busy";
   if (g.smash && (g.smash.phase === "intro" || g.smash.phase === "fight")) return "busy";
-  if (g.rift && (g.rift.phase === "countdown" || g.rift.phase === "running")) return "busy";
+  if (g.rift && (g.rift.phase === "countdown" || g.rift.phase === "running" || g.rift.phase === "duel")) return "busy";
   if (g.gym && g.gym.phase === "lifting") return "busy";
   if (g.fight && !g.fight.result) return "barrier";
   return "free";

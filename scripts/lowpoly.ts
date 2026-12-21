@@ -127,3 +127,31 @@ export function wallBrush(grip: V, into: (piece: "wood" | "metal" | "paint") => 
   wood.box(add(grip, [0, 0, 0.62]), [0.11, 0.035, 0.06], w); // bristles (dry, near the ferrule)
   paint.box(add(grip, [0, 0, 0.7]), [0.112, 0.036, 0.03], p); // dipped in paint
 }
+
+/**
+ * Kairo's hourblade, held like the brush (from the fist, ahead along +Z): a wrapped grip, a
+ * brass gear for a guard, a slightly curved steel blade with an amber edge.
+ */
+export function hourblade(grip: V, into: (piece: "grip" | "brass" | "steel" | "amber") => [Part, number]) {
+  const [g, gi] = into("grip");
+  const [b, bi] = into("brass");
+  const [s, si] = into("steel");
+  const [a, ai] = into("amber");
+  g.tube(add(grip, [0, 0, -0.1]), add(grip, [0, 0, 0.09]), [0.019, 0.019], [0.02, 0.02], 6, gi);
+  b.ellipsoid(add(grip, [0, 0, -0.11]), [0.026, 0.026, 0.026], 5, 3, bi); // pommel
+  // The guard: a flat gear, its teeth round the rim.
+  b.tube(add(grip, [0, 0, 0.09]), add(grip, [0, 0, 0.115]), [0.07, 0.07], [0.07, 0.07], 10, bi);
+  for (let k = 0; k < 8; k++) {
+    const t = (k / 8) * Math.PI * 2;
+    b.box(add(grip, [Math.cos(t) * 0.078, Math.sin(t) * 0.078, 0.102]), [0.012, 0.012, 0.012], bi);
+  }
+  // The blade, flat in the plane of the arm (bind pose: the arm runs along X), in three slightly
+  // bent pieces curving back (+X), the amber edge along its front (-X). A tube along Z is
+  // [radius along Y, radius along X].
+  const pts: V[] = [add(grip, [0, 0, 0.115]), add(grip, [0.012, 0, 0.36]), add(grip, [0.04, 0, 0.6]), add(grip, [0.08, 0, 0.8])];
+  const width = [0.03, 0.028, 0.022, 0.004];
+  for (let k = 1; k < pts.length; k++) {
+    s.tube(pts[k - 1]!, pts[k]!, [0.006, width[k - 1]!], [0.006, width[k]!], 4, si);
+    a.tube(add(pts[k - 1]!, [-width[k - 1]! * 0.85, 0, 0]), add(pts[k]!, [-width[k]! * 0.85, 0, 0]), [0.005, 0.005], [0.003, 0.003], 4, ai);
+  }
+}

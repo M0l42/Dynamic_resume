@@ -37,7 +37,7 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
   purple dungarees, lilac shoes, purple paint. The Smash countdown shows the fact line `smashFact` (EN/FR).
 - Training dummies done (step 3, part 2): `games/dummies` beside the arena pad (`TrainingYard`, paused during the
   Smash fight); test hook `toy("training-yard")` (near, hp0-2, shots, pistols).
-- Next: step 4 (the rift's duel, an original time-bending duelist).
+- Next: step 5 (hit effects, sounds, tuning).
 
 ## Mira's redesign and the Smash fight's feel (2026-12-22)
 
@@ -56,6 +56,14 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
   `games/fight/targets.ts`. Registered: training dummies, barriers, snake segments, the life floor.
 - Pistols: `world/Pistols.tsx`, shared with the barrier fight. Test hook: `toy("armed")` (free, shots, state, targets);
   `toy("game-of-life").population`, `toy("snake-ai").midX/midZ`.
+
+## Fight step 4: the rift's duel with Kairo (2026-12-22)
+
+- `games/duel/logic.ts` (rules), run from `games/rift/view.tsx` once the run reaches `DUEL_AT` (rift phase "duel";
+  `endDuel` closes the run, `won` on the HUD). Kairo is drawn by `world/Character.tsx`, now shared with Mira
+  (`games/smash/Painter.tsx` wraps it). His model: `scripts/build-duelist.ts`; the hourblade prop is `hourblade()` in
+  `scripts/lowpoly.ts`, also built into avatar.glb ("Blade", shown when equipped). `kitOf("blade")` = `BLADE`.
+- Rift toy state: phase 4 = duel; `duel` (0 intro, 1 fight, 2 won, 3 lost, 4 gave-up), youHp, foeHp, kx, kz, won.
 
 ## How to work here
 

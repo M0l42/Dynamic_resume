@@ -81,6 +81,8 @@ export const bodies = {
   snapTargets: new Set<() => number>(),
   /** What your weapons hit out in the world (games/armed): every live toy that can be hit registers itself. */
   targets: new Set<HitTarget>(),
+  /** Test hook: skips the rift's run ahead to its duel (set by the rift while it's near); `calm`: Kairo's AI off. */
+  riftSkip: null as null | ((calm: boolean) => void),
   /** You're rolling through your i-frames right now (games/armed): what would hit you misses. */
   dodging: false,
   /** Live state of the M3 toys, by id (for the test hook): the life grid's generation... */

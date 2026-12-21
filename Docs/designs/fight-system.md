@@ -114,5 +114,5 @@ when low (back to where he was, healing). Beat him: **sword and Timewinder unloc
 2. ~~**Inkling rebuilt**~~ **Mira** (our own character) as a skinned character with her brush,
    her paint can, and her AI on the core; your roll goes any direction. Done 2026-12-21.
 3. **Arsenal**: unlocks, equip keys, weapons in the hands, training dummies, weapons hitting toys.
-4. **Ekko**: character, kit, the rift's dodge-then-duel flow.
+4. **Kairo** (done 2026-12-22): our own time-bending duelist, his kit (gear-ring, dash-strike, slowing field, blink, one rewind), the rift's dodge-then-duel flow.
 5. Tuning by playing, sounds, hit effects (flash, freeze frames, camera shake).

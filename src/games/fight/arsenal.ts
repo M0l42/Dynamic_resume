@@ -1,11 +1,11 @@
 /**
  * The arsenal (Docs/designs/fight-system.md, step 3): the weapons you've unlocked and the one
  * you hold. Fists are always there; the pistols come from beating the barrier, the brush
- * from beating Mira, the blade from the rift's duel (step 4). Keys 1-4 pick a slot.
+ * from beating Mira, the hourblade from beating Kairo in the rift. Keys 1-4 pick a slot.
  * Pure (9A): the store (core/arsenal.ts) keeps it and saves it in the browser.
  */
 
-import { BRUSH, FISTS } from "./kits";
+import { BLADE, BRUSH, FISTS } from "./kits";
 import type { Kit } from "./fighter";
 
 export const WEAPONS = ["fists", "pistols", "brush", "blade"] as const;
@@ -43,10 +43,10 @@ export function parse(saved: string | null): Arsenal {
 
 /**
  * The melee moves a weapon gives you in a fight. The pistols shoot (their own rules where a fight
- * has them); up close you still punch. The blade borrows the brush's swings until its kit (step 4).
+ * has them); up close you still punch.
  */
 export function kitOf(w: Weapon): Kit {
-  return w === "brush" || w === "blade" ? BRUSH : FISTS;
+  return w === "brush" ? BRUSH : w === "blade" ? BLADE : FISTS;
 }
 
 /** A weapon you swing (the brush, the blade), rather than punch or shoot with. */

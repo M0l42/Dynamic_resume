@@ -53,6 +53,8 @@ export function installTestHook() {
       /** The barrier fight's HUD state (null when there's no fight or banner), and this visit's wins. */
       fight: () => useGame.getState().fight,
       fightWins: () => useGame.getState().fightWins,
+      /** Skips a running rift ahead to the duel (its 20 s of dodging done); `calm`: Kairo stands and takes it. */
+      riftSkip: (calm = false) => bodies.riftSkip?.(calm),
       /** Skips ahead through the barrier's rounds (the herd doubles with each win). */
       setFightWins: (wins: number) => useGame.setState({ fightWins: wins }),
       /** The gauntlet's HUD state while worn (null otherwise). */

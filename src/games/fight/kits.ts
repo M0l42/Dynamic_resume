@@ -35,3 +35,20 @@ export const BRUSH: Kit = {
     slam: { id: "slam", clip: "Sword_Attack", startup: 0.3, active: 0.12, recovery: 0.5, reach: 2.2, arc: 0.7, damage: 13, knockback: 6.5, hitstun: 0.75, heavy: true, lunge: 2.5, charge: { max: 1, scale: 1.6 } },
   },
 };
+
+/**
+ * Kairo's hourblade (the rift's duelist; yours once you beat him): quick cuts, a wide finisher,
+ * and a charged rend. The sword clips show it.
+ */
+export const BLADE: Kit = {
+  name: "blade",
+  light: "cut",
+  heavy: "rend",
+  blockClip: "Sword_Block",
+  moves: {
+    cut: { id: "cut", clip: "Sword_Regular_A", startup: 0.13, active: 0.1, recovery: 0.22, reach: 2.0, arc: 0.8, damage: 5, knockback: 2, hitstun: 0.38, lunge: 1.8, next: "crosscut" },
+    crosscut: { id: "crosscut", clip: "Sword_Regular_B", startup: 0.13, active: 0.1, recovery: 0.26, reach: 2.0, arc: 0.85, damage: 6, knockback: 2.4, hitstun: 0.42, lunge: 1.8, next: "finisher" },
+    finisher: { id: "finisher", clip: "Sword_Regular_C", clipRange: [0, 0.42], startup: 0.2, active: 0.12, recovery: 0.38, reach: 2.2, arc: 1.1, damage: 8, knockback: 4, hitstun: 0.55, lunge: 2.2 },
+    rend: { id: "rend", clip: "Sword_Attack", startup: 0.28, active: 0.12, recovery: 0.48, reach: 2.3, arc: 0.7, damage: 14, knockback: 6, hitstun: 0.75, heavy: true, lunge: 2.8, charge: { max: 1, scale: 1.6 } },
+  },
+};

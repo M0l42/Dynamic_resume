@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import type { Skin } from "@gltf-transform/core";
 import { dedup, meshopt, prune, resample } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
-import { OUT, Part, SRC, add, io, lerp, readSkeleton, sub, wallBrush, type V } from "./lowpoly";
+import { OUT, Part, SRC, add, hourblade, io, lerp, readSkeleton, sub, wallBrush, type V } from "./lowpoly";
 
 /** Clips the game plays (names as in the source rig). */
 const CLIPS_1 = [
@@ -280,6 +280,12 @@ extra("Hood", "spine_03", (p) => p.ellipsoid([0, 1.5, -0.1], [0.12, 0.085, 0.07]
   const pieces = { wood: new Part(jointIndex.get("hand_r")!), metal: new Part(jointIndex.get("hand_r")!), paint: new Part(jointIndex.get("hand_r")!) };
   wallBrush(add(at("hand_r"), [-0.07, -0.005, 0]), (piece) => [pieces[piece], R]);
   meshNode("Brush", [primitiveOf("BrushWood", pieces.wood), primitiveOf("BrushMetal", pieces.metal), primitiveOf("BrushPaint", pieces.paint)]);
+}
+{
+  const hand = () => new Part(jointIndex.get("hand_r")!);
+  const pieces = { grip: hand(), brass: hand(), steel: hand(), amber: hand() };
+  hourblade(add(at("hand_r"), [-0.07, -0.005, 0]), (piece) => [pieces[piece], R]);
+  meshNode("Blade", [primitiveOf("BladeGrip", pieces.grip), primitiveOf("BladeBrass", pieces.brass), primitiveOf("BladeSteel", pieces.steel), primitiveOf("BladeAmber", pieces.amber)]);
 }
 
 await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
