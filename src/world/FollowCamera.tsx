@@ -1,6 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
 import { bodies } from "../core/bodies";
+import { feel } from "../core/impact";
 import { prefersReducedMotion } from "../core/input";
 import { movementOf, pitchOf } from "../core/modeMachine";
 import { useGame } from "../core/store";
@@ -70,6 +71,14 @@ export function FollowCamera() {
     const k = reduced ? 1 : 1 - Math.exp(-delta * 5);
     camera.position.lerp(desired, k);
     smoothedLook.lerp(lookAt, k);
+    // A hit's shake (core/impact.ts): a jolt of the camera that dies away.
+    if (feel.shake > 0.002) {
+      const s = feel.shake;
+      camera.position.x += (Math.random() - 0.5) * 2 * s;
+      camera.position.y += (Math.random() - 0.5) * 2 * s;
+      camera.position.z += (Math.random() - 0.5) * 2 * s;
+      feel.shake *= Math.exp(-delta * 14);
+    } else feel.shake = 0;
     camera.lookAt(smoothedLook);
   });
   return null;

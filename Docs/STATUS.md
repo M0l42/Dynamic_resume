@@ -37,7 +37,7 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
   purple dungarees, lilac shoes, purple paint. The Smash countdown shows the fact line `smashFact` (EN/FR).
 - Training dummies done (step 3, part 2): `games/dummies` beside the arena pad (`TrainingYard`, paused during the
   Smash fight); test hook `toy("training-yard")` (near, hp0-2, shots, pistols).
-- Next: step 5 (hit effects, sounds, tuning).
+- Step 5 effects done (`core/impact.ts`: hit-stop, shake, flash; sounds heavy/block/roll). Next: tuning by playing.
 
 ## Mira's redesign and the Smash fight's feel (2026-12-22)
 

@@ -21,6 +21,8 @@ export type CharacterPose = {
   visible: boolean;
   /** 0..1: fades the whole character (a blink, a rewind); 1 or absent: solid. */
   opacity?: number;
+  /** 0..1: a hit's white flash. */
+  flash?: number;
 };
 
 /**
@@ -73,9 +75,11 @@ export function Character({ url, size, body: bodyMesh, tools: toolNames, pose }:
     const tool = p.tool ?? toolNames[0];
     for (const [name, o] of tools) if (o) o.visible = name === tool;
     const opacity = p.opacity ?? 1;
+    const flash = (p.flash ?? 0) * 0.7;
     for (const m of materials) {
       m.opacity = opacity;
       m.depthWrite = opacity > 0.99;
+      m.emissive.setScalar(flash);
     }
     const next = actions[p.clip] ?? actions.Idle_Loop;
     if (!next) return;

@@ -21,6 +21,10 @@ const SOUNDS = {
   rewind: [{ wave: "sine", from: 1200, to: 200, dur: 0.45, gain: 0.12 }],
   click: [{ wave: "square", from: 1200, dur: 0.04, gain: 0.05 }],
   ko: [{ wave: "noise", from: 0, dur: 0.4, gain: 0.25 }, { wave: "sine", from: 300, to: 40, dur: 0.5, gain: 0.25 }],
+  // The fights (Docs/designs/fight-system.md, step 5): a heavier thump, a guard's clank, a roll's whoosh.
+  heavy: [{ wave: "noise", from: 0, dur: 0.18, gain: 0.3 }, { wave: "sine", from: 140, to: 45, dur: 0.25, gain: 0.38 }],
+  block: [{ wave: "square", from: 1500, to: 900, dur: 0.06, gain: 0.05 }, { wave: "triangle", from: 2400, dur: 0.12, gain: 0.04, delay: 0.01 }],
+  roll: [{ wave: "noise", from: 0, dur: 0.22, gain: 0.06 }, { wave: "sine", from: 260, to: 140, dur: 0.2, gain: 0.05 }],
 } satisfies Record<string, Tone[]>;
 export type Sound = keyof typeof SOUNDS;
 

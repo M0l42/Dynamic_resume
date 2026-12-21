@@ -48,6 +48,8 @@
    - Tune by playing: `RING`, `DASH`, `FIELD`, `BLINK`, `REACT`, `FOE_HP`, `HIS_MELEE`, `DUEL_AT`.
    - Left: no touch button for R (the rift never had one); his ring and field have no sound of their own beyond the shared ones.
 5. Tuning by playing, sounds, hit effects (flash, hit-stop, camera shake).
+   - Done 2026-12-22 (effects and sounds): `core/impact.ts`: a landed hit holds the fight still a few frames (`STOP`, through `fightDt()` in the Smash, duel and anywhere views), the camera shakes (`SHAKE`, in FollowCamera; none with reduced motion), and the opponent flashes white (`flashOf`, Character's `flash`). New synthesized sounds: `heavy`, `block`, `roll` (core/sfx.ts). The barrier only shakes on a barrier down or a slam on you (every bullet is a hit).
+   - Left: tuning by playing (Nathan); a trail on swings; distinct sounds per weapon.
 
 - Smash rules only in the Smash fight; every other fight uses an HP bar (Nathan, 2026-12-07).
 - **Fixed 2026-12-21:** the avatar could freeze in its T-pose at spawn (about half the loads after step 2): the fight clips arriving changed the clip list, drei stopped and uncached every action, and the avatar held on to a dead one. Avatar and Painter now restart an action that's no longer scheduled.

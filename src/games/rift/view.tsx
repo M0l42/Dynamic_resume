@@ -12,6 +12,7 @@ import { clipOf, dodgeTurn, motion, moveScale } from "../fight/fighter";
 import { DASH, FIELD, FOE_HP, YOU_HP, foeClip, start as startDuel, step as stepDuel, vanished, type Duel } from "../duel/logic";
 import { useGame } from "../../core/store";
 import { playEvents } from "../../core/sfx";
+import { fightDt, flashOf, impact } from "../../core/impact";
 import { NearOnly } from "../../world/NearOnly";
 import { RIFT_CENTER, type Toy } from "../../world/worldPlan";
 import { DUEL_AT, RADIUS, endDuel, ghostAt, init, shotAt, step, type Run } from "./logic";
@@ -123,7 +124,7 @@ export function RiftToy({ toy }: { toy: Toy }) {
       const ax = (isDown(...KEYS.right) ? 1 : 0) - (isDown(...KEYS.left) ? 1 : 0);
       const az = (isDown(...KEYS.forward) ? 1 : 0) - (isDown(...KEYS.backward) ? 1 : 0);
       const walking = game.mode.kind === "walk";
-      const ev = stepDuel(d, Math.min(delta, 1 / 20), {
+      const ev = stepDuel(d, fightDt(Math.min(delta, 1 / 20)), {
         you: [p.x, p.z],
         facing,
         attack: walking && (isDown(...KEYS.fire) || buttonDown(TOUCH.fire) || taps > seenTaps.current),
@@ -133,7 +134,8 @@ export function RiftToy({ toy }: { toy: Toy }) {
         rewind: rewindPressed,
         away: !walking || Math.hypot(p.x - center[0], p.z - center[1]) > RADIUS + 8,
       });
-      playEvents(ev, { go: "go", swing: "swing", dodge: "swing", hit: "hit", hurt: "hurt", blocked: "hit", "guard-break": "hurt", throw: "swing", windup: "beep", dash: "swing", field: "ink", blink: "rewind", "foe-rewind": "rewind", rewind: "rewind", won: "win", lost: "lose" });
+      playEvents(ev, { go: "go", swing: "swing", dodge: "roll", hit: "hit", hurt: "hurt", blocked: "block", "guard-break": "hurt", throw: "swing", windup: "beep", dash: "heavy", field: "ink", blink: "rewind", "foe-rewind": "rewind", rewind: "rewind", won: "win", lost: "lose" });
+      impact(ev, "kairo");
       if (d.moveYou) w.body.setTranslation({ x: d.moveYou[0], y: p.y + 0.1, z: d.moveYou[1] }, true);
       if (d.phase === "intro" || d.phase === "fight") {
         const st = d.me.state.kind;
@@ -199,6 +201,7 @@ export function RiftToy({ toy }: { toy: Toy }) {
       kairo.turn = dodgeTurn(dd.foe.f) ?? 0;
       kairo.visible = dd.phase !== "won" || dd.t < 1.2;
       kairo.opacity = vanished(dd.foe) ? 0.15 : 1;
+      kairo.flash = flashOf("kairo");
     } else {
       kairo.at = [RIFT_CENTER[0], RIFT_CENTER[1], RIFT_CENTER[2] - RADIUS + 1.5];
       kairo.heading = p ? Math.atan2(p.x - kairo.at[0], p.z - kairo.at[2]) : 0;
@@ -207,6 +210,7 @@ export function RiftToy({ toy }: { toy: Toy }) {
       kairo.turn = 0;
       kairo.visible = true;
       kairo.opacity = 1;
+      kairo.flash = 0;
     }
     // His ring, his field, his dash's line.
     if (ring.current) {

@@ -7,6 +7,7 @@ import { useGame } from "../../core/store";
 import { useArsenal } from "../../core/arsenal";
 import { kitOf } from "../fight/arsenal";
 import { playEvents } from "../../core/sfx";
+import { fightDt, flashOf, impact } from "../../core/impact";
 import { ARENA_LEASH, ARENA_MIDDLE, FIGHT_PAD, groundAt } from "../../world/arena";
 import { SHELF_Y } from "../../world/mountain";
 import { NearOnly } from "../../world/NearOnly";
@@ -106,7 +107,7 @@ function LiveFight({ toy }: { toy: Toy }) {
     outside.current = beyond ? outside.current + delta : 0;
     const events = step(
       f,
-      Math.min(delta, 1 / 20),
+      fightDt(Math.min(delta, 1 / 20)),
       {
         you: p ? [p.x, p.y - 0.65, p.z] : [0, 0, 0],
         facing,
@@ -122,7 +123,8 @@ function LiveFight({ toy }: { toy: Toy }) {
     );
     seenTaps.current = taps;
     seenDodges.current = dodges;
-    playEvents(events, { go: "go", jab: "swing", smash: "swing", hit: "hit", hurt: "hurt", dodge: "swing", shielded: "hit", "shield-break": "hurt", "foe-ko": "ko", "you-ko": "ko", won: "win", lost: "lose" });
+    playEvents(events, { go: "go", jab: "swing", smash: "swing", hit: "hit", hurt: "hurt", dodge: "roll", shielded: "block", "shield-break": "hurt", "foe-ko": "ko", "you-ko": "ko", won: "win", lost: "lose" });
+    impact(events, "mira");
     // Locked on to her while the fight is on: the walker, the camera and your moves' clips.
     if (f.phase === "intro" || f.phase === "fight") {
       const st = f.me.state.kind;
@@ -186,6 +188,7 @@ function LiveFight({ toy }: { toy: Toy }) {
     herPose.progress = c.progress;
     herPose.turn = c.turn;
     herPose.tool = fo.state === "shoot" ? "sprayer" : "brush";
+    herPose.flash = flashOf("mira");
     herPose.visible = fo.state !== "ko" && !(fo.invulnerable > 0 && Math.floor(clock.elapsedTime * 12) % 2 === 0);
     // A smash charging glows at your feet.
     if (charge.current && p) {

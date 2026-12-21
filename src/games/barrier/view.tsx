@@ -1,4 +1,5 @@
 import { playEvents } from "../../core/sfx";
+import { impact } from "../../core/impact";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BoxGeometry, Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh } from "three";
@@ -190,6 +191,8 @@ function LiveFight({ toy }: { toy: Toy }) {
       useArsenal.getState().unlock("pistols");
     }
       playEvents(events, { hit: "hit", down: "ko", hurt: "hurt", won: "win", lost: "lose" });
+      // Each bullet is a "hit": only what really lands (a barrier down, a slam on you) shakes.
+      impact(events.filter((e) => e === "down" || e === "hurt"), "barrier");
     }
 
     const hud = hudOf(f);

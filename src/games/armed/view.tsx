@@ -5,6 +5,7 @@ import { bodies, type Hit, type HitTarget } from "../../core/bodies";
 import { useArsenal } from "../../core/arsenal";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
 import { playEvents } from "../../core/sfx";
+import { fightDt, impact } from "../../core/impact";
 import { useGame } from "../../core/store";
 import { Pistols } from "../../world/Pistols";
 import { isMelee, kitOf, type Weapon } from "../fight/arsenal";
@@ -130,7 +131,7 @@ export function Armed() {
     f.pos = [p.x, p.z];
     f.facing = facing;
     events.push(
-      ...stepFighter(f, dt, {
+      ...stepFighter(f, fightDt(dt), {
         attack: swinging && (fireHeld || tapped),
         block: swinging && (isDown(...KEYS.block) || buttonDown(TOUCH.block)),
         dodge: dodged || buttonDown(TOUCH.dodge),
@@ -188,7 +189,9 @@ export function Armed() {
 
     if (events.length) {
       useGame.getState().wantFightClips();
-      playEvents(events, { swing: "swing", dodge: "swing", hit: "hit", down: "ko", shoot: "click", paint: "ink", cut: "hit" });
+      playEvents(events, { swing: "swing", dodge: "roll", hit: "hit", down: "ko", shoot: "click", paint: "ink", cut: "hit" });
+      // Shots are too many for a hit-stop each: only what a swing lands.
+      if (!events.includes("shoot")) impact(events, "target");
     }
     tracerLeft.current = Math.max(0, tracerLeft.current - dt);
     tracer.visible = tracerLeft.current > 0;
