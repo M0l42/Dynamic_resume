@@ -4,6 +4,8 @@ import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type Instanc
 import { bodies } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
 import { useGame } from "../../core/store";
+import { useArsenal } from "../../core/arsenal";
+import { kitOf } from "../fight/arsenal";
 import { playEvents } from "../../core/sfx";
 import { ARENA_LEASH, ARENA_MIDDLE, FIGHT_PAD, groundAt } from "../../world/arena";
 import { SHELF_Y } from "../../world/mountain";
@@ -60,7 +62,7 @@ function WantFightClips() {
 }
 
 function LiveFight({ toy }: { toy: Toy }) {
-  const [initial] = useState(() => start(FOE_HOME, (Math.floor(performance.now()) % 997) + 1));
+  const [initial] = useState(() => start(FOE_HOME, (Math.floor(performance.now()) % 997) + 1, kitOf(useArsenal.getState().equipped)));
   const fight = useRef<Fight>(initial);
   const shown = useRef("");
   const seenTaps = useRef(pressCount(...KEYS.fire));
@@ -165,6 +167,8 @@ function LiveFight({ toy }: { toy: Toy }) {
       paint: f.foe.tank,
       foe: ["idle", "move", "shoot", "windup", "dash", "refill", "melee", "hitstun", "ko"].indexOf(f.foe.state),
     };
+    // Beating her: her brush joins your arsenal.
+    if (events.includes("won")) useArsenal.getState().unlock("brush");
     if (f.phase === "won" || f.phase === "lost" || f.phase === "gave-up") {
       // "GAME!" stays up a moment (the HUD), then back to waiting.
       if (f.t > 3 || f.phase === "gave-up") game.setToy(toy.id, false);

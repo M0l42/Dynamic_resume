@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import type { Skin } from "@gltf-transform/core";
 import { dedup, meshopt, prune, resample } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
-import { OUT, Part, SRC, add, io, lerp, readSkeleton, sub, type V } from "./lowpoly";
+import { OUT, Part, SRC, add, io, lerp, readSkeleton, sub, wallBrush, type V } from "./lowpoly";
 
 /** Clips the game plays (names as in the source rig). */
 const CLIPS_1 = [
@@ -273,6 +273,14 @@ extra("Glasses", "Head", (p) => {
   p.box([0, 1.762, 0.152], [0.014, f, f], R); // the bridge
 });
 extra("Hood", "spine_03", (p) => p.ellipsoid([0, 1.5, -0.1], [0.12, 0.085, 0.07], 8, 4, R, [-30, 90])); // bunched behind the neck
+
+// ---- held weapons (the arsenal, games/fight/arsenal.ts): shown when equipped ------------------------
+// Skinned to the right hand, so they swing with it; one material per color, tinted by the game.
+{
+  const pieces = { wood: new Part(jointIndex.get("hand_r")!), metal: new Part(jointIndex.get("hand_r")!), paint: new Part(jointIndex.get("hand_r")!) };
+  wallBrush(add(at("hand_r"), [-0.07, -0.005, 0]), (piece) => [pieces[piece], R]);
+  meshNode("Brush", [primitiveOf("BrushWood", pieces.wood), primitiveOf("BrushMetal", pieces.metal), primitiveOf("BrushPaint", pieces.paint)]);
+}
 
 await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
 await io.write(`${OUT}/avatar.glb`, doc);

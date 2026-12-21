@@ -26,6 +26,15 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
   (`bodies.fight.turn`, eased in `Avatar.tsx`).
 - Test hook: the Smash toy state adds `paint` and `foe` (her state index).
 
+## Fight step 3, part 1 (2026-12-21)
+
+- The arsenal: `games/fight/arsenal.ts` (pure) and `core/arsenal.ts` (zustand, saved as localStorage "arsenal").
+  Unlocks: pistols (barrier won), brush (Mira beaten). Keys 1-4 or the bar (`ui/ArsenalBar.tsx`, hidden until a second
+  weapon is unlocked). The brush is a mesh in avatar.glb (`npm run avatar`; `wallBrush()` in `scripts/lowpoly.ts` is
+  shared with Mira's), shown in `Avatar.tsx` when equipped. The Smash fight starts you with `kitOf(equipped)`.
+- Fixed: the spawn T-pose race (see TODOS, "Fight system").
+- Next: training dummies (HP bars), using weapons outside fights, weapons hitting toys.
+
 ## How to work here
 
 - Node 22: `source ~/.nvm/nvm.sh && nvm use 22`.

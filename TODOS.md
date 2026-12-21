@@ -40,10 +40,13 @@
    - Tune by playing: `TANK`, `BURST`, `REACT`, `BRUSH` timings (kits.ts), her decide() odds, `FOE_KEEP`.
    - Left: her brush swing has no trail/effect yet; she has no edge-guarding; the waiting pose is just Sword_Idle.
 3. Arsenal: unlocks saved, 1-4 to equip, weapons in the hands, training dummies, weapons hitting toys (HP bars).
+   - Done 2026-12-21 (part 1): `games/fight/arsenal.ts` (pure, tested) + `core/arsenal.ts` (saved in localStorage "arsenal"); fists always, pistols from beating the barrier, Mira's brush from beating Mira, the blade slot for step 4; keys 1-4 / the bar at the bottom right (`ui/ArsenalBar.tsx`, an "unlocked!" note); the brush built into avatar.glb (skinned to the right hand, shown when equipped); the Smash fight uses the equipped weapon's moves (`kitOf`).
+   - Left: training dummies with HP bars, swinging/shooting outside fights, weapons hitting toys, pistols shown in hand outside the barrier fight, touch buttons for 1-4 (the bar's buttons work on touch).
 4. The rift's duel: an original time-bending duelist (own name, look and kit: a thrown gadget that comes back, a dash-strike, a delayed stun zone, a rewind when low); the rift becomes dodge, then the duel.
 5. Tuning by playing, sounds, hit effects (flash, hit-stop, camera shake).
 
 - Smash rules only in the Smash fight; every other fight uses an HP bar (Nathan, 2026-12-07).
+- **Fixed 2026-12-21:** the avatar could freeze in its T-pose at spawn (about half the loads after step 2): the fight clips arriving changed the clip list, drei stopped and uncached every action, and the avatar held on to a dead one. Avatar and Painter now restart an action that's no longer scheduled.
 - Standing still in her ink pushes you out of the arena (each hit pushes): fine in real play, watch it when tuning.
 
 ## M5: the Smash fight (done 2026-09-30; tune by playing)

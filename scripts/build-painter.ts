@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import type { Skin } from "@gltf-transform/core";
 import { dedup, meshopt, prune } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
-import { OUT, Part, add, io, lerp, readSkeleton, type V } from "./lowpoly";
+import { OUT, Part, add, io, lerp, readSkeleton, wallBrush, type V } from "./lowpoly";
 
 /** Her palette; the slot index is the part's region. */
 const COLORS = {
@@ -149,13 +149,7 @@ for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
 
 // The wall brush, in the right fist: the handle runs through it, ahead (+Z), the bristles at the end.
 const brush = new Part(jointIndex.get("hand_r")!);
-{
-  const grip = add(at("hand_r"), [-0.065, -0.005, 0]);
-  brush.tube(add(grip, [0, 0, -0.12]), add(grip, [0, 0, 0.5]), [0.02, 0.02], [0.022, 0.022], 6, R.wood);
-  brush.box(add(grip, [0, 0, 0.53]), [0.1, 0.03, 0.035], R.metal); // ferrule
-  brush.box(add(grip, [0, 0, 0.62]), [0.11, 0.035, 0.06], R.wood); // bristles (dry, near the ferrule)
-  brush.box(add(grip, [0, 0, 0.7]), [0.112, 0.036, 0.03], R.paint); // dipped in paint
-}
+wallBrush(add(at("hand_r"), [-0.065, -0.005, 0]), (piece) => [brush, R[piece]]);
 
 /** A skinned primitive with its colors baked in (each vertex its part's slot). */
 function primitive(name: string, ps: Part[]) {

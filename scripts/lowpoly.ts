@@ -112,3 +112,18 @@ export class Part {
     this.emit(c, region);
   }
 }
+
+/**
+ * Mira's wall brush, held in a right fist at `grip` (bind pose): the handle runs through the fist
+ * ahead (+Z), a metal ferrule, the bristles with their paint-dipped tips. `into` gives the part and
+ * region each piece goes to (one part with regions, or a part per material).
+ */
+export function wallBrush(grip: V, into: (piece: "wood" | "metal" | "paint") => [Part, number]) {
+  const [wood, w] = into("wood");
+  const [metal, m] = into("metal");
+  const [paint, p] = into("paint");
+  wood.tube(add(grip, [0, 0, -0.12]), add(grip, [0, 0, 0.5]), [0.02, 0.02], [0.022, 0.022], 6, w);
+  metal.box(add(grip, [0, 0, 0.53]), [0.1, 0.03, 0.035], m); // ferrule
+  wood.box(add(grip, [0, 0, 0.62]), [0.11, 0.035, 0.06], w); // bristles (dry, near the ferrule)
+  paint.box(add(grip, [0, 0, 0.7]), [0.112, 0.036, 0.03], p); // dipped in paint
+}

@@ -5,6 +5,7 @@ import { BoxGeometry, Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3,
 import { bodies } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown } from "../../core/input";
 import { useGame, type FightHud } from "../../core/store";
+import { useArsenal } from "../../core/arsenal";
 import { PLAN } from "../../world/plan";
 import { SNAKE_CELL, valleyMap } from "../../world/snakeMap";
 import { NearOnly } from "../../world/NearOnly";
@@ -179,7 +180,10 @@ function LiveFight({ toy }: { toy: Toy }) {
         // You can't shoot while you concentrate on the gauntlet.
         fire: (isDown(...KEYS.fire) || buttonDown(TOUCH.fire)) && !isDown(...KEYS.focus) && !buttonDown(TOUCH.focus),
       });
-      if (events.includes("won")) game.winFight();
+      if (events.includes("won")) {
+      game.winFight();
+      useArsenal.getState().unlock("pistols");
+    }
       playEvents(events, { hit: "hit", down: "ko", hurt: "hurt", won: "win", lost: "lose" });
     }
 

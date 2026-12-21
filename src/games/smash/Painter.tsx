@@ -69,9 +69,11 @@ export function Painter({ pose }: { pose: () => PainterPose }) {
     if (p.spin) b.quaternion.multiply(turnQuat.setFromAxisAngle(Y_AXIS, p.spin));
     const next = actions[p.clip] ?? actions.Idle_Loop;
     if (!next) return;
-    if (next !== current.current) {
+    // A new clip, or the same one no longer in the mixer: when the clip list changes (the fight
+    // clips arriving), drei stops and uncaches every action, and holding on to one left a T-pose.
+    if (next !== current.current || !next.isScheduled()) {
       next.reset().setLoop(LoopRepeat, Infinity);
-      if (current.current) next.crossFadeFrom(current.current, FADE, false);
+      if (current.current && current.current !== next && current.current.isScheduled()) next.crossFadeFrom(current.current, FADE, false);
       next.play();
       current.current = next;
     }

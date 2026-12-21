@@ -17,7 +17,7 @@
  */
 
 import { BRUSH, FISTS } from "../fight/kits";
-import { clipOf, dodgeTurn, fighter, inReach, receive, motion, step as stepFighter, striking, type Fighter, type Move, type Vec2 } from "../fight/fighter";
+import { clipOf, dodgeTurn, fighter, inReach, receive, motion, step as stepFighter, striking, type Fighter, type Kit, type Move, type Vec2 } from "../fight/fighter";
 
 export type Vec3 = [number, number, number];
 export type Ground = "floor" | "wall" | "drop";
@@ -140,10 +140,11 @@ function newFoe(at: Vec3): Foe {
   };
 }
 
-export function start(foeAt: Vec3, seed = 3): Fight {
+/** `kit`: your moves, from the weapon you hold (games/fight/arsenal.ts); fists by default. */
+export function start(foeAt: Vec3, seed = 3, kit: Kit = FISTS): Fight {
   // Scrambled: nearby seeds (1, 2, 3...) would otherwise start her random draws alike.
   const mixed = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 1) % 2147483648;
-  return { phase: "intro", t: 0, you: { pct: 0, stocks: STOCKS, invulnerable: 0 }, foe: newFoe(foeAt), ink: [], splats: [], me: fighter(FISTS), launch: null, seed: mixed };
+  return { phase: "intro", t: 0, you: { pct: 0, stocks: STOCKS, invulnerable: 0 }, foe: newFoe(foeAt), ink: [], splats: [], me: fighter(kit), launch: null, seed: mixed };
 }
 
 /** Knockback speed for a hit at `pct` (after the hit's damage): Smash's grows with damage. */
@@ -246,7 +247,7 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
   me.pos = [input.you[0], input.you[2]];
   me.facing = input.facing;
   for (const e of stepFighter(me, dt, { attack: input.attack, block: Boolean(input.block), dodge: Boolean(input.dodge), dir: input.dir ?? [0, 0] })) {
-    if (e === "swing") events.push(me.state.kind === "attack" && me.state.move === FISTS.heavy ? "smash" : "jab");
+    if (e === "swing") events.push(me.state.kind === "attack" && me.state.move === me.kit.heavy ? "smash" : "jab");
     else if (e === "dodge") events.push("dodge");
     else if (e === "guard-break") events.push("shield-break");
   }

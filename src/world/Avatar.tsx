@@ -5,6 +5,7 @@ import { Color, LoopOnce, LoopRepeat, Quaternion, Vector3, type AnimationAction,
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { bodies } from "../core/bodies";
 import { useGame } from "../core/store";
+import { useArsenal } from "../core/arsenal";
 import { useLook, type Look } from "../core/look";
 import { STONE_COLORS } from "../games/gauntlet/logic";
 import { Locomotion, type Play } from "./avatarMotion";
@@ -124,6 +125,9 @@ function applyLook(root: Group, look: Look, gauntlet: boolean) {
   show("GauntletStones", gauntlet);
 }
 
+/** The held weapons' colors (scripts/build-avatar.ts builds them one material per color). */
+const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#17C3B2" };
+
 /** The gauntlet's glove color and its five stones' materials (colors from the game's rules), found in the model. */
 function gauntletMaterials(root: Group): MeshStandardMaterial[] {
   const stones: MeshStandardMaterial[] = [];
@@ -132,6 +136,8 @@ function gauntletMaterials(root: Group): MeshStandardMaterial[] {
     if (!mesh.isMesh) return;
     const material = mesh.material as MeshStandardMaterial;
     if (material.name === "Gauntlet") material.color.set(GAUNTLET_WHITE);
+    const weapon = WEAPON_TINT[material.name];
+    if (weapon) material.color.set(weapon);
     const stone = /^stone(\d)$/.exec(material.name);
     if (stone) {
       const i = Number(stone[1]);
@@ -204,6 +210,8 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
   const turn = useRef(0);
   const lastPose = useRef<AvatarPose | null>(null);
   const stones = useMemo(() => gauntletMaterials(model), [model]);
+  /** The held weapon meshes, shown when equipped (core/arsenal.ts) and the hands are free. */
+  const held = useMemo(() => ({ brush: model.getObjectByName("Brush") ?? null }), [model]);
   useEffect(() => {
     bodies.rig = { hand: bones.hand, shoulder: bones.upper, stones };
     return () => {
@@ -226,6 +234,9 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
     const w = poseWeight.current < 0.005 ? 0 : poseWeight.current;
     const active = w > 0 ? lastPose.current : null;
 
+    // The weapon in hand: while walking free (not posed, climbing or carrying a tray).
+    if (held.brush) held.brush.visible = !standalone && !pose && useArsenal.getState().equipped === "brush" && useGame.getState().carrying === null;
+
     // Which clip: the pose's, or the walk's.
     const walker = standalone ? null : bodies.walker;
     let play: Play;
@@ -244,10 +255,12 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
     }
     const next = actions[play.clip];
     if (!next) return;
-    if (next !== current.current) {
+    // A new clip, or the same one no longer in the mixer: when the clip list changes (the fight
+    // clips arriving), drei stops and uncaches every action, and holding on to one left a T-pose.
+    if (next !== current.current || !next.isScheduled()) {
       next.reset().setLoop(play.once ? LoopOnce : LoopRepeat, Infinity);
       next.clampWhenFinished = play.once;
-      if (current.current) next.crossFadeFrom(current.current, FADE, false);
+      if (current.current && current.current !== next && current.current.isScheduled()) next.crossFadeFrom(current.current, FADE, false);
       next.play();
       current.current = next;
     }

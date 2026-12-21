@@ -29,6 +29,7 @@ import { Prompts } from "./ui/Prompts";
 import { FightHud } from "./ui/FightHud";
 import { GauntletHud } from "./ui/GauntletHud";
 import { SmashHud } from "./ui/SmashHud";
+import { ArsenalBar } from "./ui/ArsenalBar";
 import { MarathonHud } from "./ui/MarathonHud";
 import { RiftHud } from "./ui/RiftHud";
 import { GymHud } from "./ui/GymHud";
@@ -101,6 +102,7 @@ export function App() {
       <FightHud />
       <GauntletHud />
       <SmashHud />
+      <ArsenalBar />
       <MarathonHud />
       <RiftHud />
       <GymHud />
