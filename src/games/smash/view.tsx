@@ -16,7 +16,7 @@ import { clipOf, dodgeTurn, moveScale, motion } from "../fight/fighter";
 import { Painter, type PainterPose } from "./Painter";
 
 /** Her paint (the brush, the can, the shots and the splats). */
-export const PAINT = "#17C3B2";
+export const PAINT = "#9B4DE0";
 const FOE_HOME: [number, number, number] = [ARENA_MIDDLE[0], SHELF_Y, ARENA_MIDDLE[2]];
 const ENV: Env = { ground: groundAt, floorY: SHELF_Y, respawn: FOE_HOME };
 const MAX_INK = 24;

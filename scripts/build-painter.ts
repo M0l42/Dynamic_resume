@@ -6,9 +6,9 @@
  *   public/models/painter.glb   her body (colors baked into the vertices) and her wall brush,
  *                               skinned to the right hand
  *
- * The look: a dark bob under a coral bandana, a cream tee with rolled sleeves, mustard
- * dungarees, teal sneakers, a paint can strapped to her back (her paint tank) and a wide wall
- * brush dipped in teal paint.
+ * The look: a dark bob under a violet bandana, a cream tee with rolled sleeves, deep purple
+ * dungarees, lilac sneakers, a paint can strapped to her back (her paint tank) and a wide wall
+ * brush dipped in purple paint (a nod to Nathan's purple main in Smash; the design is our own).
  *
  * Run: npm run painter (only when this file or scripts/lowpoly.ts changes; the output is committed).
  */
@@ -22,15 +22,15 @@ import { OUT, Part, add, io, lerp, readSkeleton, wallBrush, type V } from "./low
 const COLORS = {
   skin: "#C98E64",
   hair: "#2A1C18",
-  bandana: "#F0604D",
+  bandana: "#B45CF0",
   tee: "#F3EBDD",
-  dungarees: "#E2A72E",
-  seams: "#A9771B",
-  shoes: "#1F8F85",
+  dungarees: "#5B3A8C",
+  seams: "#3E2663",
+  shoes: "#C9A2F2",
   soles: "#F4F2EC",
   dark: "#18161A",
   can: "#B9BEC6",
-  paint: "#17C3B2",
+  paint: "#9B4DE0",
   wood: "#B07A45",
   metal: "#8A9098",
 } as const;
@@ -96,7 +96,7 @@ for (const x of [0.085, -0.085]) {
 soft("neck_01").tube([0, 1.47, -0.03], [0, 1.53, -0.035], [0.09, 0.075], [0.065, 0.06], 8, R.tee, 2);
 on("neck_01").tube([0, 1.51, -0.04], [0, 1.64, -0.025], [0.043, 0.043], [0.043, 0.043], 6, R.skin);
 
-// The paint can on her back: her paint tank, with a teal drip down its side.
+// The paint can on her back: her paint tank, with a purple drip down its side.
 {
   const back = on("spine_02");
   back.tube([0, 1.06, -0.2], [0, 1.34, -0.2], [0.095, 0.085], [0.095, 0.085], 10, R.can);

@@ -94,6 +94,7 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
 .smash-paint em { position: absolute; top: 8px; left: 0; font: 700 0.7rem var(--font-ui); font-style: normal; color: var(--text); text-shadow: 0 1px 2px #000; white-space: nowrap; }
 @keyframes paint-pulse { from { opacity: 1; } to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .smash-paint.refilling i { animation: none; } }
+.smash-fact { display: block; margin-top: var(--space-2); font: 500 0.85rem var(--font-ui); letter-spacing: 0; }
 .smash-banner { font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; }
 .grip { display: inline-flex; align-items: center; gap: 6px; margin-left: var(--space-3); font-weight: 600; }
 .grip-bar { display: inline-block; width: 90px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; }
@@ -204,7 +205,7 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
 .arsenal-slot { position: relative; width: 48px; height: 48px; display: grid; place-items: center; font-size: 1.4rem; border-radius: 10px; border: 2px solid transparent;
   background: color-mix(in srgb, var(--slate) 88%, transparent); color: var(--text); cursor: pointer; }
 .arsenal-slot kbd { position: absolute; top: 2px; left: 5px; font: 700 0.65rem var(--font-ui); color: var(--text-2); }
-.arsenal-slot.on { border-color: #17C3B2; box-shadow: 0 0 0 2px color-mix(in srgb, #17C3B2 35%, transparent); }
+.arsenal-slot.on { border-color: #9B4DE0; box-shadow: 0 0 0 2px color-mix(in srgb, #9B4DE0 35%, transparent); }
 .arsenal-slot:disabled { opacity: 0.4; cursor: default; }
 .arsenal-note { position: fixed; right: var(--space-4); bottom: 76px; padding: var(--space-2) var(--space-3); border-radius: 8px; font: 600 0.85rem var(--font-ui);
   background: color-mix(in srgb, var(--slate) 90%, transparent); color: var(--text); }

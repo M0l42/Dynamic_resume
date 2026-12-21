@@ -33,7 +33,10 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
   weapon is unlocked). The brush is a mesh in avatar.glb (`npm run avatar`; `wallBrush()` in `scripts/lowpoly.ts` is
   shared with Mira's), shown in `Avatar.tsx` when equipped. The Smash fight starts you with `kitOf(equipped)`.
 - Fixed: the spawn T-pose race (see TODOS, "Fight system").
-- Next: training dummies (HP bars), using weapons outside fights, weapons hitting toys.
+- Mira is purple (Nathan, 2026-12-21: keep her our own design, purple as a nod to his purple Inkling): violet bandana,
+  purple dungarees, lilac shoes, purple paint. The Smash countdown shows the fact line `smashFact` (EN/FR).
+- In progress: training dummies (`games/dummies/logic.ts` done and tested; the view beside the arena not yet), using
+  weapons outside fights, weapons hitting toys.
 
 ## How to work here
 

@@ -126,7 +126,7 @@ function applyLook(root: Group, look: Look, gauntlet: boolean) {
 }
 
 /** The held weapons' colors (scripts/build-avatar.ts builds them one material per color). */
-const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#17C3B2" };
+const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#9B4DE0" };
 
 /** The gauntlet's glove color and its five stones' materials (colors from the game's rules), found in the model. */
 function gauntletMaterials(root: Group): MeshStandardMaterial[] {

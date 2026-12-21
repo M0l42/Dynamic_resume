@@ -38,12 +38,13 @@ export function SmashHud() {
     <>
       <div className="smash-hud" aria-live="off">
         {card(t.you, h.you.pct, h.you.stocks, "#C8743A")}
-        {card("Mira", h.foe.pct, h.foe.stocks, "#17C3B2", { level: h.foe.paint, refilling: h.foe.refilling })}
+        {card("Mira", h.foe.pct, h.foe.stocks, "#9B4DE0", { level: h.foe.paint, refilling: h.foe.refilling })}
         {h.phase === "fight" && <p className="fight-hint">{isTouchDevice() ? t.smashHelpTouch : t.smashHelp.replace("{dodge}", keyLabel("KeyQ", lang))}</p>}
       </div>
       {h.phase === "intro" && (
         <div className="fight-banner smash-banner" role="status">
           {h.countdown > 0 ? h.countdown : t.go}
+          <small className="smash-fact">{t.smashFact}</small>
         </div>
       )}
       {(h.phase === "won" || h.phase === "lost") && (

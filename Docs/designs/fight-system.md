@@ -15,7 +15,7 @@ rift's dodge game into a duel with Ekko.
 
 The fighters on screen are original characters built in code, with their own names, looks and
 colors, not models of other games' characters: the Smash fight's opponent is **Mira**, a street
-painter (wall brush, paint can on her back, teal paint); the rift's duel will be an original
+painter (wall brush, paint can on her back, purple paint); the rift's duel will be an original
 time-bending duelist with his own kit. The games still nod to Nathan's hobbies (the Smash rules,
 a LoL-style rift) and real game names stay in the text where they describe what he plays.
 
