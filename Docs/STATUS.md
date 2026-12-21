@@ -1,8 +1,16 @@
 # Status and handoff
 
 Read this first in a fresh session. The full design is `Docs/designs/playable-resume-world.md`,
-the backlog with every decision is `TODOS.md`. Nothing is pushed to GitHub yet: commit freely,
-**push only when Nathan says so**.
+the backlog with every decision is `TODOS.md`. Commit freely, **push only when Nathan says so**.
+
+## Live (2026-12-21)
+
+- Repo: https://github.com/M0l42/Dynamic_resume (public, branch `main`). Site: https://m0l42.github.io/Dynamic_resume/
+- Every push to `main` runs `.github/workflows/deploy.yml` (privacy, typecheck, unit, build, size, E2E) and deploys
+  to Pages. E2E is reported but doesn't block the deploy: on the runners' software WebGL the first run had
+  48 passed, 13 failed, 2 flaky (timing-sensitive world tests). Making those robust on CI is open.
+- Nathan is on vacation from 2026-12-22, working from his phone now and then.
+- Still on Nathan's side: the full playthrough (postponed), and a reboot before the next local E2E run.
 
 ## How to work here
 
