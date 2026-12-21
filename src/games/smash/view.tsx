@@ -14,6 +14,7 @@ import type { Toy } from "../../world/worldPlan";
 import { foeClip, start, step, type Env, type Fight } from "./logic";
 import { clipOf, dodgeTurn, moveScale, motion } from "../fight/fighter";
 import { Painter, type PainterPose } from "./Painter";
+import { TrainingYard } from "../dummies/view";
 
 /** Her paint (the brush, the can, the shots and the splats). */
 export const PAINT = "#9B4DE0";
@@ -37,6 +38,7 @@ export function SmashToy({ toy }: { toy: Toy }) {
   return (
     <NearOnly at={ARENA_MIDDLE} radius={40}>
       <WantFightClips />
+      <TrainingYard paused={on} />
       <mesh material={padMaterial} position={[toy.button[0], toy.button[1] + 0.08, toy.button[2]]} receiveShadow>
         <cylinderGeometry args={[1.1, 1.2, 0.16, 16]} />
       </mesh>

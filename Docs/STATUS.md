@@ -35,8 +35,10 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
 - Fixed: the spawn T-pose race (see TODOS, "Fight system").
 - Mira is purple (Nathan, 2026-12-21: keep her our own design, purple as a nod to his purple Inkling): violet bandana,
   purple dungarees, lilac shoes, purple paint. The Smash countdown shows the fact line `smashFact` (EN/FR).
-- In progress: training dummies (`games/dummies/logic.ts` done and tested; the view beside the arena not yet), using
-  weapons outside fights, weapons hitting toys.
+- Training dummies done (step 3, part 2): `games/dummies` beside the arena pad (`TrainingYard`, paused during the
+  Smash fight); test hook `toy("training-yard")` (near, hp0-2, shots, pistols).
+- Next: weapons hitting the other toys and usable anywhere, then step 4 (the rift's duel, an original time-bending
+  duelist).
 
 ## How to work here
 

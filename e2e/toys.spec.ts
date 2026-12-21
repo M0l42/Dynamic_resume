@@ -428,3 +428,41 @@ test("sound: the HUD's mute button toggles it and is remembered (M6)", async ({ 
   await page.reload();
   await expect(page.getByRole("button", { name: "Turn sound on" })).toBeVisible();
 });
+
+test("training dummies by the arena: the brush swings and the pistols shoot their HP down (arsenal)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("arsenal", JSON.stringify({ unlocked: ["fists", "pistols", "brush"], equipped: "brush" })));
+  await openWorld(page);
+  await expect(page.locator(".arsenal-slot.on")).toHaveAttribute("title", "Mira's brush");
+  const pad = (await page.evaluate(() => window.__game.toyButton("smash-fight")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  const yard = () => page.evaluate(() => window.__game.toy("training-yard"));
+  await expect.poll(async () => (await yard()).hp1 ?? -1, { timeout: 15_000 }).toBe(30);
+  // Stand beside the middle dummy, facing it.
+  const besideDummy = (dx: number) =>
+    page.evaluate((dx) => {
+      const d = (window.__game.scene() as { getObjectByName: (n: string) => { children: { updateWorldMatrix: (a: boolean, b: boolean) => void; matrixWorld: { elements: number[] } }[] } }).getObjectByName("training-yard").children[1]!;
+      d.updateWorldMatrix(true, false);
+      const e = d.matrixWorld.elements;
+      window.__game.teleport(e[12]! + dx, e[13]! + 1.5, e[14]!);
+      window.__game.setWalkYaw(Math.atan2(dx, 0));
+    }, dx);
+  await besideDummy(1.3);
+  await expect.poll(async () => (await yard()).near).toBe(1);
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("KeyF");
+    await page.waitForTimeout(220);
+  }
+  await expect.poll(async () => (await yard()).hp1!).toBeLessThan(30);
+  // Key 2: the pistols. Each F is a shot along where you face.
+  await page.keyboard.press("Digit2");
+  await expect(page.locator(".arsenal-slot.on")).toHaveAttribute("title", "Pistols");
+  await besideDummy(3);
+  await page.waitForTimeout(300);
+  const before = (await yard()).hp1!;
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("KeyF");
+    await page.waitForTimeout(120);
+  }
+  await expect.poll(async () => (await yard()).hp1!).toBeLessThan(before);
+});

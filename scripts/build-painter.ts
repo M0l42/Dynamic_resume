@@ -6,9 +6,11 @@
  *   public/models/painter.glb   her body (colors baked into the vertices) and her wall brush,
  *                               skinned to the right hand
  *
- * The look: a dark bob under a violet bandana, a cream tee with rolled sleeves, deep purple
- * dungarees, lilac sneakers, a paint can strapped to her back (her paint tank) and a wide wall
- * brush dipped in purple paint (a nod to Nathan's purple main in Smash; the design is our own).
+ * The look: a choppy dark undercut swept to one side, a messy topknot with a paintbrush stuck
+ * through it, a mustard work jacket hanging off her left shoulder, purple dungarees with one strap
+ * undone and uneven cuffs, a respirator at her neck, spray cans and a rag on her belt, a dented
+ * paint tank with a hose, and a wide wall brush dipped in purple paint (the purple is a nod to
+ * Nathan's main in Smash; the design is our own).
  *
  * Run: npm run painter (only when this file or scripts/lowpoly.ts changes; the output is committed).
  */
@@ -22,7 +24,11 @@ import { OUT, Part, add, io, lerp, readSkeleton, wallBrush, type V } from "./low
 const COLORS = {
   skin: "#C98E64",
   hair: "#2A1C18",
-  bandana: "#B45CF0",
+  cropped: "#4A342B",
+  violet: "#B45CF0",
+  jacket: "#D9A02E",
+  lining: "#A87418",
+  teal: "#2FA79B",
   tee: "#F3EBDD",
   dungarees: "#5B3A8C",
   seams: "#3E2663",
@@ -82,45 +88,101 @@ const soft = (joint: string) => {
 
 const pelvis = at("pelvis");
 
-// Torso: dungarees (hips, bib) over a tee; straps over the shoulders.
+// Torso: dungarees (hips, bib) over a tee; one strap done up, the other hanging.
 on("pelvis").box([0, pelvis[1] - 0.02, pelvis[2] + 0.03], [0.175, 0.1, 0.12], R.dungarees);
 soft("pelvis").tube([0, 0.84, 0], [0, 1.08, 0], [0.18, 0.12], [0.155, 0.11], 8, R.dungarees, 3);
 soft("spine_01").tube([0, 1.06, 0], [0, 1.48, -0.025], [0.152, 0.108], [0.175, 0.11], 8, R.tee, 5);
 soft("spine_02").box([0, 1.2, 0.1], [0.11, 0.12, 0.02], R.dungarees); // the bib
 soft("spine_02").box([0, 1.22, 0.122], [0.04, 0.03, 0.006], R.seams); // its pocket
-for (const x of [0.085, -0.085]) {
-  soft("spine_03").box([x, 1.38, 0.09], [0.022, 0.1, 0.02], R.dungarees); // straps, front
-  soft("spine_03").box([x, 1.36, -0.12], [0.022, 0.12, 0.02], R.dungarees); // and back
-  soft("spine_02").box([x, 1.3, 0.115], [0.018, 0.018, 0.01], R.metal); // buckles
-}
+soft("spine_03").box([-0.085, 1.38, 0.09], [0.022, 0.1, 0.02], R.dungarees); // the strap done up
+soft("spine_02").box([-0.085, 1.3, 0.115], [0.018, 0.018, 0.01], R.metal);
+soft("spine_01").tube([0.09, 1.3, 0.125], [0.13, 1.09, 0.15], [0.022, 0.008], [0.022, 0.008], 4, R.dungarees, 3); // the loose one
+soft("spine_01").box([0.132, 1.08, 0.15], [0.02, 0.02, 0.01], R.metal);
 soft("neck_01").tube([0, 1.47, -0.03], [0, 1.53, -0.035], [0.09, 0.075], [0.065, 0.06], 8, R.tee, 2);
 on("neck_01").tube([0, 1.51, -0.04], [0, 1.64, -0.025], [0.043, 0.043], [0.043, 0.043], 6, R.skin);
 
-// The paint can on her back: her paint tank, with a purple drip down its side.
+// The work jacket, open at the front: up on her right shoulder, slid down off the left one.
+const JACKET: V = [0, 1.22, -0.015];
+soft("spine_02").ellipsoid(JACKET, [0.24, 0.4, 0.165], 8, 6, R.jacket, [-32, 48], [180, 322]);
+soft("spine_02").ellipsoid(JACKET, [0.24, 0.4, 0.165], 8, 5, R.jacket, [-32, 24], [38, 180]);
+soft("spine_02").ellipsoid(JACKET, [0.25, 0.4, 0.175], 8, 1, R.lining, [19, 27], [38, 180]); // its collar, slipped
+soft("spine_02").ellipsoid(JACKET, [0.247, 0.4, 0.172], 16, 1, R.lining, [-33, -27], [38, 322]); // the hem
+soft("spine_02").ellipsoid([-0.175, 1.17, 0.085], [0.034, 0.045, 0.03], 6, 3, R.paint); // splatters
+soft("spine_02").ellipsoid([-0.2, 1.29, 0.055], [0.02, 0.022, 0.025], 5, 3, R.teal);
+soft("spine_02").ellipsoid([0.19, 1.2, 0.07], [0.028, 0.034, 0.03], 6, 3, R.teal);
+
+// Her belt: two spray cans on one hip, a rag on the other.
+on("pelvis").tube([0, 1.0, 0], [0, 1.035, 0], [0.185, 0.135], [0.183, 0.133], 10, R.dark);
+on("pelvis").box([0, 1.017, 0.137], [0.028, 0.022, 0.008], R.metal);
+for (const [x, z, color] of [[-0.19, 0.055, R.teal], [-0.215, -0.02, R.jacket]] as const) {
+  on("pelvis").tube([x, 0.9, z], [x, 1.02, z], [0.032, 0.032], [0.032, 0.032], 8, color);
+  on("pelvis").tube([x, 1.02, z], [x, 1.045, z], [0.026, 0.026], [0.014, 0.014], 8, R.metal);
+  on("pelvis").box([x, 1.053, z], [0.01, 0.01, 0.01], R.soles);
+}
+on("pelvis").tube([0.185, 1.02, 0.05], [0.2, 0.83, 0.055], [0.025, 0.014], [0.05, 0.014], 4, R.violet);
+
+// The paint tank on her back: big, dented and patched, with drips and a hose round to her hip.
 {
   const back = on("spine_02");
-  back.tube([0, 1.06, -0.2], [0, 1.34, -0.2], [0.095, 0.085], [0.095, 0.085], 10, R.can);
-  back.tube([0, 1.335, -0.2], [0, 1.355, -0.2], [0.08, 0.07], [0.08, 0.07], 10, R.paint); // paint at the brim
-  back.box([0.06, 1.22, -0.122], [0.014, 0.09, 0.008], R.paint);
-  back.box([0, 1.2, -0.112], [0.1, 0.018, 0.012], R.dark); // the harness strap
+  back.tube([0, 1.0, -0.275], [0, 1.4, -0.275], [0.125, 0.105], [0.125, 0.105], 10, R.can);
+  for (const y of [1.03, 1.36]) back.tube([0, y - 0.012, -0.275], [0, y + 0.012, -0.275], [0.133, 0.113], [0.133, 0.113], 10, R.metal);
+  back.tube([0, 1.395, -0.275], [0, 1.415, -0.275], [0.108, 0.09], [0.108, 0.09], 10, R.paint); // paint at the brim
+  back.box([0.05, 1.27, -0.378], [0.018, 0.11, 0.008], R.paint); // drips
+  back.box([0.015, 1.32, -0.382], [0.014, 0.06, 0.008], R.paint);
+  back.ellipsoid([-0.06, 1.16, -0.365], [0.038, 0.045, 0.012], 6, 3, R.metal); // the dent
+  back.box([0.05, 1.09, -0.375], [0.03, 0.025, 0.008], R.teal); // the patch
+  const hose: V[] = [[-0.1, 1.07, -0.3], [-0.2, 1.0, -0.27], [-0.255, 1.02, -0.17], [-0.25, 1.1, -0.08]];
+  for (let k = 1; k < hose.length; k++) back.tube(hose[k - 1]!, hose[k]!, [0.016, 0.016], [0.016, 0.016], 6, R.dark);
 }
 
-// Head: faceted, with ears, a nose, dark eyes and a small smile.
+// The respirator, pulled down round her neck.
+{
+  const mask = on("neck_01");
+  mask.tube([0, 1.525, -0.03], [0, 1.545, -0.03], [0.085, 0.085], [0.085, 0.085], 8, R.dark);
+  mask.ellipsoid([0, 1.515, 0.075], [0.055, 0.045, 0.045], 7, 4, R.dark);
+  for (const s of [1, -1]) {
+    mask.tube([s * 0.04, 1.505, 0.09], [s * 0.082, 1.495, 0.115], [0.03, 0.03], [0.03, 0.03], 8, R.metal);
+    mask.tube([s * 0.082, 1.495, 0.115], [s * 0.09, 1.493, 0.12], [0.024, 0.024], [0.024, 0.024], 8, R.teal);
+  }
+}
+
+// Head: faceted, with ears, a nose, dark eyes, thick angled brows, a crooked grin, a cheek smear.
 const HEAD: V = [0, 1.71, -0.005];
 const head = on("Head");
 head.ellipsoid(HEAD, [0.13, 0.15, 0.135], 10, 7, R.skin);
 for (const s of [1, -1]) head.ellipsoid([s * 0.132, 1.695, -0.005], [0.022, 0.036, 0.027], 5, 3, R.skin);
 head.box([0, 1.695, 0.137], [0.016, 0.022, 0.018], R.skin);
-for (const s of [1, -1]) head.box([s * 0.053, 1.73, 0.122], [0.018, 0.03, 0.02], R.dark);
-head.box([0, 1.645, 0.128], [0.03, 0.006, 0.01], R.dark);
-// A dark bob: a cap, the sides down to the jaw, a straight fringe; the bandana knotted over it.
-head.ellipsoid(add(HEAD, [0, 0.015, -0.006]), [0.142, 0.158, 0.148], 10, 4, R.hair, [20, 90]);
-head.ellipsoid(add(HEAD, [0, 0.0, -0.01]), [0.15, 0.165, 0.152], 10, 4, R.hair, [-35, 25], [70, 290]);
-head.box([0, 1.79, 0.115], [0.11, 0.028, 0.03], R.hair);
-head.ellipsoid(add(HEAD, [0, 0.055, -0.006]), [0.152, 0.07, 0.158], 10, 2, R.bandana, [-20, 35]);
-head.ellipsoid([0.02, 1.79, -0.165], [0.04, 0.03, 0.03], 5, 3, R.bandana); // the knot
-head.box([0.06, 1.74, -0.19], [0.02, 0.06, 0.01], R.bandana); // its tails
-head.box([-0.02, 1.73, -0.19], [0.02, 0.07, 0.01], R.bandana);
+for (const s of [1, -1]) {
+  head.box([s * 0.053, 1.725, 0.122], [0.017, 0.025, 0.02], R.dark);
+  head.tube([s * 0.022, 1.762, 0.137], [s * 0.088, 1.782, 0.112], [0.013, 0.013], [0.009, 0.009], 4, R.hair);
+}
+head.tube([-0.035, 1.642, 0.122], [0.012, 1.638, 0.131], [0.007, 0.007], [0.008, 0.008], 4, R.dark);
+head.tube([0.012, 1.638, 0.131], [0.052, 1.66, 0.12], [0.008, 0.008], [0.006, 0.006], 4, R.dark);
+head.tube([-0.052, 1.678, 0.12], [-0.092, 1.668, 0.094], [0.013, 0.012], [0.008, 0.01], 5, R.paint);
+
+// The undercut: cropped close all round, long and choppy on top, swept over to her left.
+head.ellipsoid(add(HEAD, [0, 0.008, -0.008]), [0.136, 0.154, 0.143], 12, 4, R.cropped, [-25, 45], [75, 285]);
+head.ellipsoid(add(HEAD, [0.008, 0.02, -0.008]), [0.148, 0.16, 0.152], 10, 4, R.hair, [32, 90]);
+const locks: [V, V, number][] = [
+  [[-0.05, 1.84, 0.08], [0.045, 1.795, 0.148], 0.042],
+  [[0.0, 1.85, 0.07], [0.1, 1.765, 0.12], 0.046],
+  [[0.05, 1.84, 0.04], [0.15, 1.7, 0.07], 0.05],
+  [[0.06, 1.84, 0.0], [0.168, 1.66, 0.015], 0.052],
+  [[0.06, 1.83, -0.05], [0.155, 1.64, -0.055], 0.052],
+  [[0.03, 1.82, -0.09], [0.1, 1.65, -0.13], 0.05],
+];
+for (const [a, b, r] of locks) head.tube(a, b, [r, r * 0.7], [r * 0.45, r * 0.25], 5, R.hair);
+// The topknot: a lumpy bun with stray ends, a violet tie, and a paintbrush stuck through it.
+head.tube([-0.01, 1.85, -0.05], [-0.015, 1.89, -0.06], [0.04, 0.04], [0.036, 0.036], 7, R.violet);
+head.ellipsoid([-0.015, 1.925, -0.065], [0.068, 0.055, 0.064], 7, 5, R.hair);
+for (const end of [[-0.085, 1.975, -0.09], [0.03, 2.0, -0.1], [-0.02, 1.965, -0.15]] as V[])
+  head.tube([-0.015, 1.93, -0.065], end, [0.03, 0.03], [0.006, 0.006], 4, R.hair);
+{
+  const [a, b]: [V, V] = [[0.1, 1.865, -0.04], [-0.16, 1.99, -0.09]];
+  head.tube(a, b, [0.009, 0.009], [0.012, 0.012], 6, R.wood);
+  head.tube(b, lerp(a, b, 1.13), [0.016, 0.016], [0.018, 0.018], 6, R.metal);
+  head.tube(lerp(a, b, 1.13), lerp(a, b, 1.33), [0.02, 0.014], [0.007, 0.005], 6, R.teal);
+}
 
 for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
   const up = at(`upperarm_${side}`);
@@ -131,6 +193,20 @@ for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
   on(`upperarm_${side}`).tube(up, cuff, [0.058, 0.058], [0.056, 0.056], 6, R.tee);
   on(`upperarm_${side}`).tube(lerp(up, low, 0.38), cuff, [0.062, 0.062], [0.062, 0.062], 6, R.tee); // rolled sleeve
   on(`upperarm_${side}`).tube(cuff, low, [0.048, 0.048], [0.044, 0.044], 6, R.skin);
+  // The jacket's sleeves: on from the shoulder (right), slid to the elbow and bunched up (left).
+  if (side === "r") {
+    on("upperarm_r").ellipsoid(up, [0.082, 0.08, 0.082], 7, 4, R.jacket);
+    on("upperarm_r").tube(up, low, [0.077, 0.077], [0.068, 0.068], 7, R.jacket);
+    on("lowerarm_r").ellipsoid(low, [0.068, 0.068, 0.068], 7, 4, R.jacket);
+    on("lowerarm_r").tube(low, lerp(low, hand, 0.35), [0.068, 0.068], [0.068, 0.068], 7, R.jacket);
+    on("lowerarm_r").tube(lerp(low, hand, 0.27), lerp(low, hand, 0.45), [0.077, 0.077], [0.077, 0.077], 7, R.lining); // rolled cuff
+  } else {
+    on("upperarm_l").tube(lerp(up, low, 0.5), lerp(up, low, 0.68), [0.09, 0.09], [0.08, 0.08], 7, R.lining);
+    on("upperarm_l").tube(lerp(up, low, 0.62), low, [0.086, 0.086], [0.076, 0.076], 7, R.jacket);
+    on("lowerarm_l").ellipsoid(low, [0.076, 0.076, 0.076], 7, 4, R.jacket);
+    on("lowerarm_l").tube(low, lerp(low, hand, 0.82), [0.076, 0.076], [0.062, 0.062], 7, R.jacket);
+    on("lowerarm_l").tube(lerp(low, hand, 0.76), lerp(low, hand, 0.9), [0.068, 0.068], [0.066, 0.066], 7, R.lining);
+  }
   on(`lowerarm_${side}`).ellipsoid(low, [0.046, 0.046, 0.046], 6, 3, R.skin);
   on(`lowerarm_${side}`).tube(low, add(hand, [sign * 0.02, 0, 0]), [0.044, 0.044], [0.038, 0.038], 6, R.skin);
   on(`hand_${side}`).ellipsoid(add(hand, [sign * 0.062, -0.005, 0]), [0.062, 0.036, 0.045], 6, 4, R.skin);
@@ -140,9 +216,12 @@ for (const [side, sign] of [["l", 1], ["r", -1]] as const) {
   const foot = at(`foot_${side}`);
   on(`thigh_${side}`).tube(thigh, calf, [0.085, 0.085], [0.064, 0.064], 7, R.dungarees);
   on(`calf_${side}`).ellipsoid(calf, [0.065, 0.065, 0.065], 7, 4, R.dungarees);
-  on(`calf_${side}`).tube(calf, add(foot, [0, 0.09, 0]), [0.062, 0.062], [0.056, 0.056], 7, R.dungarees);
-  on(`calf_${side}`).tube(add(foot, [0, 0.14, 0]), add(foot, [0, 0.09, 0]), [0.064, 0.064], [0.064, 0.064], 7, R.seams); // turned-up hem
-  on(`calf_${side}`).tube(add(foot, [0, 0.09, 0]), add(foot, [0, 0.04, 0]), [0.045, 0.045], [0.045, 0.045], 6, R.skin); // ankle
+  const hem = side === "l" ? 0.07 : 0.19; // one cuff rolled well up, the other left long
+  on(`calf_${side}`).tube(calf, add(foot, [0, hem, 0]), [0.062, 0.062], [0.058, 0.058], 7, R.dungarees);
+  on(`calf_${side}`).tube(add(foot, [0, hem + 0.055, 0]), add(foot, [0, hem, 0]), [0.068, 0.068], [0.07, 0.07], 7, R.seams); // turned-up hem
+  on(`calf_${side}`).tube(add(foot, [0, hem, 0]), add(foot, [0, 0.02, 0]), [0.047, 0.047], [0.043, 0.043], 6, R.skin); // shin and ankle
+  if (side === "l") on("thigh_l").box(add(lerp(thigh, calf, 0.8), [0, 0, 0.064]), [0.036, 0.042, 0.01], R.teal); // knee patch
+  else on("thigh_r").ellipsoid(add(lerp(thigh, calf, 0.45), [0, 0, 0.066]), [0.03, 0.05, 0.016], 6, 3, R.jacket); // a splash
   on(`foot_${side}`).ellipsoid([foot[0], 0.062, 0.035], [0.062, 0.055, 0.13], 8, 4, R.shoes, [-10, 90]);
   on(`foot_${side}`).ellipsoid([foot[0], 0.03, 0.035], [0.066, 0.03, 0.136], 8, 2, R.soles, [-90, 10]);
 }
