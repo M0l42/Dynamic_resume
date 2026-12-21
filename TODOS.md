@@ -36,9 +36,11 @@
 ## Fight system (2026-12-07; design in Docs/designs/fight-system.md)
 
 1. ~~Fight core + lock-on + your moves (combo, heavy, roll, shield, hit reactions) in the Smash fight.~~ Done 2026-12-07.
-2. Inkling as an animated character on the avatar skeleton (brush, ink), her AI on the core (combos, rolls, shield, punishes).
+2. ~~The Smash opponent as an animated character, her AI on the core.~~ Done 2026-12-21: **Mira**, a street painter (our own character, `scripts/build-painter.ts` → `public/models/painter.glb`, same skeleton as the avatar), wall brush combos, paint shots in bursts, a dash, rolls and shield, punishes; a paint can that empties (`TANK`) and a crouched refill (the punish window); her can in the HUD. Your roll goes toward the keys you hold (sides, back, forward) and the body turns into it.
+   - Tune by playing: `TANK`, `BURST`, `REACT`, `BRUSH` timings (kits.ts), her decide() odds, `FOE_KEEP`.
+   - Left: her brush swing has no trail/effect yet; she has no edge-guarding; the waiting pose is just Sword_Idle.
 3. Arsenal: unlocks saved, 1-4 to equip, weapons in the hands, training dummies, weapons hitting toys (HP bars).
-4. Ekko: character and kit (Timewinder, Phase Dive, Parallel Convergence, Z-Drive, Chronobreak); the rift becomes dodge, then Ekko.
+4. The rift's duel: an original time-bending duelist (own name, look and kit: a thrown gadget that comes back, a dash-strike, a delayed stun zone, a rewind when low); the rift becomes dodge, then the duel.
 5. Tuning by playing, sounds, hit effects (flash, hit-stop, camera shake).
 
 - Smash rules only in the Smash fight; every other fight uses an HP bar (Nathan, 2026-12-07).

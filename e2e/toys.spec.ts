@@ -209,13 +209,13 @@ test("the shredder & laser cutter: feed it sheets, it cuts and shreds them, the 
   await expect(page.locator(".prompt", { hasText: "Feed it a sheet" })).toBeVisible();
 });
 
-test("the Smash fight: 3-2-1 GO, jab and smash Inkling's % up, and falling off costs you a stock (M5)", async ({ page }) => {
+test("the Smash fight: 3-2-1 GO, jab and smash Mira's % up, and falling off costs you a stock (M5)", async ({ page }) => {
   test.setTimeout(120_000);
   await openWorld(page);
   const pad = (await page.evaluate(() => window.__game.toyButton("smash-fight")))!;
   await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
   await expect.poll(() => nearby(page)).toBe("toy:smash-fight");
-  await expect(page.locator(".prompt", { hasText: "Fight Inkling" })).toBeVisible();
+  await expect(page.locator(".prompt", { hasText: "Fight Mira" })).toBeVisible();
   await page.keyboard.press("KeyE");
   await expect(page.locator(".smash-hud")).toBeVisible();
   const state = () => page.evaluate(() => window.__game.toy("smash-fight"));
@@ -235,7 +235,7 @@ test("the Smash fight: 3-2-1 GO, jab and smash Inkling's % up, and falling off c
     await page.waitForTimeout(150);
   }
   expect((await state()).foePct).toBeGreaterThan(0);
-  await expect(page.locator(".smash-card", { hasText: "Inkling" }).locator(".smash-pct")).not.toHaveText("0%");
+  await expect(page.locator(".smash-card", { hasText: "Mira" }).locator(".smash-pct")).not.toHaveText("0%");
 
   // Q rolls (state 3), V shields (state 4): the shared fight moves (games/fight).
   await page.waitForTimeout(800);

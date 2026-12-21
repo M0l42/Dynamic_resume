@@ -1,22 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import {
-  BoxGeometry,
-  CapsuleGeometry,
-  Color,
-  CylinderGeometry,
-  Float32BufferAttribute,
-  IcosahedronGeometry,
-  Matrix4,
-  MeshStandardMaterial,
-  Quaternion,
-  SphereGeometry,
-  Vector3,
-  type BufferGeometry,
-  type InstancedMesh,
-  type Mesh,
-} from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh, type Mesh } from "three";
 import { bodies } from "../../core/bodies";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
 import { useGame } from "../../core/store";
@@ -25,62 +9,26 @@ import { ARENA_LEASH, ARENA_MIDDLE, FIGHT_PAD, groundAt } from "../../world/aren
 import { SHELF_Y } from "../../world/mountain";
 import { NearOnly } from "../../world/NearOnly";
 import type { Toy } from "../../world/worldPlan";
-import { start, step, type Env, type Fight } from "./logic";
-import { clipOf, moveScale, motion } from "../fight/fighter";
+import { foeClip, start, step, type Env, type Fight } from "./logic";
+import { clipOf, dodgeTurn, moveScale, motion } from "../fight/fighter";
+import { Painter, type PainterPose } from "./Painter";
 
-const PURPLE = "#8E3FD8"; // her ink, her hair
+/** Her paint (the brush, the can, the shots and the splats). */
+export const PAINT = "#17C3B2";
 const FOE_HOME: [number, number, number] = [ARENA_MIDDLE[0], SHELF_Y, ARENA_MIDDLE[2]];
 const ENV: Env = { ground: groundAt, floorY: SHELF_Y, respawn: FOE_HOME };
 const MAX_INK = 24;
 const MAX_SPLATS = 60;
 
-function painted(g: BufferGeometry, color: string): BufferGeometry {
-  const out = g.index ? g.toNonIndexed() : g;
-  const c = new Color(color);
-  if (out.getAttribute("uv")) out.deleteAttribute("uv");
-  out.setAttribute("color", new Float32BufferAttribute(Array.from({ length: out.getAttribute("position").count }, () => [c.r, c.g, c.b]).flat(), 3));
-  return out;
-}
-
-/**
- * The purple Inkling (girl), low-poly, in one mesh: tentacle hair, the black eye mask, a
- * white shirt, black shorts, the ink tank on her back and her splattershot. Feet at y = 0,
- * facing +Z, about 1.45 m tall.
- */
-const inklingGeometry = (() => {
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => painted(new BoxGeometry(w, h, d).translate(x, y, z), color);
-  const skin = "#F2C9A0";
-  const hair = [
-    // A cap of hair, and two long tentacles falling behind her shoulders.
-    painted(new SphereGeometry(0.27, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.24, -0.01), PURPLE),
-    ...[-1, 1].map((k) => painted(new CapsuleGeometry(0.075, 0.42, 3, 6).rotateX(0.35).rotateZ(k * 0.22).translate(k * 0.2, 1.0, -0.1), PURPLE)),
-    ...[-1, 1].map((k) => painted(new SphereGeometry(0.06, 6, 4).translate(k * 0.24, 0.73, -0.19), "#C79AF0")), // tentacle tips
-  ];
-  return mergeGeometries([
-    ...[-1, 1].map((k) => box(0.13, 0.46, 0.15, k * 0.1, 0.27, 0, "#2A2A33")), // legs
-    ...[-1, 1].map((k) => box(0.16, 0.1, 0.24, k * 0.1, 0.05, 0.03, "#F4F2EC")), // shoes
-    box(0.36, 0.18, 0.22, 0, 0.56, 0, "#1E1E24"), // shorts
-    box(0.4, 0.4, 0.24, 0, 0.84, 0, "#F4F2EC"), // shirt
-    ...[-1, 1].map((k) => box(0.1, 0.34, 0.1, k * 0.25, 0.82, 0.02, skin)), // arms
-    painted(new IcosahedronGeometry(0.24, 1).translate(0, 1.2, 0), skin), // head
-    box(0.4, 0.09, 0.08, 0, 1.22, 0.19, "#15151A"), // eye mask
-    ...[-1, 1].map((k) => box(0.07, 0.07, 0.03, k * 0.09, 1.22, 0.235, "#FFFFFF")), // eyes
-    ...hair,
-    painted(new CylinderGeometry(0.1, 0.1, 0.36, 8).translate(0, 0.86, -0.2), "#C9C4D6"), // ink tank
-    painted(new CylinderGeometry(0.075, 0.075, 0.2, 8).translate(0, 0.8, -0.2), PURPLE), // its ink
-    box(0.08, 0.1, 0.36, 0.28, 0.78, 0.2, "#6B6F7A"), // splattershot
-    box(0.06, 0.06, 0.08, 0.28, 0.8, 0.42, PURPLE),
-  ]);
-})();
-const vertexMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true });
-const inkMaterial = new MeshStandardMaterial({ color: PURPLE, emissive: new Color(PURPLE), emissiveIntensity: 0.35, roughness: 0.35 });
+const inkMaterial = new MeshStandardMaterial({ color: PAINT, emissive: new Color(PAINT), emissiveIntensity: 0.35, roughness: 0.35 });
 const chargeMaterial = new MeshStandardMaterial({ color: "#FF9A3A", emissive: new Color("#FF9A3A"), emissiveIntensity: 1.2, transparent: true, opacity: 0.8, depthWrite: false });
 const padMaterial = new MeshStandardMaterial({ color: "#2B303A", flatShading: true });
 
 /**
  * The Smash fight (M5, Nathan's Smash hobby; rules in ./logic): on the mountain shelf's
- * arena, the purple Inkling waits by the fight pad. E there starts a 3-stock fight: F jabs,
- * hold F to charge a smash, knock her off the cliff edge. Drawn only near the shelf.
+ * arena, Mira the street painter waits by the fight pad. E there starts a 3-stock fight:
+ * F attacks, hold F to charge a smash, Q rolls, V shields; knock her off the cliff edge.
+ * Drawn only near the shelf.
  */
 export function SmashToy({ toy }: { toy: Toy }) {
   const on = useGame((s) => Boolean(s.toys[toy.id]));
@@ -93,12 +41,17 @@ export function SmashToy({ toy }: { toy: Toy }) {
       {on ? (
         <LiveFight toy={toy} />
       ) : (
-        // Waiting in the middle of the arena, facing the pad.
-        <mesh geometry={inklingGeometry} material={vertexMaterial} position={FOE_HOME} rotation-y={Math.atan2(FIGHT_PAD[0] - FOE_HOME[0], FIGHT_PAD[2] - FOE_HOME[2])} scale={1.15} castShadow />
+        // Waiting in the middle of the arena, facing the pad, brush ready.
+        <Suspense fallback={null}>
+          <Painter pose={waiting} />
+        </Suspense>
       )}
     </NearOnly>
   );
 }
+
+const WAITING: PainterPose = { at: FOE_HOME, heading: Math.atan2(FIGHT_PAD[0] - FOE_HOME[0], FIGHT_PAD[2] - FOE_HOME[2]), clip: "Sword_Idle", visible: true };
+const waiting = () => WAITING;
 
 /** Mounted near the arena: the avatar starts loading its fight clips before the fight. */
 function WantFightClips() {
@@ -115,7 +68,7 @@ function LiveFight({ toy }: { toy: Toy }) {
   const lockTarget = useMemo(() => new Vector3(), []);
   /** Seconds spent outside the arena's leash: walking away gives up, a roll or a knock past the line doesn't. */
   const outside = useRef(0);
-  const foe = useRef<Mesh>(null);
+  const herPose = useMemo<PainterPose>(() => ({ at: [...FOE_HOME], heading: 0, clip: "Sword_Idle", visible: true }), []);
   const charge = useRef<Mesh>(null);
   const ink = useRef<InstancedMesh>(null);
   const splats = useRef<InstancedMesh>(null);
@@ -179,6 +132,7 @@ function LiveFight({ toy }: { toy: Toy }) {
           const c = clipOf(f.me);
           return c ? ("loop" in c ? { clip: c.clip } : { clip: c.clip, progress: c.progress }) : null;
         })(),
+        turn: dodgeTurn(f.me) ?? 0,
       };
     } else bodies.fight = null;
     // Knocked flying: your real body takes the launch.
@@ -188,11 +142,12 @@ function LiveFight({ toy }: { toy: Toy }) {
       w.body.setTranslation({ x: FIGHT_PAD[0], y: FIGHT_PAD[1] + 1.5, z: FIGHT_PAD[2] }, true);
       w.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     }
-    const hud = { phase: f.phase, t: f.t, you: { ...f.you }, foe: { pct: Math.round(f.foe.pct), stocks: f.foe.stocks } };
-    const key = JSON.stringify({ ...hud, t: f.phase === "intro" ? Math.ceil(3 - f.t) : 0, you: { pct: Math.round(f.you.pct), stocks: f.you.stocks } });
+    const paint = Math.round(f.foe.tank * 20) / 20;
+    const hud = { phase: f.phase, countdown: Math.max(0, Math.ceil(3 - f.t)), you: { pct: Math.round(f.you.pct), stocks: f.you.stocks }, foe: { pct: Math.round(f.foe.pct), stocks: f.foe.stocks, paint, refilling: f.foe.state === "refill" } };
+    const key = JSON.stringify(hud);
     if (key !== shown.current) {
       shown.current = key;
-      game.setSmash({ phase: f.phase, countdown: Math.max(0, Math.ceil(3 - f.t)), you: { pct: Math.round(f.you.pct), stocks: f.you.stocks }, foe: { pct: Math.round(f.foe.pct), stocks: f.foe.stocks } });
+      game.setSmash(hud);
     }
     bodies.toyStates[toy.id] = {
       phase: ["intro", "fight", "won", "lost", "gave-up"].indexOf(f.phase),
@@ -206,6 +161,9 @@ function LiveFight({ toy }: { toy: Toy }) {
       /** Your fight state: 0 idle, 1 charge, 2 attack, 3 dodge, 4 block, 5 stun, 6 broken. */
       me: ["idle", "charge", "attack", "dodge", "block", "stun", "broken"].indexOf(f.me.state.kind),
       guard: f.me.guard,
+      /** Her paint (0..1) and state: 0 idle, 1 move, 2 shoot, 3 windup, 4 dash, 5 refill, 6 melee, 7 hitstun, 8 ko. */
+      paint: f.foe.tank,
+      foe: ["idle", "move", "shoot", "windup", "dash", "refill", "melee", "hitstun", "ko"].indexOf(f.foe.state),
     };
     if (f.phase === "won" || f.phase === "lost" || f.phase === "gave-up") {
       // "GAME!" stays up a moment (the HUD), then back to waiting.
@@ -213,19 +171,16 @@ function LiveFight({ toy }: { toy: Toy }) {
       f.t += delta;
     }
 
-    // Her: where she is, facing you (spinning when launched, leaning into the windup).
-    const fm = foe.current;
-    if (fm) {
-      const fo = f.foe;
-      fm.visible = fo.state !== "ko" && !(fo.invulnerable > 0 && Math.floor(clock.elapsedTime * 12) % 2 === 0);
-      const hop = fo.state === "move" || fo.state === "shoot" ? Math.abs(Math.sin(clock.elapsedTime * 10)) * 0.12 : 0;
-      fm.position.set(fo.p[0], fo.p[1] + hop, fo.p[2]);
-      const heading = Math.atan2(fo.facing[0], fo.facing[1]);
-      if (fo.state === "hitstun") fm.rotation.set(0, heading + fo.t * 18, 0.6);
-      else if (fo.state === "windup") fm.rotation.set(-0.35, heading, 0);
-      else if (fo.state === "dash") fm.rotation.set(0.4, heading, 0);
-      else fm.rotation.set(0, heading, 0);
-    }
+    // Her pose for the Painter: where she is, facing you, the clip her state names (blinking while invulnerable).
+    const fo = f.foe;
+    const c = foeClip(fo);
+    herPose.at = [fo.p[0], fo.p[1], fo.p[2]];
+    herPose.heading = Math.atan2(fo.facing[0], fo.facing[1]);
+    herPose.clip = c.clip;
+    herPose.progress = c.progress;
+    herPose.turn = c.turn;
+    herPose.spin = fo.state === "hitstun" && fo.p[1] > SHELF_Y + 0.3 ? fo.t * 14 : 0;
+    herPose.visible = fo.state !== "ko" && !(fo.invulnerable > 0 && Math.floor(clock.elapsedTime * 12) % 2 === 0);
     // A smash charging glows at your feet.
     if (charge.current && p) {
       const st = f.me.state;
@@ -256,7 +211,9 @@ function LiveFight({ toy }: { toy: Toy }) {
 
   return (
     <group name="smash-fight">
-      <mesh ref={foe} geometry={inklingGeometry} material={vertexMaterial} scale={1.15} castShadow />
+      <Suspense fallback={null}>
+        <Painter pose={() => herPose} />
+      </Suspense>
       <mesh ref={charge} material={chargeMaterial} rotation-x={-Math.PI / 2} visible={false}>
         <ringGeometry args={[0.45, 0.6, 24]} />
       </mesh>

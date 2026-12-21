@@ -27,7 +27,8 @@ export type SmashHud = {
   phase: "intro" | "fight" | "won" | "lost" | "gave-up";
   countdown: number;
   you: { pct: number; stocks: number };
-  foe: { pct: number; stocks: number };
+  /** Hers, with her paint can (0..1) and whether she's crouched refilling it. */
+  foe: { pct: number; stocks: number; paint: number; refilling: boolean };
 };
 export type ClimbNote =
   | { kind: "sent"; grade: string; seconds: number; best: number; improved: boolean }

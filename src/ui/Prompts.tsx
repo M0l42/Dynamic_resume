@@ -93,7 +93,7 @@ export function Prompts() {
           : marathonPad
           ? t.runMarathon
           : smashPad
-          ? t.fightInkling
+          ? t.fightPainter
           : machine
           ? shredder?.phase === "full"
             ? t.emptyBasket

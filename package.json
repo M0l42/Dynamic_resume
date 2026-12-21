@@ -16,7 +16,8 @@
     "size": "size-limit",
     "check:privacy": "tsx scripts/check-privacy.ts",
     "assets": "tsx scripts/assets.ts",
-    "avatar": "tsx scripts/build-avatar.ts"
+    "avatar": "tsx scripts/build-avatar.ts",
+    "painter": "tsx scripts/build-painter.ts"
   },
   "private": true,
   "dependencies": {

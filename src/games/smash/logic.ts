@@ -1,26 +1,32 @@
 /**
- * The Smash fight (M5, Nathan's hobby: he mains Inkling, the purple girl): you against
- * her on the mountain shelf's arena. Smash rules, not health bars: hits raise the damage %,
- * and the higher it is the farther a hit launches you. Off the cliff edge and down, you
- * lose a stock; three stocks each.
+ * The Smash fight (M5, Nathan's Smash hobby): you against Mira, a street painter with a wall
+ * brush and a paint can on her back, on the mountain shelf's arena. Smash rules, not health
+ * bars: hits raise the damage %, and the higher it is the farther a hit launches you. Off the
+ * cliff edge and down, you lose a stock; three stocks each.
  *
  * - You: the shared fight moves (games/fight): tap F for the jab-cross-hook combo, hold it
- *   to charge the haymaker (the smash attack), Q rolls (her hits pass through), right click
- *   or V shields (her hits cost guard instead of %).
- * - Her: keeps her distance and sprays ink shots; up close she winds up a roller dash (read
- *   the windup: roll through it or shield it); knocked off, she jumps back toward the stage once.
+ *   to charge the haymaker (the smash attack), Q rolls (any direction: hits pass through),
+ *   right click or V shields (hits cost guard instead of %).
+ * - Her: the same fight core with her brush (games/fight/kits BRUSH): swipe combos, rolls,
+ *   shield, punishes when you whiff. At range she flicks paint shots and winds up a dash.
+ *   Everything paint costs paint from her can: when it runs low she crouches to refill
+ *   (open to a punish), so she can't spam.
  *
  * Your body is the real walker (physics), so the rules hand the view your knockback to
  * apply; hers is simulated here. Pure (9A): no three.js, no React.
  */
 
-import { FISTS } from "../fight/kits";
-import { chargeScale, fighter, inReach, receive, step as stepFighter, striking, type Fighter, type Move } from "../fight/fighter";
+import { BRUSH, FISTS } from "../fight/kits";
+import { clipOf, dodgeTurn, fighter, inReach, receive, motion, step as stepFighter, striking, type Fighter, type Move, type Vec2 } from "../fight/fighter";
 
 export type Vec3 = [number, number, number];
 export type Ground = "floor" | "wall" | "drop";
 export type Env = { ground: (x: number, z: number) => Ground; floorY: number; respawn: Vec3 };
-export type FoeState = "idle" | "move" | "shoot" | "windup" | "dash" | "hitstun" | "ko";
+/**
+ * Her state: `melee` hands her to the fight core (a swing, a roll, a shield, a flinch on her
+ * guard); the rest are her own (moving, paint shots, the dash, refilling, flying, KO).
+ */
+export type FoeState = "idle" | "move" | "shoot" | "windup" | "dash" | "refill" | "melee" | "hitstun" | "ko";
 export type Foe = {
   p: Vec3;
   v: Vec3;
@@ -35,11 +41,27 @@ export type Foe = {
   recovery: boolean;
   invulnerable: number;
   shotIn: number;
+  /** Shots left in the current burst. */
+  burst: number;
   dashIn: number;
   /** Side she strafes to (+1/-1). */
   strafe: number;
   /** This dash already met you (it hit, or you shielded or rolled through it). */
   dashSpent: boolean;
+  /** Paint in her can, 0..1. */
+  tank: number;
+  /** Her moves on the fight core (brush). */
+  fighter: Fighter;
+  /** How long she's seen your attack coming (she reacts after REACT). */
+  threat: number;
+  /** Taps left in her combo, the shield she's holding (s), a roll she wants this frame. */
+  combo: number;
+  shieldFor: number;
+  rollDir: Vec2 | null;
+  /** Thinks again after this (s): she doesn't change her mind every frame. */
+  thinkIn: number;
+  /** Her AI (off: she only strafes, as a punching bag for tests). */
+  brain: boolean;
 };
 export type Ink = { p: Vec3; v: Vec3; ttl: number; passed?: boolean };
 export type Splat = { x: number; z: number; age: number };
@@ -49,6 +71,7 @@ export type Fight = {
   t: number;
   you: { pct: number; stocks: number; invulnerable: number };
   foe: Foe;
+  /** Her paint shots in the air. */
   ink: Ink[];
   splats: Splat[];
   /** Your moves (games/fight): attacks, rolls, shield, flinches. */
@@ -71,7 +94,9 @@ export type Input = {
   fell: boolean;
   away: boolean;
 };
-export type Event = "go" | "jab" | "smash" | "hit" | "hurt" | "dodge" | "shielded" | "shield-break" | "foe-ko" | "you-ko" | "won" | "lost" | "gave-up";
+export type Event =
+  | "go" | "jab" | "smash" | "hit" | "hurt" | "dodge" | "shielded" | "shield-break"
+  | "foe-swing" | "foe-roll" | "foe-shield" | "foe-refill" | "foe-ko" | "you-ko" | "won" | "lost" | "gave-up";
 
 export const STOCKS = 3;
 export const INTRO = 3;
@@ -80,10 +105,21 @@ const FOE_SPEED = 4.2;
 const FOE_KEEP = 6; // the distance she likes
 const INK_SPEED = 16;
 const INK_DAMAGE = 2;
-const DASH = { windup: 0.45, time: 0.28, speed: 13, damage: 9, base: 5, growth: 0.07, reach: 1.3 } as const;
+const INK_GRAVITY = GRAVITY * 0.35;
+export const DASH = { windup: 0.45, time: 0.28, speed: 13, damage: 9, base: 5, growth: 0.07, reach: 1.3 } as const;
+/**
+ * Her paint can (0..1). A shot, a swipe and the dash each cost paint; nothing paint happens
+ * without enough. It trickles back on its own; below `low` (and with room) she crouches to
+ * refill, fast but open, until `full`.
+ */
+export const TANK = { shot: 0.07, swing: 0.03, dash: 0.3, trickle: 0.02, refill: 0.5, low: 0.22, full: 0.95 } as const;
+/** A burst of paint shots, then a pause (s). */
+export const BURST = { shots: 3, gap: 0.22, pause: [1.4, 2.4] as const };
+/** How long she takes to react to your attack coming (s): a human's reaction, not a read of your mind. */
+export const REACT = 0.18;
 /** Her hits, as fight moves (so your roll and shield answer them like any hit). */
-const DASH_HIT: Move = { id: "roller", clip: "", startup: 0, active: 0, recovery: 0, reach: DASH.reach, arc: Math.PI, damage: DASH.damage, knockback: DASH.base, hitstun: 0.5, heavy: true };
-const INK_HIT: Move = { id: "ink", clip: "", startup: 0, active: 0, recovery: 0, reach: 0.6, arc: Math.PI, damage: INK_DAMAGE, knockback: 1.5, hitstun: 0.2 };
+const DASH_HIT: Move = { id: "dash", clip: "", startup: 0, active: 0, recovery: 0, reach: DASH.reach, arc: Math.PI, damage: DASH.damage, knockback: DASH.base, hitstun: 0.5, heavy: true };
+const INK_HIT: Move = { id: "paint", clip: "", startup: 0, active: 0, recovery: 0, reach: 0.6, arc: Math.PI, damage: INK_DAMAGE, knockback: 1.5, hitstun: 0.2 };
 /** How much a launch grows with %: Smash's rule (knockback × (1 + % × LAUNCH_GROWTH)). */
 export const LAUNCH_GROWTH = 0.016;
 export const smashLaunch = (knockback: number, pct: number) => knockback * (1 + pct * LAUNCH_GROWTH);
@@ -96,18 +132,18 @@ const RECOVER_BELOW = 5;
 const rand = (f: Fight) => (f.seed = (f.seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
-export function start(foeAt: Vec3, seed = 3): Fight {
+function newFoe(at: Vec3): Foe {
   return {
-    phase: "intro",
-    t: 0,
-    you: { pct: 0, stocks: STOCKS, invulnerable: 0 },
-    foe: { p: [...foeAt], v: [0, 0, 0], pct: 0, stocks: STOCKS, state: "idle", t: 0, facing: [0, 1], recovery: true, invulnerable: 0, shotIn: 1.2, dashIn: 2.5, strafe: 1, dashSpent: false },
-    ink: [],
-    splats: [],
-    me: fighter(FISTS),
-    launch: null,
-    seed,
+    p: [...at], v: [0, 0, 0], pct: 0, stocks: STOCKS, state: "idle", t: 0, facing: [0, 1], recovery: true, invulnerable: 0,
+    shotIn: 1.2, burst: 0, dashIn: 2.5, strafe: 1, dashSpent: false, tank: 1, fighter: fighter(BRUSH, [at[0], at[2]]),
+    threat: 0, combo: 0, shieldFor: 0, rollDir: null, thinkIn: 0, brain: true,
   };
+}
+
+export function start(foeAt: Vec3, seed = 3): Fight {
+  // Scrambled: nearby seeds (1, 2, 3...) would otherwise start her random draws alike.
+  const mixed = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 1) % 2147483648;
+  return { phase: "intro", t: 0, you: { pct: 0, stocks: STOCKS, invulnerable: 0 }, foe: newFoe(foeAt), ink: [], splats: [], me: fighter(FISTS), launch: null, seed: mixed };
 }
 
 /** Knockback speed for a hit at `pct` (after the hit's damage): Smash's grows with damage. */
@@ -118,6 +154,69 @@ function launchFoe(foe: Foe, dir: [number, number], speed: number) {
   foe.v = [dir[0] * speed, 4 + speed * 0.45, dir[1] * speed];
   foe.state = "hitstun";
   foe.t = 0;
+  foe.combo = 0;
+  foe.shieldFor = 0;
+}
+
+/** Your attack is coming her way: winding up, charging, or in its hit window, close enough to land. */
+export function threatened(me: Fighter, dist: number): boolean {
+  const s = me.state;
+  if (s.kind === "charge") return dist < 3.5;
+  if (s.kind !== "attack") return false;
+  const m = me.kit.moves[s.move]!;
+  return s.t < m.startup + m.active && dist < m.reach + 1.4;
+}
+/** You're open: a whiffed swing's recovery, a flinch, a broken shield. */
+export function punishable(me: Fighter): boolean {
+  const s = me.state;
+  if (s.kind === "stun" || s.kind === "broken") return true;
+  if (s.kind !== "attack" || s.hit) return false;
+  const m = me.kit.moves[s.move]!;
+  return s.t >= m.startup + m.active && s.t < m.startup + m.active + m.recovery - 0.05;
+}
+
+export type Decision = "roll-away" | "roll-side" | "shield" | "attack" | "dash" | "shoot" | "refill" | "keep";
+/**
+ * Her choice when she's free to act (on her feet, not mid-move). `roll` is a random draw
+ * (0..1). Reacting to your attacks first, then punishing, then her paint game by range.
+ */
+export function decide(foe: Foe, me: Fighter, dist: number, roll: number): Decision {
+  if (threatened(me, dist)) {
+    if (foe.threat < REACT) return "keep";
+    return roll < 0.35 ? "roll-away" : roll < 0.6 ? "roll-side" : roll < 0.88 ? "shield" : "attack";
+  }
+  const canSwing = foe.tank >= TANK.swing;
+  if (punishable(me) && dist < BRUSH.moves.swipe!.reach + 0.6 && canSwing) return "attack";
+  if (dist < 1.9) return canSwing && roll < 0.65 ? "attack" : "roll-away";
+  if (foe.tank < TANK.low && dist > 4.5) return "refill";
+  if (dist < 3.6 && foe.dashIn <= 0 && foe.tank >= TANK.dash) return "dash";
+  if (dist < 11 && foe.shotIn <= 0 && foe.tank >= TANK.shot) return "shoot";
+  return "keep";
+}
+
+/** One paint shot at you, lobbed to arrive at your chest: costs paint, plants her for the burst. */
+function shoot(f: Fight, foe: Foe, you: Vec3, env: Env) {
+  const spread = (rand(f) - 0.5) * 0.15;
+  const dx = you[0] - foe.p[0];
+  const dz = you[2] - foe.p[2];
+  const dist = Math.hypot(dx, dz) || 1;
+  const [c, s] = [Math.cos(spread), Math.sin(spread)];
+  const d: [number, number] = [(dx * c - dz * s) / dist, (dx * s + dz * c) / dist];
+  const from: Vec3 = [foe.p[0] + d[0] * 0.5, foe.p[1] + 1, foe.p[2] + d[1] * 0.5];
+  const time = Math.max(0.05, (dist - 0.5) / INK_SPEED);
+  const vy = (you[1] + 0.4 - from[1] + 0.5 * INK_GRAVITY * time * time) / time;
+  f.ink.push({ p: from, v: [d[0] * INK_SPEED, vy, d[1] * INK_SPEED], ttl: 1.2 });
+  foe.tank = Math.max(0, foe.tank - TANK.shot);
+  foe.burst--;
+  Object.assign(foe, { state: "shoot", t: 0 });
+  void env;
+}
+
+/** A free spot to roll toward: the wanted direction, else the other way round, else none. */
+function rollToward(foe: Foe, want: Vec2, env: Env): Vec2 | null {
+  const options: Vec2[] = [want, [-want[1], want[0]], [want[1], -want[0]], [-want[0], -want[1]]];
+  for (const d of options) if (env.ground(foe.p[0] + d[0] * 3.5, foe.p[2] + d[1] * 3.5) === "floor") return d;
+  return null;
 }
 
 export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
@@ -138,6 +237,7 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
     return events;
   }
   const foe = f.foe;
+  const hf = foe.fighter;
   f.you.invulnerable = Math.max(0, f.you.invulnerable - dt);
   foe.invulnerable = Math.max(0, foe.invulnerable - dt);
 
@@ -150,17 +250,23 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
     else if (e === "dodge") events.push("dodge");
     else if (e === "guard-break") events.push("shield-break");
   }
+  hf.pos = [foe.p[0], foe.p[2]];
   const strike = striking(me);
-  if (strike && foe.state !== "ko" && foe.invulnerable === 0 && inReach(me, strike.move, [foe.p[0], foe.p[2]]) && Math.abs(foe.p[1] - input.you[1]) < 1.6) {
-    if (me.state.kind === "attack") me.state.hit = true;
-    const scale = chargeScale(strike.move, strike.charge);
-    foe.pct += strike.move.damage * scale;
-    const [dx, dz] = [foe.p[0] - input.you[0], foe.p[2] - input.you[2]];
-    const d = Math.hypot(dx, dz);
-    const dir: [number, number] = d < 1e-6 ? input.facing : [dx / d, dz / d];
-    launchFoe(foe, dir, smashLaunch(strike.move.knockback * scale, foe.pct));
-    foe.recovery = true;
-    events.push("hit");
+  if (strike && foe.state !== "ko" && foe.invulnerable === 0 && inReach(me, strike.move, hf.pos) && Math.abs(foe.p[1] - input.you[1]) < 1.6) {
+    // Through her fight core: her roll dodges it, her shield takes it on guard.
+    const r = receive(hf, me.pos, strike.move, strike.charge);
+    if (r.result !== "dodged" && me.state.kind === "attack") me.state.hit = true;
+    if (r.result === "hit") {
+      foe.pct += r.damage;
+      launchFoe(foe, r.dir, smashLaunch(r.knockback, foe.pct));
+      foe.recovery = true;
+      events.push("hit");
+    } else if (r.result === "blocked") {
+      // Shielded: pushed back a step (a broken shield leaves her reeling, in `melee`).
+      foe.p = [foe.p[0] + r.dir[0] * 0.35, foe.p[1], foe.p[2] + r.dir[1] * 0.35];
+      events.push(hf.state.kind === "broken" ? "shield-break" : "foe-shield");
+      if (hf.state.kind === "broken") Object.assign(foe, { state: "melee", t: 0, combo: 0, shieldFor: 0 });
+    }
   }
 
   // --- Her.
@@ -169,15 +275,58 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
   const dist = Math.hypot(...toYou) || 1;
   const dirYou: [number, number] = [toYou[0] / dist, toYou[1] / dist];
   const grounded = foe.p[1] <= env.floorY + 1e-3 && env.ground(foe.p[0], foe.p[2]) === "floor";
+  foe.threat = threatened(me, dist) ? foe.threat + dt : 0;
+  // Her paint trickles back unless she's spending it.
+  if (foe.state !== "shoot" && foe.state !== "dash" && foe.state !== "windup" && foe.state !== "refill") foe.tank = Math.min(1, foe.tank + TANK.trickle * dt);
+
+  // Her fight core, driven by her intents: taps for the combo, a held shield, a roll press.
+  if (foe.state !== "ko") {
+    const tap = foe.combo > 0 && !hf.wasHeld && (hf.state.kind === "idle" ? foe.state === "melee" : hf.state.kind === "attack" && !hf.state.queued && hf.state.t > 0.06);
+    if (tap) foe.combo--;
+    const dodge = foe.rollDir !== null;
+    const coreEvents = stepFighter(hf, dt, { attack: tap, block: foe.shieldFor > 0, dodge, dir: foe.rollDir ?? [0, 0] });
+    foe.rollDir = null;
+    foe.shieldFor = Math.max(0, foe.shieldFor - dt);
+    for (const e of coreEvents) {
+      if (e === "swing") {
+        foe.tank = Math.max(0, foe.tank - TANK.swing);
+        events.push("foe-swing");
+        // The brush flicks paint on the floor ahead.
+        if (grounded) f.splats.push({ x: foe.p[0] + foe.facing[0] * 1.3, z: foe.p[2] + foe.facing[1] * 1.3, age: 0 });
+        if (foe.tank < TANK.swing) foe.combo = 0;
+      } else if (e === "dodge") events.push("foe-roll");
+      else if (e === "guard-break") events.push("shield-break");
+    }
+  }
+  // Her brush landing on you.
+  const hers = striking(hf);
+  if (hers && hf.state.kind === "attack" && f.you.invulnerable === 0 && inReach(hf, hers.move, me.pos) && Math.abs(foe.p[1] - input.you[1]) < 1.6) {
+    const r = receive(me, hf.pos, hers.move, hers.charge);
+    if (r.result !== "dodged") hf.state.hit = true;
+    if (r.result === "hit") {
+      f.you.pct += r.damage;
+      const k = smashLaunch(r.knockback, f.you.pct);
+      f.launch = [r.dir[0] * k, 2 + k * 0.35, r.dir[1] * k];
+      f.you.invulnerable = 0.25;
+      events.push("hurt");
+    } else if (r.result === "blocked") {
+      f.launch = [r.dir[0] * 1.5, 0.3, r.dir[1] * 1.5];
+      events.push(me.state.kind === "broken" ? "shield-break" : "shielded");
+    }
+  }
 
   if (foe.state === "ko") {
-    if (foe.t >= RESPAWN) Object.assign(foe, { state: "idle", t: 0, p: [...env.respawn], v: [0, 0, 0], pct: 0, invulnerable: 1.5, recovery: true });
+    if (foe.t >= RESPAWN) {
+      const fresh = newFoe(env.respawn);
+      Object.assign(foe, { ...fresh, stocks: foe.stocks, brain: foe.brain, invulnerable: 1.5, tank: Math.max(foe.tank, 0.6) });
+    }
   } else if (foe.state === "hitstun" || !grounded) {
     // Flying (or falling): gravity, a little air drag; she tries one jump back when she can.
     foe.v[1] -= GRAVITY * dt;
     foe.v[0] *= 1 - 0.6 * dt;
     foe.v[2] *= 1 - 0.6 * dt;
-    if (foe.state === "hitstun" && foe.t > HITSTUN) foe.state = "move";
+    if (foe.state === "hitstun" && foe.t > HITSTUN) Object.assign(foe, { state: "move", t: 0 });
+    if (foe.state !== "hitstun" && foe.state !== "move") Object.assign(foe, { state: "move", t: 0, combo: 0 });
     const offStage = env.ground(foe.p[0], foe.p[2]) === "drop";
     const [mx, mz] = [env.respawn[0] - foe.p[0], env.respawn[2] - foe.p[2]];
     const md = Math.hypot(mx, mz) || 1;
@@ -190,9 +339,11 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
     }
   } else {
     foe.v = [0, 0, 0];
-    foe.facing = dirYou;
+    if (hf.state.kind !== "dodge") foe.facing = dirYou;
+    hf.facing = foe.facing;
     foe.shotIn -= dt;
     foe.dashIn -= dt;
+    foe.thinkIn -= dt;
     if (foe.state === "windup") {
       if (foe.t >= DASH.windup) Object.assign(foe, { state: "dash", t: 0 });
     } else if (foe.state === "dash") {
@@ -216,27 +367,52 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
         // Rolled through: the dash carries on past you.
         foe.dashSpent = true;
       } else if (foe.t >= DASH.time) Object.assign(foe, { state: "move", t: 0, dashIn: 2 + rand(f) * 2 });
+    } else if (foe.state === "refill") {
+      // Crouched, filling the can: fast, but she's a sitting target. Full, or you close in with paint to spare: up.
+      foe.tank = Math.min(1, foe.tank + TANK.refill * dt);
+      if (foe.tank >= TANK.full || (dist < 2.2 && foe.tank > 0.5)) Object.assign(foe, { state: "move", t: 0, thinkIn: 0 });
+    } else if (foe.state === "melee") {
+      // The fight core moves her (a roll, stepping into a swing); back to her game once it's done.
+      const m = motion(hf);
+      if (m) foe.v = [m[0], 0, m[1]];
+      if (hf.state.kind === "idle" && foe.combo === 0 && foe.shieldFor === 0 && !hf.wasHeld && foe.t > 0.05) Object.assign(foe, { state: "move", t: 0, thinkIn: 0.15 + rand(f) * 0.2 });
+    } else if (foe.state === "shoot" && foe.threat < REACT) {
+      // A burst: planted, a shot every BURST.gap while there's paint (your attack coming breaks it off).
+      if (foe.t >= BURST.gap) {
+        if (foe.burst > 0 && foe.tank >= TANK.shot) shoot(f, foe, input.you, env);
+        else Object.assign(foe, { state: "move", t: 0 });
+      }
     } else {
-      // Close: wind up the roller dash. Mid range: ink shots. Otherwise, keep her distance, strafing.
-      if (dist < 3.2 && foe.dashIn <= 0) Object.assign(foe, { state: "windup", t: 0, dashSpent: false });
-      else {
-        if (dist < 11 && foe.shotIn <= 0) {
-          const spread = (rand(f) - 0.5) * 0.15;
-          const [c, s] = [Math.cos(spread), Math.sin(spread)];
-          const d: [number, number] = [dirYou[0] * c - dirYou[1] * s, dirYou[0] * s + dirYou[1] * c];
-          f.ink.push({ p: [foe.p[0] + d[0] * 0.5, foe.p[1] + 1, foe.p[2] + d[1] * 0.5], v: [d[0] * INK_SPEED, 2.5, d[1] * INK_SPEED], ttl: 1.2 });
-          foe.shotIn = foe.state === "shoot" ? 0.35 : 1 + rand(f) * 0.8;
-          foe.state = foe.state === "shoot" && rand(f) < 0.5 ? "move" : "shoot";
-        }
+      const d = foe.brain && (foe.thinkIn <= 0 || foe.threat >= REACT) ? decide(foe, me, dist, rand(f)) : "keep";
+      if (d !== "keep") foe.thinkIn = 0.1;
+      if (d === "roll-away" || d === "roll-side") {
+        const side: Vec2 = rand(f) < 0.5 ? [-dirYou[1], dirYou[0]] : [dirYou[1], -dirYou[0]];
+        foe.rollDir = rollToward(foe, d === "roll-away" ? [-dirYou[0], -dirYou[1]] : side, env);
+        if (foe.rollDir) Object.assign(foe, { state: "melee", t: 0, threat: 0 });
+      } else if (d === "shield") Object.assign(foe, { state: "melee", t: 0, shieldFor: 0.45 + rand(f) * 0.3, threat: 0 });
+      else if (d === "attack") Object.assign(foe, { state: "melee", t: 0, combo: 1 + Math.floor(rand(f) * 3) });
+      else if (d === "dash") {
+        foe.tank -= TANK.dash;
+        Object.assign(foe, { state: "windup", t: 0, dashSpent: false });
+      } else if (d === "refill") {
+        Object.assign(foe, { state: "refill", t: 0 });
+        events.push("foe-refill");
+      } else if (d === "shoot") {
+        foe.burst = BURST.shots;
+        foe.shotIn = BURST.pause[0] + rand(f) * (BURST.pause[1] - BURST.pause[0]);
+        shoot(f, foe, input.you, env);
+      } else {
+        if (foe.state === "shoot") foe.state = "move";
         const toward = dist > FOE_KEEP + 1 ? 1 : dist < FOE_KEEP - 1.5 ? -1 : 0;
         if (rand(f) < dt * 0.4) foe.strafe = -foe.strafe;
         const side: [number, number] = [-dirYou[1] * foe.strafe, dirYou[0] * foe.strafe];
         const mv: [number, number] = [dirYou[0] * toward + side[0] * 0.6, dirYou[1] * toward + side[1] * 0.6];
         const n = Math.hypot(...mv) || 1;
         foe.v = [(mv[0] / n) * FOE_SPEED, 0, (mv[1] / n) * FOE_SPEED];
+        if (foe.state === "idle") foe.state = "move";
       }
     }
-    // She won't walk off the edge (or into the mountain) on her own.
+    // She won't walk (or roll) off the edge, or into the mountain, on her own.
     const next: Vec3 = [foe.p[0] + foe.v[0] * dt * 3, foe.p[1], foe.p[2] + foe.v[2] * dt * 3];
     if (foe.state !== "dash" && env.ground(next[0], next[2]) !== "floor") foe.v = [0, 0, 0];
   }
@@ -261,10 +437,10 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
     }
   }
 
-  // --- Her ink.
+  // --- Her paint shots.
   for (const ink of f.ink) {
     ink.ttl -= dt;
-    ink.v[1] -= GRAVITY * 0.35 * dt;
+    ink.v[1] -= INK_GRAVITY * dt;
     ink.p = [ink.p[0] + ink.v[0] * dt, ink.p[1] + ink.v[1] * dt, ink.p[2] + ink.v[2] * dt];
     if (flat(ink.p, input.you) < 0.6 && Math.abs(ink.p[1] - (input.you[1] + 0.3)) < 1 && f.you.invulnerable === 0 && !ink.passed) {
       const r = receive(me, [ink.p[0] - ink.v[0], ink.p[2] - ink.v[2]], INK_HIT);
@@ -280,10 +456,10 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
       }
     } else if (ink.p[1] <= env.floorY && env.ground(ink.p[0], ink.p[2]) === "floor") {
       f.splats.push({ x: ink.p[0], z: ink.p[2], age: 0 });
-      if (f.splats.length > 60) f.splats.shift();
       ink.ttl = 0;
     }
   }
+  while (f.splats.length > 60) f.splats.shift();
   f.ink = f.ink.filter((i) => i.ttl > 0 && i.p[1] > env.floorY - 10);
 
   // --- You fell off.
@@ -302,4 +478,33 @@ export function step(f: Fight, dt: number, input: Input, env: Env): Event[] {
     events.push("lost");
   }
   return events;
+}
+
+/**
+ * Which clip shows her, and how far through it (or looping), and how far her body turns from
+ * her facing (a roll to the side). The avatar's clips: she's built on the same skeleton.
+ */
+export function foeClip(foe: Foe): { clip: string; progress?: number; turn?: number } {
+  const hf = foe.fighter;
+  switch (foe.state) {
+    case "hitstun":
+      return { clip: "Hit_Knockback", progress: Math.min(1, Math.max(0, foe.t) / 0.6) };
+    case "windup":
+      return { clip: "Sword_Dash", progress: 0.35 * Math.min(1, foe.t / DASH.windup) };
+    case "dash":
+      return { clip: "Sword_Dash", progress: 0.35 + 0.35 * Math.min(1, foe.t / DASH.time) };
+    case "refill":
+      return { clip: "Crouch_Idle_Loop" };
+    case "shoot":
+      return { clip: "Spell_Simple_Shoot", progress: Math.min(1, foe.t / 0.4) };
+    case "melee": {
+      const c = clipOf(hf);
+      if (!c) return { clip: "Sword_Idle" };
+      return "loop" in c ? { clip: c.clip } : { clip: c.clip, progress: c.progress, turn: dodgeTurn(hf) ?? undefined };
+    }
+    case "move":
+      return { clip: Math.hypot(foe.v[0], foe.v[2]) > 0.5 ? "Jog_Fwd_Loop" : "Sword_Idle" };
+    default:
+      return { clip: "Sword_Idle" };
+  }
 }

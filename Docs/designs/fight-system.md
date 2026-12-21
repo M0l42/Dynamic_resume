@@ -11,6 +11,14 @@ rift's dodge game into a duel with Ekko.
 - Mini games unlock weapons, usable anywhere and in the other mini games: the pistols, Ekko's
   sword and his Timewinder, Inkling's brush.
 
+## Opponents are our own characters (2026-12-21)
+
+The fighters on screen are original characters built in code, with their own names, looks and
+colors, not models of other games' characters: the Smash fight's opponent is **Mira**, a street
+painter (wall brush, paint can on her back, teal paint); the rift's duel will be an original
+time-bending duelist with his own kit. The games still nod to Nathan's hobbies (the Smash rules,
+a LoL-style rift) and real game names stay in the text where they describe what he plays.
+
 ## Decisions
 
 | Question | Decision |
@@ -79,7 +87,14 @@ available), since keys are matched by position.
 
 ## The opponents
 
-**Inkling (Smash rules).** Brush/roller and ink shots. Moves: brush combo (3 hits), roller dash
+**Mira (Smash rules; built in step 2).** A street painter: wall brush (BRUSH kit: swipe,
+backhand, sweep; a charged slam), paint shots in bursts of 3, a dash after a readable windup.
+Everything paint costs paint from her can (`TANK` in games/smash/logic.ts); low and with room,
+she crouches to refill, open to a punish; the HUD shows her can. Her AI (`decide`): reacts to
+your attacks after `REACT` (roll away, roll aside, shield, sometimes a trade), punishes whiffs,
+swipes up close, dashes from mid range, shoots at range. Beat her: **brush unlocked**.
+
+(The original plan, for the record:) Brush/roller and ink shots. Moves: brush combo (3 hits), roller dash
 (read the windup), ink shots at range, shield, roll away from your smash, edge recovery. Hits
 raise %, launches grow with %, off the edge loses a stock. Beat her: **brush unlocked** (wide
 swing, paints the ground; you move faster on your own ink).
@@ -96,7 +111,8 @@ when low (back to where he was, healing). Beat him: **sword and Timewinder unloc
 1. **Fight core + lock-on + your moves.** `games/fight` (fighter, moves, hits) with tests; lock-on in
    Walker and FollowCamera; fight clips on the avatar; your side of the Smash fight uses it
    (combo, heavy, roll, shield, hit reactions). Inkling still the old model.
-2. **Inkling rebuilt** as a skinned character with her brush, and her AI on the core.
+2. ~~**Inkling rebuilt**~~ **Mira** (our own character) as a skinned character with her brush,
+   her paint can, and her AI on the core; your roll goes any direction. Done 2026-12-21.
 3. **Arsenal**: unlocks, equip keys, weapons in the hands, training dummies, weapons hitting toys.
 4. **Ekko**: character, kit, the rift's dodge-then-duel flow.
 5. Tuning by playing, sounds, hit effects (flash, freeze frames, camera shake).

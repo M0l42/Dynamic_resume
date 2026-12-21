@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { INTRO, STOCKS, smashLaunch, start, step, type Env, type Fight, type Input } from "./logic";
-import { DODGE, HOLD } from "../fight/fighter";
+import { BURST, INTRO, REACT, STOCKS, TANK, decide, foeClip, smashLaunch, start, step, type Env, type Fight, type Input } from "./logic";
+import { DODGE, HOLD, fighter } from "../fight/fighter";
 import { FISTS } from "../fight/kits";
 
 const JAB = FISTS.moves.jab!;
@@ -21,6 +21,7 @@ function fighting(foeAt: [number, number, number] = [0, 0, 1.2]): Fight {
   for (let t = 0; t <= INTRO + DT && f.phase === "intro"; t += DT) step(f, DT, idle, env);
   f.foe.dashIn = 99; // keep her from dashing unless a test wants it
   f.foe.shotIn = 99;
+  f.foe.brain = false; // a punching bag unless a test wants her to think
   return f;
 }
 /**
@@ -125,13 +126,16 @@ describe("the Smash fight", () => {
     expect(f.phase).toBe("won");
   });
 
-  it("her ink stings, her roller dash hits hard (after a windup you can read)", () => {
-    const f = fighting([0, 0, 6]);
+  it("her paint shots sting, her dash hits hard (after a windup you can read)", () => {
+    const f = fighting([0, 0, 4]);
+    f.foe.brain = true;
     f.foe.shotIn = 0;
+    const far: Input = { ...idle, you: [0, 0, -2] };
     const events: string[] = [];
-    for (let t = 0; t < 1.5 && !events.includes("hurt"); t += DT) events.push(...step(f, DT, idle, env));
+    for (let t = 0; t < 1.5 && !events.includes("hurt"); t += DT) events.push(...step(f, DT, far, env));
     expect(f.you.pct).toBe(2);
-    const g = fighting([0, 0, 2]);
+    const g = fighting([0, 0, 3]);
+    g.foe.brain = true;
     g.foe.dashIn = 0;
     let windupSeen = false;
     const ev: string[] = [];
@@ -146,7 +150,8 @@ describe("the Smash fight", () => {
 
   it("a roll passes through her roller dash; a shield takes it without %, and bounces her off", () => {
     const dashAt = (input: Partial<Input>) => {
-      const g = fighting([0, 0, 2]);
+      const g = fighting([0, 0, 3]);
+      g.foe.brain = true;
       g.foe.dashIn = 0;
       let rolled = false;
       for (let t = 0; t < 1.2; t += DT) {
@@ -181,5 +186,88 @@ describe("the Smash fight", () => {
     f.foe.dashIn = 1;
     for (let t = 0; t < 30; t += DT) step(f, DT, { ...idle, you: [7.5, 0, 4.8] }, env);
     expect(f.foe.stocks).toBe(STOCKS);
+  });
+  it("her paint can runs out: shots, swipes and the dash spend it; she can't shoot dry, and refills crouched", () => {
+    const f = fighting([0, 0, 4]);
+    f.foe.brain = true;
+    f.foe.shotIn = 0;
+    const far: Input = { ...idle, you: [0, 0, -3] };
+    // Shooting spends paint, a burst at a time, with a pause between bursts (no spam).
+    let shots = 0;
+    let before = f.ink.length;
+    for (let t = 0; t < 1; t += DT) {
+      step(f, DT, far, env);
+      if (f.ink.length > before) shots++;
+      before = f.ink.length;
+    }
+    expect(shots).toBe(BURST.shots);
+    expect(f.foe.tank).toBeLessThan(1 - TANK.shot * (BURST.shots - 0.5));
+    // Dry: no shot, she goes to refill (from far enough), and the can fills back up while she crouches.
+    const g = fighting([0, 0, 4]);
+    Object.assign(g.foe, { brain: true, tank: 0.05, shotIn: 0 });
+    const ev: string[] = [];
+    for (let t = 0; t < 0.2; t += DT) ev.push(...step(g, DT, { ...idle, you: [0, 0, -3] }, env));
+    expect(g.ink).toHaveLength(0);
+    expect(ev).toContain("foe-refill");
+    expect(g.foe.state).toBe("refill");
+    expect(foeClip(g.foe).clip).toBe("Crouch_Idle_Loop");
+    for (let t = 0; t < 1; t += DT) step(g, DT, { ...idle, you: [0, 0, -3] }, env);
+    expect(g.foe.tank).toBeGreaterThan(0.4);
+    for (let t = 0; t < 3 && g.foe.state === "refill"; t += DT) step(g, DT, { ...idle, you: [0, 0, -3] }, env);
+    expect(g.foe.state).not.toBe("refill");
+    expect(g.foe.tank).toBeGreaterThanOrEqual(TANK.full);
+  });
+
+  it("she decides like a fighter: reacts to your swing (after a human delay), punishes a whiff, shoots at range", () => {
+    const f = fighting();
+    const foe = f.foe;
+    const me = fighter(FISTS);
+    // Your jab coming, close: not before her reaction time, then a roll, a shield or (rarely) a trade.
+    me.state = { kind: "attack", move: "jab", t: 0.02, charge: 0, hit: false, queued: false };
+    foe.threat = 0;
+    expect(decide(foe, me, 1.5, 0.1)).toBe("keep");
+    foe.threat = REACT;
+    expect(decide(foe, me, 1.5, 0.1)).toBe("roll-away");
+    expect(decide(foe, me, 1.5, 0.5)).toBe("roll-side");
+    expect(decide(foe, me, 1.5, 0.7)).toBe("shield");
+    // Your whiffed jab's recovery: she swings.
+    me.state = { kind: "attack", move: "jab", t: JAB.startup + JAB.active + 0.05, charge: 0, hit: false, queued: false };
+    foe.threat = 0;
+    expect(decide(foe, me, 2, 0.9)).toBe("attack");
+    // At range, idle you: paint shots when ready, the dash from mid range, a refill when low.
+    me.state = { kind: "idle" };
+    Object.assign(foe, { shotIn: 0, dashIn: 99, tank: 1 });
+    expect(decide(foe, me, 7, 0.5)).toBe("shoot");
+    Object.assign(foe, { dashIn: 0 });
+    expect(decide(foe, me, 3, 0.5)).toBe("dash");
+    Object.assign(foe, { tank: 0.1 });
+    expect(decide(foe, me, 7, 0.5)).toBe("refill");
+    expect(decide(foe, me, 3, 0.5)).not.toBe("dash"); // not enough paint
+  });
+
+  it("with her brain on, she reads a charging smash (rolls or shields it), and her brush hits you when you stand there", () => {
+    let read = 0;
+    let hurt = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const f = start([0, 0, 1.6], seed);
+      for (let t = 0; t <= INTRO + DT && f.phase === "intro"; t += DT) step(f, DT, idle, env);
+      Object.assign(f.foe, { shotIn: 99, dashIn: 99, thinkIn: 99 }); // she only reacts
+      for (let t = 0; t < 0.8; t += DT) {
+        step(f, DT, { ...idle, attack: true }, env); // charging the smash
+        const k = f.foe.fighter.state.kind;
+        if (k === "dodge" || k === "block") {
+          read++;
+          break;
+        }
+      }
+      const g = start([0, 0, 1.5], seed);
+      for (let t = 0; t <= INTRO + DT && g.phase === "intro"; t += DT) step(g, DT, idle, env);
+      Object.assign(g.foe, { shotIn: 99, dashIn: 99 });
+      const events: string[] = [];
+      for (let t = 0; t < 1.5; t += DT) events.push(...step(g, DT, idle, env));
+      if (events.includes("hurt")) hurt++;
+    }
+    expect(read).toBeGreaterThanOrEqual(9); // she rarely trades instead
+    expect(hurt).toBeGreaterThanOrEqual(6);
   });
 });

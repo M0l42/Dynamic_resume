@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clipOf, DODGE, fighter, GUARD, HOLD, inReach, invulnerable, motion, receive, step, striking, type Fighter, type Intent } from "./fighter";
+import { clipOf, dodgeTurn, DODGE, fighter, GUARD, HOLD, inReach, invulnerable, motion, receive, step, striking, type Fighter, type Intent } from "./fighter";
 import { FISTS } from "./kits";
 
 const none: Intent = { attack: false, block: false, dodge: false, dir: [0, 0] };
@@ -151,5 +151,24 @@ describe("fighter", () => {
     expect(a.progress).toBeLessThan(0.2);
     run(f, 0.3);
     expect((clipOf(f) as { progress: number }).progress).toBeGreaterThan(0.6);
+  });
+
+  it("rolls the way you hold: to either side, back, or forward; the body turns into the roll", () => {
+    const roll = (dir: [number, number]) => {
+      const f = fighter(FISTS, [0, 0], [0, 1]); // facing +Z
+      step(f, DT, { ...none, dodge: true, dir });
+      run(f, 0.1);
+      return { f, m: motion(f)!, turn: dodgeTurn(f)! };
+    };
+    const right = roll([1, 0]);
+    expect(right.m[0]).toBeGreaterThan(5);
+    expect(Math.abs(right.m[1])).toBeLessThan(1e-6);
+    expect(right.turn).toBeCloseTo(Math.PI / 2);
+    const left = roll([-1, 0]);
+    expect(left.m[0]).toBeLessThan(-5);
+    expect(left.turn).toBeCloseTo(-Math.PI / 2);
+    expect(Math.abs(roll([0, 0]).turn)).toBeCloseTo(Math.PI); // no direction: back
+    expect(roll([0, 1]).turn).toBeCloseTo(0);
+    expect(dodgeTurn(fighter(FISTS))).toBeNull();
   });
 });

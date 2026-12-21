@@ -215,6 +215,18 @@ function breakGuard(f: Fighter, events: FighterEvent[]) {
   events.push("guard-break");
 }
 
+/**
+ * While rolling: how far (radians, about +Y) the body turns from its facing toward the roll's
+ * direction, so a roll to the side or back is a real roll that way (the clip is a forward roll)
+ * rather than a forward roll sliding sideways. Null when not rolling.
+ */
+export function dodgeTurn(f: Fighter): number | null {
+  const s = f.state;
+  if (s.kind !== "dodge") return null;
+  const turn = Math.atan2(s.dir[0], s.dir[1]) - Math.atan2(f.facing[0], f.facing[1]);
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
+}
+
 /** The velocity the state forces (a roll, stepping into a hit), or null: the fighter walks as it likes. */
 export function motion(f: Fighter): Vec2 | null {
   const s = f.state;

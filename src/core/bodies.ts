@@ -47,6 +47,8 @@ export const bodies = {
     moveScale: number;
     /** A clip and how far through it (0..1), or looping when `progress` is absent; null: normal locomotion. */
     clip: { clip: string; progress?: number } | null;
+    /** Rolling: how far the body turns from its facing into the roll (radians about +Y). */
+    turn?: number;
   },
   car: null as EcctrlVehicleHandle | null,
   /** Set by the climber while mounted: moves toward a direction (keyboard) or grabs a hold (tap). */

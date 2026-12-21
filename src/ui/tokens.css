@@ -88,6 +88,12 @@ body { font: 16px/1.4 var(--font-ui); color: var(--text); }
 .smash-pct small { font-size: 1rem; }
 .smash-stocks { display: flex; gap: 4px; padding-bottom: 6px; }
 .smash-stocks i { width: 12px; height: 12px; border-radius: 50%; background: var(--fighter); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 30%, transparent); }
+.smash-paint { grid-column: 1 / -1; position: relative; height: 6px; margin-top: 4px; border-radius: 3px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: visible; }
+.smash-paint i { display: block; height: 100%; border-radius: 3px; background: var(--fighter); transition: width 0.15s linear; }
+.smash-paint.refilling i { animation: paint-pulse 0.6s ease-in-out infinite alternate; }
+.smash-paint em { position: absolute; top: 8px; left: 0; font: 700 0.7rem var(--font-ui); font-style: normal; color: var(--text); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+@keyframes paint-pulse { from { opacity: 1; } to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .smash-paint.refilling i { animation: none; } }
 .smash-banner { font-size: 2rem; font-weight: 800; letter-spacing: 0.04em; }
 .grip { display: inline-flex; align-items: center; gap: 6px; margin-left: var(--space-3); font-weight: 600; }
 .grip-bar { display: inline-block; width: 90px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; }

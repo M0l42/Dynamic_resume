@@ -12,6 +12,20 @@ the backlog with every decision is `TODOS.md`. Commit freely, **push only when N
 - Nathan is on vacation from 2026-12-22, working from his phone now and then.
 - Still on Nathan's side: the full playthrough (postponed), and a reboot before the next local E2E run.
 
+## Fight step 2 (2026-12-21)
+
+- The Smash opponent is now **Mira**, a street painter: our own character (not a model of another game's), built by
+  `npm run painter` (`scripts/build-painter.ts`, sharing the modeler in `scripts/lowpoly.ts` with the avatar) on the
+  avatar's skeleton, so every avatar clip plays on her. Drawn by `games/smash/Painter.tsx` (lazy, near the arena).
+- Her rules (`games/smash/logic.ts`): the BRUSH kit on the fight core (swipe, backhand, sweep; charged slam), paint shots
+  in bursts of 3 aimed at your chest, the dash after a windup; a paint can (`TANK`) every paint move spends, a crouched
+  refill when low (a punish window), her can in the HUD (`.smash-paint`). AI in `decide()`: reacts after `REACT` (0.18 s)
+  with a roll away/aside or a shield, punishes your whiffs, swipes up close, dashes mid range, shoots at range.
+  `foe.brain = false` turns the AI off (tests).
+- Your roll goes toward the keys held (sides, back, forward): `dodgeTurn()` turns the body into the roll
+  (`bodies.fight.turn`, eased in `Avatar.tsx`).
+- Test hook: the Smash toy state adds `paint` and `foe` (her state index).
+
 ## How to work here
 
 - Node 22: `source ~/.nvm/nvm.sh && nvm use 22`.
@@ -54,7 +68,7 @@ Smash fight, an HP bar everywhere else; the rift is dodge-then-Ekko; unlocked we
   reboot), the suite takes ~15 min instead of ~3 and 6-7 tests fail. The same tests fail on the commit before
   this work (Game of Life prompt, car rollover: 5 of 6 runs), so it's the machine. Reboot, then re-run it all.
   The Smash e2e (roll and shield included) and the exhibits e2e passed.
-- Next: step 2, Inkling as an animated character on the avatar skeleton with her brush, her AI on the core.
+- Step 2 done 2026-12-21 (see "Fight step 2" above). Next: step 3, the arsenal.
 - Idea: the walk/climb clips (`avatar-anims-*.glb`, ~3 MB gzipped) would shrink the same way at "high".
 
 ## Earlier: where it stood (2026-12-01)

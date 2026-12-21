@@ -20,9 +20,9 @@ import { ANKLE_HEIGHT, HAND_REACH, lengthAxis, reach, remember, restoreBones, ro
  */
 const BASE = `${import.meta.env.BASE_URL}models/`;
 const MODEL = `${BASE}avatar.glb`;
-const ANIMS = [`${BASE}avatar-anims-1.glb`, `${BASE}avatar-anims-2.glb`];
+export const ANIMS = [`${BASE}avatar-anims-1.glb`, `${BASE}avatar-anims-2.glb`];
 /** Fight clips (punches, rolls, blocks, hit reactions): loaded the first time a fight comes near. */
-const FIGHT_ANIMS = [`${BASE}avatar-fight-1.glb`, `${BASE}avatar-fight-2.glb`];
+export const FIGHT_ANIMS = [`${BASE}avatar-fight-1.glb`, `${BASE}avatar-fight-2.glb`];
 
 /** Loads the fight clips (suspends until they're in) and hands them to the avatar once. */
 function FightClips({ onLoad }: { onLoad: (clips: AnimationClip[]) => void }) {
@@ -33,7 +33,8 @@ function FightClips({ onLoad }: { onLoad: (clips: AnimationClip[]) => void }) {
 }
 /** The model is 1.81 m tall; it's drawn at the climber's size everywhere (1.3 m, the size the walker's capsule was built around, times CLIMB_SCALE): smaller looked tiny next to the world. */
 const HEIGHT = 1.3 * CLIMB_SCALE;
-const SCALE = HEIGHT / 1.81;
+/** The model scale (the generated characters on this skeleton are 1.81 m tall). */
+export const SCALE = HEIGHT / 1.81;
 /**
  * How far the capsule's center rides above the ground: ecctrl floats the body (its float height
  * and ray radius on top of the capsule). Measured standing, settled: 0.84. The feet go there.
@@ -52,6 +53,7 @@ const toward = new Vector3();
 const pole = new Vector3();
 const axis = new Vector3();
 const DEFAULT_AT = new Vector3(0, -FEET_BELOW_CENTER, 0);
+const Y_AXIS = new Vector3(0, 1, 0);
 /** How fast a pose is eased into and out of (per second). */
 const POSE_EASE = 9;
 /** Bends the elbows go by default, in the avatar's own frame: down and a little back; knees forward. */
@@ -198,6 +200,8 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
   const arm = (side: "left" | "right"): Limb => ({ upper: bones.upper[side], lower: bones.lower[side], tip: bones.hand[side] });
   const leg = (side: "left" | "right"): Limb => ({ upper: bones.thigh[side], lower: bones.calf[side], tip: bones.foot[side] });
   const poseWeight = useRef(0);
+  /** A roll's turn toward its direction (eased in and out). */
+  const turn = useRef(0);
   const lastPose = useRef<AvatarPose | null>(null);
   const stones = useMemo(() => gauntletMaterials(model), [model]);
   useEffect(() => {
@@ -260,7 +264,11 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
       root.quaternion.identity().slerp(localQuat.copy(parentQuat).invert().multiply(active.quaternion), w);
     } else {
       root.position.copy(DEFAULT_AT);
-      root.quaternion.identity();
+      // Rolling to the side or back: the body turns into the roll (the clip rolls forward).
+      const wantTurn = fc ? (bodies.fight?.turn ?? 0) : 0;
+      turn.current += (wantTurn - turn.current) * Math.min(1, dt * 18);
+      if (Math.abs(turn.current) < 1e-3) root.quaternion.identity();
+      else root.quaternion.setFromAxisAngle(Y_AXIS, turn.current);
     }
     const size = active ? 1 + ((active.scale ?? 1) / CLIMB_SCALE - 1) * w : 1;
     const reachW = active?.reachWeight ?? 1;
