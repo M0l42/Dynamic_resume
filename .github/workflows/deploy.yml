@@ -53,7 +53,9 @@ jobs:
         env:
           CI: "true"
 
+      # The traces are a convenience: a failed upload mustn't block the deploy.
       - if: failure() || steps.e2e.outcome == 'failure'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
