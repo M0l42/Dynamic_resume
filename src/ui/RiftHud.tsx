@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useArsenal } from "../core/arsenal";
 import { useGame } from "../core/store";
 import { HP } from "../games/rift/logic";
 import { slotOf } from "../games/fight/arsenal";
@@ -34,6 +35,7 @@ export function RiftHud() {
       {over && <p className="fight-hint">{t.lasted.replace("{time}", fmt(h.t))}{h.improved ? ` · ${t.newBest}` : ""}</p>}
       {over && h.won === true && <p className="fight-hint">{t.duelWon.replace("{key}", String(slotOf("blade")))}</p>}
       {over && h.won === false && <p className="fight-hint">{t.duelLost}</p>}
+      {over && h.won === false && <WeaponNudge t={t} />}
     </div>
   );
 }
@@ -66,8 +68,19 @@ function DuelHudView({ d, t }: { d: DuelHud; t: (typeof STRINGS)["en"] }) {
       {(d.phase === "won" || d.phase === "lost") && (
         <div className={`fight-banner smash-banner ${d.phase === "won" ? "fight-won" : ""}`} role="status">
           {d.phase === "won" ? t.duelWon.replace("{key}", String(slotOf("blade"))) : t.duelLost}
+          {d.phase === "lost" && <small className="smash-fact"><WeaponNudge t={t} /></small>}
         </div>
       )}
     </>
   );
+}
+
+/**
+ * Lost to Kairo with bare fists: he's meant to be hard that way. No lock, a nudge: go find a weapon
+ * (the other fights leave one), or pick one you already have.
+ */
+function WeaponNudge({ t }: { t: (typeof STRINGS)["en"] }) {
+  const { unlocked, equipped } = useArsenal();
+  if (equipped !== "fists") return null;
+  return <>{unlocked.length > 1 ? t.duelPickWeapon : t.duelBareHands}</>;
 }
