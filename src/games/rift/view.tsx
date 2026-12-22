@@ -14,6 +14,7 @@ import { useGame } from "../../core/store";
 import { playEvents } from "../../core/sfx";
 import { fightDt, flashOf, impact } from "../../core/impact";
 import { NearOnly } from "../../world/NearOnly";
+import { Bullets } from "../../world/Bullets";
 import { RIFT_CENTER, type Toy } from "../../world/worldPlan";
 import { DUEL_AT, RADIUS, endDuel, ghostAt, init, shotAt, step, type Run } from "./logic";
 
@@ -112,7 +113,8 @@ export function RiftToy({ toy }: { toy: Toy }) {
 
     // The duel: Kairo steps in from where he watched.
     if (events.includes("duel") && p) {
-      duel.current = startDuel([kairo.at[0], kairo.at[2]], [p.x, p.z], kitOf(useArsenal.getState().equipped), (Math.floor(performance.now()) % 997) + 1);
+      const held = useArsenal.getState().equipped;
+      duel.current = startDuel([kairo.at[0], kairo.at[2]], [p.x, p.z], kitOf(held), { seed: (Math.floor(performance.now()) % 997) + 1, ranged: held === "pistols" });
       duel.current.foe.brain = !calm.current;
       game.wantFightClips();
     }
@@ -134,7 +136,8 @@ export function RiftToy({ toy }: { toy: Toy }) {
         rewind: rewindPressed,
         away: !walking || Math.hypot(p.x - center[0], p.z - center[1]) > RADIUS + 8,
       });
-      playEvents(ev, { go: "go", swing: "swing", dodge: "roll", hit: "hit", hurt: "hurt", blocked: "block", "guard-break": "hurt", throw: "swing", windup: "beep", dash: "heavy", field: "ink", blink: "rewind", "foe-rewind": "rewind", rewind: "rewind", won: "win", lost: "lose" });
+      if (ev.includes("shoot")) bodies.shotAt = performance.now();
+      playEvents(ev, { shoot: "click", burst: "heavy", stunned: "hurt", go: "go", swing: "swing", dodge: "roll", hit: "hit", hurt: "hurt", blocked: "block", "guard-break": "hurt", throw: "swing", windup: "beep", dash: "heavy", field: "ink", blink: "rewind", "foe-rewind": "rewind", rewind: "rewind", won: "win", lost: "lose" });
       impact(ev, "kairo");
       if (d.moveYou) w.body.setTranslation({ x: d.moveYou[0], y: p.y + 0.1, z: d.moveYou[1] }, true);
       if (d.phase === "intro" || d.phase === "fight") {
@@ -292,6 +295,13 @@ export function RiftToy({ toy }: { toy: Toy }) {
       <mesh ref={ghost} material={ghostMaterial} visible={false}>
         <capsuleGeometry args={[0.3, 0.7, 4, 8]} />
       </mesh>
+      {/* Your pistol shots in the duel (the pistols in hand). */}
+      <Bullets
+        each={(put) => {
+          const y = (bodies.walker?.currPos.y ?? RIFT_CENTER[1] + 0.9) + 0.35;
+          for (const sh of duel.current?.shots ?? []) put(sh.pos[0], y, sh.pos[1]);
+        }}
+      />
       <Suspense fallback={null}>
         <Character url={DUELIST} size={1.02} body="DuelistBody" tools={DUELIST_TOOLS} pose={() => kairo} />
       </Suspense>

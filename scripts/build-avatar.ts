@@ -287,6 +287,20 @@ extra("Hood", "spine_03", (p) => p.ellipsoid([0, 1.5, -0.1], [0.12, 0.085, 0.07]
   hourblade(add(at("hand_r"), [-0.07, -0.005, 0]), (piece) => [pieces[piece], R]);
   meshNode("Blade", [primitiveOf("BladeGrip", pieces.grip), primitiveOf("BladeBrass", pieces.brass), primitiveOf("BladeSteel", pieces.steel), primitiveOf("BladeAmber", pieces.amber)]);
 }
+{
+  // The pistols, one per hand: the grip through the fist (along Z, like the brush's handle), the
+  // slide on top of it on the thumb's side, the barrel out along the forearm. Rigid on the hand
+  // bone, so they turn with the hand as the arms swing; out ahead when the arms aim.
+  for (const side of ["l", "r"] as const) {
+    const out = side === "l" ? 1 : -1; // the arm runs out along +X (left) or -X (right) in the bind pose
+    const grip = add(at(`hand_${side}`), [out * 0.07, -0.005, 0]);
+    const gun = new Part(jointIndex.get(`hand_${side}`)!);
+    gun.box(add(grip, [0, 0, -0.005]), [0.026, 0.03, 0.06], R); // the grip, in the fist
+    gun.box(add(grip, [out * 0.05, 0, 0.085]), [0.13, 0.03, 0.032], R); // slide and barrel
+    gun.box(add(grip, [out * 0.03, 0, 0.04]), [0.012, 0.026, 0.02], R); // the trigger guard
+    meshNode(side === "l" ? "PistolL" : "PistolR", [primitiveOf("Pistol", gun)]);
+  }
+}
 
 await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
 await io.write(`${OUT}/avatar.glb`, doc);

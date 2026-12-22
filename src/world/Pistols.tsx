@@ -14,7 +14,8 @@ const GUN_IN_HAND: [number, number, number] = [0, 0.1 * GUN_SCALE, -0.05 * GUN_S
 
 /**
  * A pistol in each hand (the arsenal's pistols, the barrier fight). `aiming()` (asked every
- * frame) holds both arms out ahead; otherwise they hang and the guns ride in the hands.
+ * frame) holds both arms out ahead; otherwise they hang and the guns ride in the hands. The
+ * avatar draws the guns itself, skinned to its hands (`bodies.pistols` says which).
  * `leftArm: false` leaves the left arm to something else (the gauntlet, which aims itself).
  */
 export function Pistols({ aiming, leftArm = true }: { aiming: () => boolean; leftArm?: boolean }) {
@@ -22,13 +23,14 @@ export function Pistols({ aiming, leftArm = true }: { aiming: () => boolean; lef
   const gunR = useRef<Group>(null);
   const owns = useRef({ left: false, right: false });
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    bodies.pistols = { left: leftArm, right: true };
+    return () => {
+      bodies.pistols = null;
       if (owns.current.left) bodies.armAim.left = null;
       if (owns.current.right) bodies.armAim.right = null;
-    },
-    [],
-  );
+    };
+  }, [leftArm]);
 
   useFrame(() => {
     const aim = aiming();
@@ -42,8 +44,15 @@ export function Pistols({ aiming, leftArm = true }: { aiming: () => boolean; lef
         owns.current[side] = false;
       }
     }
-    if (gunL.current) holdInHand(gunL.current, "left", GUN_IN_HAND);
-    if (gunR.current) holdInHand(gunR.current, "right", GUN_IN_HAND);
+    // The avatar has its own pistols on the hand bones (they turn with the hands); these
+    // stand in only while it isn't there.
+    const own = !bodies.rig;
+    for (const [ref, side, shown] of [[gunL, "left", leftArm], [gunR, "right", true]] as const) {
+      const gun = ref.current;
+      if (!gun) continue;
+      gun.visible = own && shown;
+      if (gun.visible) holdInHand(gun, side, GUN_IN_HAND);
+    }
   });
 
   return (

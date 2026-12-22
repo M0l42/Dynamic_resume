@@ -553,3 +553,31 @@ test("the rift's duel: last the dodging and Kairo steps in; your hits take his H
   await page.evaluate(([x, y, z]) => window.__game.teleport(x + 40, y + 1.5, z), pad);
   await expect.poll(async () => (await state()).phase, { timeout: 10_000 }).toBe(3);
 });
+
+test("the rift's duel with the pistols in hand: F shoots, and the shots take Kairo's HP (arsenal)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("arsenal", JSON.stringify({ unlocked: ["fists", "pistols"], equipped: "pistols" })));
+  await openWorld(page);
+  const pad = (await page.evaluate(() => window.__game.toyButton("rift")))!;
+  await page.evaluate(([x, y, z]) => window.__game.teleport(x, y + 1.5, z), pad);
+  await expect.poll(() => nearby(page)).toBe("toy:rift");
+  await page.keyboard.press("KeyE");
+  const state = () => page.evaluate(() => window.__game.toy("rift"));
+  await expect.poll(async () => (await state()).phase, { timeout: 15_000 }).toBe(2);
+  await page.evaluate(() => window.__game.riftSkip(true)); // his AI off: this checks the wiring
+  await expect.poll(async () => (await state()).duel, { timeout: 15_000 }).toBe(1);
+  // A few meters off, facing him: hold F.
+  let hit = false;
+  await page.keyboard.down("KeyF");
+  for (let k = 0; k < 30 && !hit; k++) {
+    await page.evaluate(() => {
+      const s = window.__game.toy("rift");
+      window.__game.teleport((s.kx ?? 0) + 4, 1.5, s.kz ?? 0);
+      window.__game.setWalkYaw(Math.PI / 2); // facing -X, at him
+    });
+    await page.waitForTimeout(300);
+    hit = ((await state()).foeHp ?? 140) < 140;
+  }
+  await page.keyboard.up("KeyF");
+  expect(hit).toBe(true);
+});

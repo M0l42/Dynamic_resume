@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Vector3 } from "three";
+import { Vector3 } from "three";
 import { bodies, type Hit, type HitTarget } from "../../core/bodies";
 import { useArsenal } from "../../core/arsenal";
 import { KEYS, TOUCH, buttonDown, isDown, pressCount } from "../../core/input";
@@ -8,13 +8,18 @@ import { playEvents } from "../../core/sfx";
 import { fightDt, impact } from "../../core/impact";
 import { useGame } from "../../core/store";
 import { Pistols } from "../../world/Pistols";
+import { Bullets } from "../../world/Bullets";
 import { isMelee, kitOf, type Weapon } from "../fight/arsenal";
 import { chargeScale, clipOf, dodgeTurn, fighter, invulnerable, motion, moveScale, step as stepFighter, striking, type Fighter } from "../fight/fighter";
 import { PISTOL, meleeHits, shotDistance, strikePoint } from "../fight/targets";
 
-const tracerMaterial = new LineBasicMaterial({ color: "#FFE08A" });
 /** How long the arms stay up after a shot (s). */
-const AIM_HOLD = 1.6;
+export const AIM_HOLD = 1.6;
+/** A shot's speed (m/s): the barrier fight's bullets. It hits what it was fired at when it gets there. */
+const SHOT_SPEED = 32;
+/** Bullets fly at about hand height: this far above the walker's body center (m). */
+const SHOT_Y = 0.35;
+type Flight = { x: number; z: number; dx: number; dz: number; left: number; arrive: (() => void) | null };
 
 /** What else has your keys right now: a game that runs its own fight or its own use of F. */
 function busy(): "free" | "barrier" | "busy" {
@@ -44,20 +49,14 @@ export function Armed() {
   const cooldown = useRef(0);
   const shotAgo = useRef(99);
   const shots = useRef(0);
+  /** What landed shots did since the last frame (their sounds play with this frame's). */
+  const shotEvents = useRef<string[]>([]);
   const groundStruck = useRef<unknown>(null);
   const ownsFight = useRef(false);
   const state = useRef<"free" | "barrier" | "busy">("busy");
   const target = useMemo(() => new Vector3(), []);
-  const tracerPoints = useMemo(() => new Float32Array(6), []);
-  const tracerLeft = useRef(0);
-  const tracer = useMemo(() => {
-    const g = new BufferGeometry();
-    g.setAttribute("position", new Float32BufferAttribute(new Float32Array(6), 3));
-    const l = new Line(g, tracerMaterial);
-    l.visible = false;
-    l.frustumCulled = false;
-    return l;
-  }, []);
+  const flights = useRef<Flight[]>([]);
+  const flightY = useRef(0);
 
   useEffect(
     () => () => {
@@ -90,7 +89,7 @@ export function Armed() {
     if (mode === "busy" || !p) {
       if (f.state.kind !== "idle") me.current = fighter(kit);
       release();
-      tracer.visible = false;
+      flights.current = [];
       bodies.dodging = false;
       return;
     }
@@ -116,14 +115,27 @@ export function Armed() {
         });
       }
       const hitTarget = found as { t: HitTarget; i: number; d: number } | null;
-      const length = hitTarget ? hitTarget.d : PISTOL.range * 0.7;
-      if (hitTarget) {
-        const r = hitTarget.t.hit(hitTarget.i, { kind: "shot", weapon, damage: PISTOL.damage, knockback: 0.5, heavy: false, from, dir: facing });
-        if (r) events.push(r);
-      }
-      tracerPoints.set([p.x + facing[0] * 0.6, p.y + 0.4, p.z + facing[1] * 0.6, p.x + facing[0] * length, p.y + 0.45, p.z + facing[1] * length]);
-      tracerLeft.current = 0.08;
+      const length = hitTarget ? hitTarget.d : PISTOL.range;
+      // The bullet flies; what it was fired at takes the hit when it gets there.
+      const arrive = hitTarget
+        ? () => {
+            const r = hitTarget.t.hit(hitTarget.i, { kind: "shot", weapon, damage: PISTOL.damage, knockback: 0.5, heavy: false, from, dir: facing });
+            if (r) shotEvents.current.push(r);
+          }
+        : null;
+      flights.current.push({ x: p.x + facing[0] * 0.6, z: p.z + facing[1] * 0.6, dx: facing[0], dz: facing[1], left: Math.max(0, length - 0.6), arrive });
     }
+    flightY.current = p.y + SHOT_Y;
+    for (const fl of flights.current) {
+      const go = Math.min(fl.left, SHOT_SPEED * dt);
+      fl.x += fl.dx * go;
+      fl.z += fl.dz * go;
+      fl.left -= go;
+      if (fl.left <= 0) fl.arrive?.();
+    }
+    flights.current = flights.current.filter((fl) => fl.left > 0);
+    const landedByShot = shotEvents.current.length > 0;
+    events.push(...shotEvents.current.splice(0));
 
     // Your moves on the fight core: the roll and the block always, the swings with fists or a blade.
     const ax = (isDown(...KEYS.right) ? 1 : 0) - (isDown(...KEYS.left) ? 1 : 0);
@@ -191,13 +203,8 @@ export function Armed() {
       useGame.getState().wantFightClips();
       playEvents(events, { swing: "swing", dodge: "roll", hit: "hit", down: "ko", shoot: "click", paint: "ink", cut: "hit" });
       // Shots are too many for a hit-stop each: only what a swing lands.
-      if (!events.includes("shoot")) impact(events, "target");
+      if (!events.includes("shoot") && !landedByShot) impact(events, "target");
     }
-    tracerLeft.current = Math.max(0, tracerLeft.current - dt);
-    tracer.visible = tracerLeft.current > 0;
-    const attr = tracer.geometry.getAttribute("position");
-    (attr.array as Float32Array).set(tracerPoints);
-    attr.needsUpdate = true;
     bodies.toyStates.armed = { free: mode === "free" ? 1 : 0, shots: shots.current, state: ["idle", "charge", "attack", "dodge", "block", "stun", "broken"].indexOf(f.state.kind), targets: bodies.targets.size };
   });
 
@@ -207,13 +214,14 @@ export function Armed() {
     ownsFight.current = false;
   }
 
-  const aiming = () => state.current === "free" && shotAgo.current < AIM_HOLD;
+  // Arms up after a shot here, or in a fight that shoots on its own (the rift's duel).
+  const aiming = () => (state.current === "free" && shotAgo.current < AIM_HOLD) || performance.now() - bodies.shotAt < AIM_HOLD * 1000;
   const gauntletOn = useGame((s) => s.gauntlet !== null);
   const fightOn = useGame((s) => Boolean(s.fight && !s.fight.result));
   const free = useGame((s) => s.mode.kind === "walk" && s.carrying === null && !(s.smash && (s.smash.phase === "intro" || s.smash.phase === "fight")));
   return (
     <>
-      <primitive object={tracer} />
+      <Bullets each={(put) => flights.current.forEach((fl) => put(fl.x, flightY.current, fl.z))} />
       {/* The pistols in your hands anywhere (the barrier fight draws its own). */}
       {equipped === "pistols" && free && !fightOn && <Pistols aiming={aiming} leftArm={!gauntletOn} />}
     </>

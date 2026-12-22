@@ -12,6 +12,7 @@ import { PLAN } from "../../world/plan";
 import { SNAKE_CELL, valleyMap } from "../../world/snakeMap";
 import { NearOnly } from "../../world/NearOnly";
 import { Pistols } from "../../world/Pistols";
+import { bulletMaterial } from "../../world/Bullets";
 import type { Toy } from "../../world/worldPlan";
 import { HIT_RADIUS, PLAYER_HP, SLAM_LANDS, SLAM_TIME, WAKE_UP, isFree, nextRound, snap, standing, start, step, strike, type Fight } from "./logic";
 
@@ -35,7 +36,6 @@ const GEOMETRY = [
 ];
 const HINGE = new Vector3(-0.375, 1.98, 0);
 
-const bulletMaterial = new MeshStandardMaterial({ color: "#FFE9A0", emissive: new Color("#FFC940"), emissiveIntensity: 1.4 });
 const dormantMaterials = COLORS.map((color) => new MeshStandardMaterial({ color, flatShading: true }));
 // Fighting barriers are instanced: their colors (and hit flashes) are per instance.
 const fightMaterials = COLORS.map(() => new MeshStandardMaterial({ color: "#FFFFFF", flatShading: true }));

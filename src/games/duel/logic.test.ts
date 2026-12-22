@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FISTS } from "../fight/kits";
-import { DASH, ESCAPE, FIELD, FOE_HP, INTRO, REWIND, RING, YOU_HP, YOUR_REWIND, start, step, type Duel, type Input } from "./logic";
+import { DASH, FIELD, FLINCH, SHOT, FOE_HP, INTRO, REWIND, RING, YOU_HP, YOUR_REWIND, start, step, type Duel, type Input } from "./logic";
 
 const DT = 1 / 60;
 const still = (you: [number, number] = [0, 0], over: Partial<Input> = {}): Input => ({ you, facing: [0, 1], attack: false, block: false, dodge: false, dir: [0, 0], rewind: false, away: false, ...over });
@@ -11,7 +11,7 @@ function run(d: Duel, seconds: number, input: (d: Duel) => Input) {
 }
 /** A duel already past its intro, his AI off: he does only what a test tells him. */
 function fight(foeAt: [number, number] = [0, 6]): Duel {
-  const d = start(foeAt, [0, 0], FISTS, 3);
+  const d = start(foeAt, [0, 0], FISTS, { seed: 3 });
   d.foe.brain = false;
   run(d, INTRO + DT, () => still());
   return d;
@@ -99,7 +99,7 @@ describe("the rift's duel with Kairo", () => {
   });
 
   it("with his AI on, he fights back: you lose standing still", () => {
-    const d = start([0, 8], [0, 0], FISTS, 11);
+    const d = start([0, 8], [0, 0], FISTS, { seed: 11 });
     const events = run(d, 60, () => still());
     expect(events).toContain("lost");
     expect(events.some((e) => e === "throw" || e === "dash" || e === "swing")).toBe(true);
@@ -108,7 +108,7 @@ describe("the rift's duel with Kairo", () => {
   it("up close he doesn't stun-lock you: he pauses between cuts, and backs off after a chain", () => {
     // Stand still right in front of him, AI on: you're free most of the time, never stuck for long.
     for (const seed of [11, 5, 23]) {
-      const d = start([0, 1.6], [0, 0], FISTS, seed);
+      const d = start([0, 1.6], [0, 0], FISTS, { seed });
       let stunned = 0;
       let longest = 0;
       let total = 0;
@@ -124,14 +124,52 @@ describe("the rift's duel with Kairo", () => {
     }
   });
 
-  it("a roll pressed while stunned breaks out of it, then waits its cooldown", () => {
-    const d = fight();
-    d.me.state = { kind: "stun", t: ESCAPE.after, dur: 1, heavy: false, flinch: 0 };
-    step(d, DT, still([0, 0], { dodge: true, dir: [1, 0] }));
-    expect(d.me.state.kind).toBe("dodge");
-    run(d, 0.9, () => still());
-    d.me.state = { kind: "stun", t: ESCAPE.after, dur: 1, heavy: false, flinch: 0 };
-    step(d, DT, still([0, 0], { dodge: true, dir: [1, 0] }));
-    expect(d.me.state.kind).toBe("stun");
+  it("his blade only makes you flinch; his field is the stun, when he steps into it with you inside", () => {
+    const d = fight([0, 1.4]);
+    d.foe.f.state = { kind: "attack", move: "cut", t: 0, charge: 0, hit: false, queued: false };
+    run(d, 0.3, () => still());
+    expect(d.youHp).toBeLessThan(YOU_HP);
+    expect(d.me.state.kind === "stun" ? d.me.state.dur : 0).toBeLessThanOrEqual(FLINCH);
+
+    // A live field under you, him outside it: slowed, not stunned.
+    const e = fight([0, 6]);
+    e.foe.field = { at: [0, 0], delay: 0, left: 3 };
+    step(e, DT, still());
+    expect(e.slowed).toBe(true);
+    expect(e.me.state.kind).not.toBe("stun");
+    // He steps in: it bursts, and you're stunned.
+    e.foe.f.pos = [0, 2];
+    const ev = step(e, DT, still());
+    expect(ev).toEqual(expect.arrayContaining(["burst", "stunned"]));
+    expect(e.me.state.kind).toBe("stun");
+    expect(e.foe.field).toBeNull();
+
+    // Out of it by the time he steps in: it bursts on nobody.
+    const g = fight([0, 6]);
+    g.foe.field = { at: [0, 4], delay: 0, left: 3 };
+    g.foe.f.pos = [0, 5];
+    const ev2 = step(g, DT, still());
+    expect(ev2).toContain("burst");
+    expect(g.me.state.kind).not.toBe("stun");
+  });
+
+  it("with the pistols, F shoots: the shots fly to him and take his HP; a roll lets them by", () => {
+    const d = start([0, 6], [0, 0], FISTS, { seed: 3, ranged: true });
+    d.foe.brain = false;
+    run(d, INTRO + DT, () => still());
+    const ev = run(d, 1, () => still([0, 0], { attack: true }));
+    expect(ev).toContain("shoot");
+    expect(ev).not.toContain("swing");
+    expect(d.foe.hp).toBeLessThan(FOE_HP);
+    expect((FOE_HP - d.foe.hp) % SHOT.damage).toBe(0);
+
+    const e = start([0, 6], [0, 0], FISTS, { seed: 3, ranged: true });
+    e.foe.brain = false;
+    run(e, INTRO + DT, () => still());
+    step(e, DT, still([0, 0], { attack: true }));
+    e.foe.f.state = { kind: "dodge", t: 0.05, dir: [1, 0] };
+    e.foe.f.dodgeIn = 9;
+    run(e, 0.15, () => still());
+    expect(e.foe.hp).toBe(FOE_HP);
   });
 });

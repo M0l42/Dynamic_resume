@@ -126,7 +126,7 @@ function applyLook(root: Group, look: Look, gauntlet: boolean) {
 }
 
 /** The held weapons' colors (scripts/build-avatar.ts builds them one material per color). */
-const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#9B4DE0", BladeGrip: "#3A2A22", BladeBrass: "#C9A24A", BladeSteel: "#C8CDD3", BladeAmber: "#FFB23A" };
+const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#9B4DE0", BladeGrip: "#3A2A22", BladeBrass: "#C9A24A", BladeSteel: "#C8CDD3", BladeAmber: "#FFB23A", Pistol: "#1A1B1E" };
 
 /** The gauntlet's glove color and its five stones' materials (colors from the game's rules), found in the model. */
 function gauntletMaterials(root: Group): MeshStandardMaterial[] {
@@ -212,7 +212,10 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
   const lastPose = useRef<AvatarPose | null>(null);
   const stones = useMemo(() => gauntletMaterials(model), [model]);
   /** The held weapon meshes, shown when equipped (core/arsenal.ts) and the hands are free. */
-  const held = useMemo(() => ({ brush: model.getObjectByName("Brush") ?? null, blade: model.getObjectByName("Blade") ?? null }), [model]);
+  const held = useMemo(
+    () => ({ brush: model.getObjectByName("Brush") ?? null, blade: model.getObjectByName("Blade") ?? null, pistolL: model.getObjectByName("PistolL") ?? null, pistolR: model.getObjectByName("PistolR") ?? null }),
+    [model],
+  );
   useEffect(() => {
     bodies.rig = { hand: bones.hand, shoulder: bones.upper, stones };
     return () => {
@@ -240,6 +243,10 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
     const holding = useArsenal.getState().equipped;
     if (held.brush) held.brush.visible = hands && holding === "brush";
     if (held.blade) held.blade.visible = hands && holding === "blade";
+    // The pistols: in your hands while something holds them (world/Pistols: the arsenal's, the barrier fight's).
+    const guns = bodies.pistols;
+    if (held.pistolL) held.pistolL.visible = !standalone && !pose && Boolean(guns?.left);
+    if (held.pistolR) held.pistolR.visible = !standalone && !pose && Boolean(guns?.right);
 
     // Which clip: the pose's, or the walk's.
     const walker = standalone ? null : bodies.walker;

@@ -85,6 +85,10 @@ export const bodies = {
   riftSkip: null as null | ((calm: boolean) => void),
   /** You're rolling through your i-frames right now (games/armed): what would hit you misses. */
   dodging: false,
+  /** When a game that runs its own fight (the rift's duel) last fired the pistols (performance.now ms): the arms come up. */
+  shotAt: -1e9,
+  /** The pistols are in your hands (world/Pistols): the avatar shows its own, on the hand bones. */
+  pistols: null as null | { left: boolean; right: boolean },
   /** Live state of the M3 toys, by id (for the test hook): the life grid's generation... */
   toyStates: {} as Record<string, Record<string, number>>,
   /** The DOOH slide atlas once drawn (render/slides.ts), for the test hook. */
