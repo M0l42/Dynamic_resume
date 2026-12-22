@@ -129,29 +129,42 @@ export function wallBrush(grip: V, into: (piece: "wood" | "metal" | "paint") => 
 }
 
 /**
- * Kairo's hourblade, held like the brush (from the fist, ahead along +Z): a wrapped grip, a
- * brass gear for a guard, a slightly curved steel blade with an amber edge.
+ * Kairo's hourblade, held like the brush (from the fist, ahead along +Z). Not a cutting edge:
+ * a big, flat, blunt paddle you swing like a bat, a time-machine part more than a sword. A
+ * wrapped grip with a gear for a pommel, a brass gear for a guard, a broad slate paddle that
+ * widens toward a squared-off tip, a clock face set in near the base, and an amber channel
+ * glowing down both faces.
  */
 export function hourblade(grip: V, into: (piece: "grip" | "brass" | "steel" | "amber") => [Part, number]) {
   const [g, gi] = into("grip");
   const [b, bi] = into("brass");
   const [s, si] = into("steel");
   const [a, ai] = into("amber");
-  g.tube(add(grip, [0, 0, -0.1]), add(grip, [0, 0, 0.09]), [0.019, 0.019], [0.02, 0.02], 6, gi);
-  b.ellipsoid(add(grip, [0, 0, -0.11]), [0.026, 0.026, 0.026], 5, 3, bi); // pommel
+  g.tube(add(grip, [0, 0, -0.11]), add(grip, [0, 0, 0.11]), [0.021, 0.021], [0.023, 0.023], 6, gi);
+  b.tube(add(grip, [0, 0, -0.14]), add(grip, [0, 0, -0.11]), [0.034, 0.034], [0.034, 0.034], 8, bi); // pommel gear
   // The guard: a flat gear, its teeth round the rim.
-  b.tube(add(grip, [0, 0, 0.09]), add(grip, [0, 0, 0.115]), [0.07, 0.07], [0.07, 0.07], 10, bi);
+  b.tube(add(grip, [0, 0, 0.11]), add(grip, [0, 0, 0.14]), [0.08, 0.08], [0.08, 0.08], 10, bi);
   for (let k = 0; k < 8; k++) {
     const t = (k / 8) * Math.PI * 2;
-    b.box(add(grip, [Math.cos(t) * 0.078, Math.sin(t) * 0.078, 0.102]), [0.012, 0.012, 0.012], bi);
+    b.box(add(grip, [Math.cos(t) * 0.088, Math.sin(t) * 0.088, 0.125]), [0.013, 0.013, 0.013], bi);
   }
-  // The blade, flat in the plane of the arm (bind pose: the arm runs along X), in three slightly
-  // bent pieces curving back (+X), the amber edge along its front (-X). A tube along Z is
-  // [radius along Y, radius along X].
-  const pts: V[] = [add(grip, [0, 0, 0.115]), add(grip, [0.012, 0, 0.36]), add(grip, [0.04, 0, 0.6]), add(grip, [0.08, 0, 0.8])];
-  const width = [0.03, 0.028, 0.022, 0.004];
-  for (let k = 1; k < pts.length; k++) {
-    s.tube(pts[k - 1]!, pts[k]!, [0.006, width[k - 1]!], [0.006, width[k]!], 4, si);
-    a.tube(add(pts[k - 1]!, [-width[k - 1]! * 0.85, 0, 0]), add(pts[k]!, [-width[k]! * 0.85, 0, 0]), [0.005, 0.005], [0.003, 0.003], 4, ai);
+  // The paddle, flat in the plane of the arm (bind pose: the arm runs along X), thick like a bat
+  // and bending a touch back (+X) toward the tip. A tube along Z is [radius along Y, radius along X].
+  const z = [0.14, 0.32, 0.55, 0.78, 0.92];
+  const half = [0.05, 0.075, 0.088, 0.094, 0.09]; // half-width
+  const thick = 0.024;
+  const bend = (k: number) => 0.03 * (z[k]! / 0.92) ** 2;
+  const at = (k: number): V => add(grip, [bend(k), 0, z[k]!]);
+  for (let k = 1; k < z.length; k++) s.tube(at(k - 1), at(k), [thick, half[k - 1]!], [thick, half[k]!], 6, si);
+  // The squared-off tip: a short bevel.
+  s.tube(at(z.length - 1), add(at(z.length - 1), [0, 0, 0.05]), [thick, half[z.length - 1]!], [thick * 0.7, half[z.length - 1]! * 0.75], 6, si);
+  // The amber channel down both faces, and the clock face near the base (a brass rim, an amber dial, two hands).
+  for (const y of [1, -1]) {
+    for (let k = 2; k < z.length; k++) a.tube(add(at(k - 1), [0, y * thick * 0.95, 0]), add(at(k), [0, y * thick * 0.95, 0]), [0.004, 0.012], [0.004, 0.012], 4, ai);
+    const face = add(at(1), [0, y * thick * 0.9, -0.02]);
+    b.tube(add(face, [0, -y * 0.004, 0]), add(face, [0, y * 0.008, 0]), [0.05, 0.05], [0.05, 0.05], 10, bi);
+    a.ellipsoid(add(face, [0, y * 0.009, 0]), [0.038, 0.004, 0.038], 8, 2, ai);
+    b.box(add(face, [0, y * 0.014, 0.014]), [0.003, 0.002, 0.016], bi); // the hands: minute
+    b.box(add(face, [0.01, y * 0.014, 0]), [0.012, 0.002, 0.003], bi); // and hour
   }
 }

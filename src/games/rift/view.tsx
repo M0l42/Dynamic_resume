@@ -9,7 +9,7 @@ import type { DuelHud } from "../../core/store";
 import { Character, type CharacterPose } from "../../world/Character";
 import { kitOf } from "../fight/arsenal";
 import { clipOf, dodgeTurn, motion, moveScale } from "../fight/fighter";
-import { DASH, FIELD, FOE_HP, YOU_HP, foeClip, start as startDuel, step as stepDuel, vanished, type Duel } from "../duel/logic";
+import { DASH, FIELD, FOE_HP, YOU_HP, equip, foeClip, start as startDuel, step as stepDuel, vanished, type Duel } from "../duel/logic";
 import { useGame } from "../../core/store";
 import { playEvents } from "../../core/sfx";
 import { fightDt, flashOf, impact } from "../../core/impact";
@@ -110,17 +110,21 @@ export function RiftToy({ toy }: { toy: Toy }) {
     playEvents(events, { go: "go", hit: "hurt", rewind: "rewind", over: "lose", duel: "beep" });
     const taps = pressCount(...KEYS.fire);
     const dodges = pressCount(...KEYS.dodge);
+    // The fight clips load while you dodge (they're big): Kairo's duel needs them ready.
+    if (r.phase !== "idle") game.wantFightClips();
 
     // The duel: Kairo steps in from where he watched.
     if (events.includes("duel") && p) {
       const held = useArsenal.getState().equipped;
       duel.current = startDuel([kairo.at[0], kairo.at[2]], [p.x, p.z], kitOf(held), { seed: (Math.floor(performance.now()) % 997) + 1, ranged: held === "pistols" });
       duel.current.foe.brain = !calm.current;
-      game.wantFightClips();
     }
     const d = r.phase === "duel" ? duel.current : null;
     let duelHud: DuelHud | undefined;
     if (d && w && p) {
+      // Switch weapons mid-duel (keys 1-4): your moves follow.
+      const held = useArsenal.getState().equipped;
+      equip(d, kitOf(held), held === "pistols");
       const yaw = bodies.walkYaw;
       const facing: [number, number] = [-Math.sin(yaw), -Math.cos(yaw)];
       const ax = (isDown(...KEYS.right) ? 1 : 0) - (isDown(...KEYS.left) ? 1 : 0);

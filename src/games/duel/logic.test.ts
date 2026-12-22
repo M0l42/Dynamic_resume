@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FISTS } from "../fight/kits";
-import { DASH, FIELD, FLINCH, SHOT, FOE_HP, INTRO, REWIND, RING, YOU_HP, YOUR_REWIND, start, step, type Duel, type Input } from "./logic";
+import { DASH, FIELD, equip, FLINCH, SHOT, FOE_HP, INTRO, REWIND, RING, YOU_HP, YOUR_REWIND, start, step, type Duel, type Input } from "./logic";
 
 const DT = 1 / 60;
 const still = (you: [number, number] = [0, 0], over: Partial<Input> = {}): Input => ({ you, facing: [0, 1], attack: false, block: false, dodge: false, dir: [0, 0], rewind: false, away: false, ...over });
@@ -171,5 +171,12 @@ describe("the rift's duel with Kairo", () => {
     e.foe.f.dodgeIn = 9;
     run(e, 0.15, () => still());
     expect(e.foe.hp).toBe(FOE_HP);
+  });
+  it("switching to the pistols mid-duel: F shoots from then on", () => {
+    const d = fight([0, 6]);
+    expect(run(d, 0.5, () => still([0, 0], { attack: true }))).not.toContain("shoot");
+    equip(d, FISTS, true);
+    run(d, 0.6, () => still());
+    expect(run(d, 0.5, () => still([0, 0], { attack: true }))).toContain("shoot");
   });
 });

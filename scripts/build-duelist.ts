@@ -35,7 +35,7 @@ const COLORS = {
   glass: "#BFDCE8",
   sand: "#F2B33D",
   grip: "#3A2A22",
-  steel: "#C8CDD3",
+  steel: "#4E5A68",
   amber: "#FFB23A",
 } as const;
 type Slot = keyof typeof COLORS;

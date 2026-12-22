@@ -184,6 +184,12 @@ function threatened(me: Fighter, foe: Fighter): boolean {
   return inReach(me, m, foe.pos, FOE_RADIUS + 0.6);
 }
 
+/** The weapon in your hands changed (keys 1-4 mid-duel): the pistols shoot at once, a new kit takes over once you're idle. */
+export function equip(d: Duel, kit: Kit, ranged: boolean) {
+  d.ranged = ranged;
+  if (d.me.kit !== kit && d.me.state.kind === "idle") d.me.kit = kit;
+}
+
 /** You're shooting with him on your line (within the pistols' range): he wants off it. */
 function underFire(d: Duel): boolean {
   if (!d.ranged) return false;

@@ -83,6 +83,8 @@ export function Armed() {
     const p = bodies.walker?.currPos;
 
     const kit = kitOf(weapon);
+    // A weapon in hand: its clips may be wanted any moment, so they load now.
+    if (weapon !== "fists") useGame.getState().wantFightClips();
     if (me.current.kit !== kit && me.current.state.kind === "idle") me.current = fighter(kit);
     const f = me.current;
 

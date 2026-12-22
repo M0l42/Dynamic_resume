@@ -125,8 +125,11 @@ function applyLook(root: Group, look: Look, gauntlet: boolean) {
   show("GauntletStones", gauntlet);
 }
 
+/** Where the right arm points carrying the hourblade between swings (props' frame: -Z ahead, +X right): down, out and a little back. */
+const BLADE_CARRY = new Vector3(0.3, -0.92, 0.25).normalize();
+
 /** The held weapons' colors (scripts/build-avatar.ts builds them one material per color). */
-const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#9B4DE0", BladeGrip: "#3A2A22", BladeBrass: "#C9A24A", BladeSteel: "#C8CDD3", BladeAmber: "#FFB23A", Pistol: "#1A1B1E" };
+const WEAPON_TINT: Record<string, string> = { BrushWood: "#B07A45", BrushMetal: "#8A9098", BrushPaint: "#9B4DE0", BladeGrip: "#3A2A22", BladeBrass: "#C9A24A", BladeSteel: "#4E5A68", BladeAmber: "#FFB23A", Pistol: "#1A1B1E" };
 
 /** The gauntlet's glove color and its five stones' materials (colors from the game's rules), found in the model. */
 function gauntletMaterials(root: Group): MeshStandardMaterial[] {
@@ -349,8 +352,10 @@ export function Avatar({ standalone = false }: { standalone?: boolean }) {
     // After the animation: point the arms where held props want them (pistols out ahead, the gauntlet).
     // Props' frame has -Z ahead; the model's has +Z: a half turn about Y.
     root.getWorldQuaternion(holderQuat);
+    // The hourblade between swings: carried low at your side (the run's arm swing put it through your head).
+    const carry = hands && holding === "blade" && !fc;
     for (const side of ["left", "right"] as const) {
-      const want = bodies.armAim[side];
+      const want = bodies.armAim[side] ?? (side === "right" && carry ? BLADE_CARRY : null);
       if (want) aimDir[side].set(-want.x, want.y, -want.z).applyQuaternion(holderQuat);
       aim.current[side] += ((want ? 1 : 0) - aim.current[side]) * Math.min(1, dt * 12);
       const a = aim.current[side];
