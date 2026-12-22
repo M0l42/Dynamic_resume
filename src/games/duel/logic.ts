@@ -59,6 +59,12 @@ export type Foe = {
   /** Seconds left holding his block up. */
   blockFor: number;
   thinkIn: number;
+  /** His blade hits on you in a row; a full chain earns you a breather. */
+  chain: number;
+  /** When his blade last hit you (duel clock); the chain resets after `ESCAPE.reset` s. */
+  lastHitAt: number;
+  /** Seconds he backs off after a full chain (no swings), so a combo doesn't lock you. */
+  breather: number;
   strafe: 1 | -1;
   /** His AI on (tests turn it off and drive him by hand). */
   brain: boolean;
@@ -74,6 +80,8 @@ export type Duel = {
   /** Your recent positions for your R, newest last. */
   trail: [number, number, number][];
   rewindIn: number;
+  /** Seconds until you can roll out of his hitstun again (ESCAPE). */
+  escapeIn: number;
   /** Where your R (or a hit's push) sends you this frame, for the view. */
   moveYou: Vec2 | null;
   /** You're inside his live field this frame: your moves crawl. */
@@ -105,6 +113,14 @@ export const YOUR_REWIND = { heal: 15, cooldown: 12 } as const;
 export const REACT = 0.16;
 /** His hourblade's damage against you is scaled by this (your HP is the bigger pool). */
 const HIS_MELEE = 1.4;
+/**
+ * No stun-lock up close: his cuts stun you a bit longer than the gap to his next, so a chain
+ * would never let go. After `chain` hits in a row (or his finisher) he backs off for `breather` s;
+ * and a roll pressed while stunned, past `after` s of the stun, breaks out (once per `cooldown`).
+ */
+/** Up close, the pause before his next cut (s): base + up to this much more. */
+export const SWING_GAP = [0.45, 0.35] as const;
+export const ESCAPE = { chain: 3, reset: 1.2, breather: 0.9, after: 0.1, cooldown: 3 } as const;
 
 const rand = (d: Duel) => (d.seed = (d.seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const norm = (v: Vec2): Vec2 => {
@@ -133,11 +149,15 @@ export function start(foeAt: Vec2, youAt: Vec2, kit: Kit, seed = 7): Duel {
       threat: 0,
       blockFor: 0,
       thinkIn: 0,
+      chain: 0,
+      lastHitAt: -99,
+      breather: 0,
       strafe: 1,
       brain: true,
     },
     trail: [],
     rewindIn: 0,
+    escapeIn: 0,
     moveYou: null,
     slowed: false,
     seed,
@@ -223,6 +243,12 @@ export function step(d: Duel, dt: number, input: Input): Event[] {
   const yourDt = d.slowed ? dt * FIELD.slow : dt;
 
   // --- You: the shared fight moves (slowed in his field), your R.
+  d.escapeIn = Math.max(0, d.escapeIn - dt);
+  if (input.dodge && me.state.kind === "stun" && me.state.t >= ESCAPE.after && d.escapeIn === 0) {
+    me.state = { kind: "idle" };
+    me.dodgeIn = 0;
+    d.escapeIn = ESCAPE.cooldown;
+  }
   for (const e of stepFighter(me, yourDt, { attack: input.attack, block: input.block, dodge: input.dodge, dir: input.dir } satisfies Intent)) {
     if (e === "swing" || e === "dodge" || e === "guard-break") events.push(e);
   }
@@ -263,6 +289,8 @@ export function step(d: Duel, dt: number, input: Input): Event[] {
   foe.cd.field = Math.max(0, foe.cd.field - dt);
   foe.cd.blink = Math.max(0, foe.cd.blink - dt);
   foe.thinkIn -= dt;
+  foe.breather = Math.max(0, foe.breather - dt);
+  if (d.clock - foe.lastHitAt > ESCAPE.reset) foe.chain = 0;
   foe.trail.push([d.clock, hf.pos[0], hf.pos[1]]);
   while (foe.trail.length > 2 && foe.trail[0]![0] < d.clock - REWIND.back - 0.5) foe.trail.shift();
   foe.threat = threatened(me, hf) ? foe.threat + dt : 0;
@@ -332,16 +360,22 @@ export function step(d: Duel, dt: number, input: Input): Event[] {
         }
         break;
       }
+      if (foe.breather > 0) {
+        walk = keepDistance(foe, toYou, Math.min(gap, FOE_KEEP - 1.5));
+        break;
+      }
       if (foe.blockFor > 0) {
         walk = [0, 0];
         break;
       }
-      if (foe.thinkIn > 0 && gap > BLADE.moves.cut!.reach + 0.3) {
-        walk = keepDistance(foe, toYou, gap);
+      if (foe.thinkIn > 0) {
+        // Up close he holds his ground while he thinks (a window to roll or swing), rather than cutting on cooldown.
+        walk = gap < BLADE.moves.cut!.reach + 0.3 ? [0, 0] : keepDistance(foe, toYou, gap);
         break;
       }
-      foe.thinkIn = 0.25 + rand(d) * 0.3;
-      if (gap < BLADE.moves.cut!.reach + 0.2) intent = { attack: true, block: false, dodge: false, dir: [0, 0] };
+      const close = gap < BLADE.moves.cut!.reach + 0.2;
+      foe.thinkIn = close ? SWING_GAP[0] + rand(d) * SWING_GAP[1] : 0.25 + rand(d) * 0.3;
+      if (close) intent = { attack: true, block: false, dodge: false, dir: [0, 0] };
       else if (foe.cd.field === 0 && gap < FIELD.range && roll < 0.35) {
         foe.field = { at: [...me.pos], delay: FIELD.delay, left: FIELD.time };
         foe.cd.field = FIELD.cooldown;
@@ -371,8 +405,15 @@ export function step(d: Duel, dt: number, input: Input): Event[] {
   if (his && hf.state.kind === "attack" && inReach(hf, his.move, me.pos, YOU_RADIUS)) {
     hf.state.hit = true;
     const r = receive(me, hf.pos, his.move, his.charge);
-    if (r.result === "hit") hurtYou(d, Math.round(r.damage * HIS_MELEE), events);
-    else if (r.result === "blocked") events.push("blocked");
+    if (r.result === "hit") {
+      hurtYou(d, Math.round(r.damage * HIS_MELEE), events);
+      foe.chain++;
+      foe.lastHitAt = d.clock;
+      if (foe.chain >= ESCAPE.chain || his.move.id === "finisher") {
+        foe.chain = 0;
+        foe.breather = ESCAPE.breather;
+      }
+    } else if (r.result === "blocked") events.push("blocked");
   }
 
   // --- The ring: out, then back to his hand; it hits you once each way.

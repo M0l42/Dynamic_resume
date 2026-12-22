@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FISTS } from "../fight/kits";
-import { DASH, FIELD, FOE_HP, INTRO, REWIND, RING, YOU_HP, YOUR_REWIND, start, step, type Duel, type Input } from "./logic";
+import { DASH, ESCAPE, FIELD, FOE_HP, INTRO, REWIND, RING, YOU_HP, YOUR_REWIND, start, step, type Duel, type Input } from "./logic";
 
 const DT = 1 / 60;
 const still = (you: [number, number] = [0, 0], over: Partial<Input> = {}): Input => ({ you, facing: [0, 1], attack: false, block: false, dodge: false, dir: [0, 0], rewind: false, away: false, ...over });
@@ -103,5 +103,35 @@ describe("the rift's duel with Kairo", () => {
     const events = run(d, 60, () => still());
     expect(events).toContain("lost");
     expect(events.some((e) => e === "throw" || e === "dash" || e === "swing")).toBe(true);
+  });
+
+  it("up close he doesn't stun-lock you: he pauses between cuts, and backs off after a chain", () => {
+    // Stand still right in front of him, AI on: you're free most of the time, never stuck for long.
+    for (const seed of [11, 5, 23]) {
+      const d = start([0, 1.6], [0, 0], FISTS, seed);
+      let stunned = 0;
+      let longest = 0;
+      let total = 0;
+      let t = 0;
+      for (; t < 15 && d.phase !== "lost"; t += DT) {
+        step(d, DT, still());
+        stunned = d.me.state.kind === "stun" ? stunned + DT : 0;
+        if (stunned > 0) total += DT;
+        longest = Math.max(longest, stunned);
+      }
+      expect(longest).toBeLessThan(1.5);
+      expect(total / t).toBeLessThan(0.3);
+    }
+  });
+
+  it("a roll pressed while stunned breaks out of it, then waits its cooldown", () => {
+    const d = fight();
+    d.me.state = { kind: "stun", t: ESCAPE.after, dur: 1, heavy: false, flinch: 0 };
+    step(d, DT, still([0, 0], { dodge: true, dir: [1, 0] }));
+    expect(d.me.state.kind).toBe("dodge");
+    run(d, 0.9, () => still());
+    d.me.state = { kind: "stun", t: ESCAPE.after, dur: 1, heavy: false, flinch: 0 };
+    step(d, DT, still([0, 0], { dodge: true, dir: [1, 0] }));
+    expect(d.me.state.kind).toBe("stun");
   });
 });
